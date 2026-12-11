@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>无畏契约英雄技能拆解分析报告 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="analysis">游戏拆解</span><h1 lang="zh-CN" class="original">无畏契约英雄技能拆解分析报告</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="无畏契约英雄技能拆解分析报告">《无畏契约》英雄技能拆解分析报告</h2>
+<h2 id="文档说明">文档说明</h2>
+<p><strong>编写目的：</strong> 本报告旨在系统性拆解《无畏契约》（Valorant）的英雄技能设计，分析其设计思路、机制特点，并探讨优化方向。</p>
+<p><strong>分析方法：</strong> 从技能机制、职业定位、玩法循环、设计理念等多个维度进行深度分析。</p>
+<p><strong>适用对象：</strong> 游戏设计师、游戏策划、对游戏设计感兴趣的玩家。</p>
+<hr />
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#第一部分技能拆解分类">第一部分：技能拆解分类</a></li>
+<li><a href="#第二部分设计思路差异">第二部分：设计思路差异</a></li>
+<li><a href="#第三部分英雄技能重做建议">第三部分：英雄技能重做建议</a></li>
+<li><a href="#第四部分总结与展望">第四部分：总结与展望</a></li>
+</ul>
+<hr />
+<h2 id="第一部分技能拆解分类">第一部分：技能拆解分类</h2>
+<h2 id="11-玩法方向概述">1.1 玩法方向概述</h2>
+<h3 id="111-四大玩法方向">1.1.1 四大玩法方向</h3>
+<p>无畏契约的玩法主要分为四个方向：</p>
+<p><img src="media/68647f638cfcddb973d5.webp" width="734" height="86" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>核心要素：</strong></p>
+<ul>
+<li><strong>射击：</strong> 游戏的基础操作，核心竞技要素</li>
+<li><strong>技能：</strong> 辅助射击，提供战术多样性</li>
+<li><strong>团队配合：</strong> 多人协作，战术执行</li>
+<li><strong>地图策略：</strong> 利用地形优势，制定战术</li>
+</ul>
+<h3 id="112-玩法的重要性">1.1.2 玩法的重要性</h3>
+<p><strong>设计理念：</strong>
+在做技能拆解之前，我们需要对无畏契约的玩法循环进行拆解，分析在不同的阶段中队伍/玩家行为的变化以及在此基础上技能机制是如何体现的。</p>
+<h2 id="12-玩法循环分析">1.2 玩法循环分析</h2>
+<h3 id="121-核心循环图解">1.2.1 核心循环图解</h3>
+<p><strong>无畏契约玩法循环：</strong></p>
+<p><img src="media/5699a3bb0c2b1128aaea.webp" width="1540" height="427" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="122-循环阶段详解">1.2.2 循环阶段详解</h3>
+<p><strong>阶段一：准备阶段</strong></p>
+<ul>
+<li><strong>行为：</strong> 购买装备、选择技能、制定战术</li>
+<li><strong>技能作用：</strong> 规划技能使用策略</li>
+<li><strong>玩家动机：</strong> 为战斗做好准备</li>
+</ul>
+<p><strong>阶段二：信息收集阶段</strong></p>
+<ul>
+<li><strong>行为：</strong> 侦察敌情、收集信息</li>
+<li><strong>技能作用：</strong> 使用信息类技能获取敌方位置</li>
+<li><strong>玩家动机：</strong> 了解战场态势</li>
+</ul>
+<p><strong>阶段三：布局阶段</strong></p>
+<ul>
+<li><strong>行为：</strong> 布置防守/进攻策略</li>
+<li><strong>技能作用：</strong> 使用控场、防御技能</li>
+<li><strong>玩家动机：</strong> 建立战术优势</li>
+</ul>
+<p><strong>阶段四：执行阶段</strong></p>
+<ul>
+<li><strong>行为：</strong> 进攻/防守执行</li>
+<li><strong>技能作用：</strong> 使用伤害、干扰技能</li>
+<li><strong>玩家动机：</strong> 完成战术目标</li>
+</ul>
+<p><strong>阶段五：战斗阶段</strong></p>
+<ul>
+<li><strong>行为：</strong> 正面交火、击杀敌人</li>
+<li><strong>技能作用：</strong> 辅助战斗、创造机会</li>
+<li><strong>玩家动机：</strong> 击败对手</li>
+</ul>
+<p><strong>关键发现：</strong>
+可以清晰的看出，角色和技能的变化贯穿游戏循环的始终，不同阶段对应着不同的英雄技能效果，因此我们还需要对无畏契约的英雄/职业设置有一个初步的了解。</p>
+<h2 id="13-英雄职业体系">1.3 英雄职业体系</h2>
+<h3 id="131-四大职业分类">1.3.1 四大职业分类</h3>
+<p><img src="media/35343c8a74e9f373e7ec.webp" width="1408" height="1056" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/bfc84e985ab2f2e9b6e1.webp" width="1347" height="1160" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/0581951043914eab6e6a.webp" width="1429" height="971" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/ea303ccd565b56ff9544.webp" width="1346" height="927" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="132-职业定位详解">1.3.2 职业定位详解</h3>
+<p><strong>职业分布：</strong>
+无畏契约共有4个人职业分类：先锋、决斗、控场和哨卫。</p>
+<p><strong>数量统计：</strong>
+共27个英雄，其中：</p>
+<ul>
+<li><strong>先锋：</strong> 7个（26%）</li>
+<li><strong>决斗：</strong> 8个（30%）</li>
+<li><strong>控场：</strong> 6个（22%）</li>
+<li><strong>哨卫：</strong> 6个（22%）</li>
+</ul>
+<p><strong>职业职责：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>职业</th>
+<th>核心职责</th>
+<th>战术作用</th>
+<th>典型技能特征</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>先锋</strong></td>
+<td>为团队打好基础或驱赶敌人</td>
+<td>信息收集、道具支援</td>
+<td>侦察、闪光、伤害</td>
+</tr>
+<tr>
+<td><strong>决斗</strong></td>
+<td>寻找率先交火的机会、擅长侵略性的玩法风格</td>
+<td>进点突破、击杀敌人</td>
+<td>位移、闪光、增益</td>
+</tr>
+<tr>
+<td><strong>控场</strong></td>
+<td>负责掩护和分割危险的区域，为团队胜利打下基础</td>
+<td>区域控制、烟雾封阻</td>
+<td>烟雾、地形改造</td>
+</tr>
+<tr>
+<td><strong>哨卫</strong></td>
+<td>负责防守区域、拖延进攻、照看侧翼</td>
+<td>区域防守、信息获取</td>
+<td>防御装置、治疗</td>
+</tr>
+</tbody>
+</table></div><h2 id="14-技能机制分类体系">1.4 技能机制分类体系</h2>
+<h3 id="141-分类标准">1.4.1 分类标准</h3>
+<p><strong>核心分类维度：</strong>
+对于无畏契约这种以枪械为主，技能为辅的英雄射击游戏而言，从技能的作用机制出发，技能大致可以被划分为六大类：</p>
+<ol>
+<li><strong>信息获取：</strong> 获取敌方位置、动向等情报</li>
+<li><strong>控场烟雾：</strong> 遮挡视野、分割战场</li>
+<li><strong>空间改造：</strong> 改变地形、创造有利空间</li>
+<li><strong>位移：</strong> 改变角色位置</li>
+<li><strong>伤害：</strong> 直接造成生命值损失</li>
+<li><strong>增益：</strong> 提升己方能力</li>
+<li><strong>干扰：</strong> 削弱敌方能力</li>
+</ol>
+<h3 id="142-关键区分标准">1.4.2 关键区分标准</h3>
+<p><strong>重要概念区分：</strong>
+需要强调的一点是，<strong>将控场烟雾和空间改造单独区分的标准是，是否对敌人具有威胁性，对己方形成安全空间。</strong></p>
+<p><strong>详细说明：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>类型</th>
+<th>作用本质</th>
+<th>特点</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>控场烟雾</strong></td>
+<td>干扰敌人，划分空间</td>
+<td>空间并不安全，仅遮挡视野</td>
+<td>蝰蛇的毒幕、炼狱的空投烟</td>
+</tr>
+<tr>
+<td><strong>空间改造</strong></td>
+<td>划分空间并创造对己方有利的空间</td>
+<td>空间具有威胁性，形成安全区</td>
+<td>贤者的冰墙、霓虹的电磁场</td>
+</tr>
+</tbody>
+</table></div><p><strong>底层机制差异：</strong>
+烟的作用本质是干扰敌人，划分空间，但是这个空间并不安全。而空间改造的作用本质是划分空间并创造对己方有利的空间，在这一点上两者的底层机制并不相同。</p>
+<h3 id="143-技能机制全景图">1.4.3 技能机制全景图</h3>
+<p><img src="media/5d0520c4bb0f36a07dad.webp" width="852" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>分类说明：</strong>
+以上是基于作用机制对技能进行的初步划分，下面我将基于每一个大类做详细的技能分类，技能展示和占比、分析技能的共性。</p>
+<h2 id="15-技能详细分类">1.5 技能详细分类</h2>
+<h3 id="151-基础数据统计">1.5.1 基础数据统计</h3>
+<p><strong>英雄与技能概况：</strong>
+无畏契约共有27个英雄，110个技能。</p>
+<p><strong>技能配置：</strong></p>
+<ul>
+<li><strong>特殊情况：</strong> jett和星礈是5个技能</li>
+<li><strong>常规情况：</strong> 其余英雄皆为4个技能，包括3个普通技能，1个终极技能</li>
+</ul>
+<p><strong>技能获取方式：</strong></p>
+<ul>
+<li><strong>普通技能：</strong> 可以通过开局购买或游戏内CD循环</li>
+<li><strong>终极技能：</strong> 需要通过每局的表现赚取点数</li>
+</ul>
+<p><strong>交叉机制：</strong>
+有些技能具有交叉的作用机制。</p>
+<h3 id="152-技能分类展示">1.5.2 技能分类展示</h3>
+<p><strong>分析方法：</strong>
+在每一个小类分析中，我会在最后标明这些技能的共性，并统计其占比。</p>
+<p><img src="media/406f44b02df55ff2a0d7.webp" width="1540" height="1356" loading="lazy" decoding="async" alt="文章配图"> <img src="media/ddd789ee904bd8958409.webp" width="1540" height="1061" loading="lazy" decoding="async" alt="文章配图"> <img src="media/ddd789ee904bd8958409.webp" width="1540" height="1061" loading="lazy" decoding="async" alt="文章配图"> <img src="media/089d359e4f954394c3bd.webp" width="1540" height="708" loading="lazy" decoding="async" alt="文章配图"> <img src="media/c74ac6bc01063069956d.webp" width="1540" height="1278" loading="lazy" decoding="async" alt="文章配图"> <img src="media/791a7ea64aae449d4a95.webp" width="1294" height="1500" loading="lazy" decoding="async" alt="文章配图"> <img src="media/ce1b3674f1d63fb6cfea.webp" width="1540" height="1496" loading="lazy" decoding="async" alt="文章配图"> <img src="media/e80c92a6e42158085b20.webp" width="1117" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/2d595a82ca5e1e9e9baa.webp" width="1428" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="153-干扰类技能详解">1.5.3 干扰类技能详解</h3>
+<p><strong>特殊说明：</strong>
+因为干扰机制下的技能更多，所以在展示中分为了直接干扰和效果干扰两大类。</p>
+<p><strong>数据统计：</strong>
+综合数据干扰类技能共56个，占比50.9%。</p>
+<p><strong>干扰类型细分：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>类型</th>
+<th>定义</th>
+<th>特点</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>直接干扰</strong></td>
+<td>直接影响敌人行动</td>
+<td>即时效果</td>
+<td>闪光、致盲</td>
+</tr>
+<tr>
+<td><strong>效果干扰</strong></td>
+<td>产生持续性负面效果</td>
+<td>持续影响</td>
+<td>减速、虚弱</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h2 id="第二部分设计思路差异">第二部分：设计思路差异</h2>
+<h2 id="21-射击游戏的技能定位">2.1 射击游戏的技能定位</h2>
+<h3 id="211-核心问题">2.1.1 核心问题</h3>
+<p><strong>研究起点：</strong>
+在谈论技能体系之前，首先要明确的是，在这款射击游戏中，技能担当怎样的角色。</p>
+<p><strong>基本构成：</strong>
+通常来说，英雄射击游戏一般包括射击和技能两个部分。</p>
+<h3 id="212-游戏类型坐标轴">2.1.2 游戏类型坐标轴</h3>
+<p><strong>二维划分法：</strong>
+我们分别以二者为坐标轴，就可以大致划分这个游戏的类型。</p>
+<p><img src="media/e9f1c29c4ea8c33dd51f.webp" width="1540" height="1123" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="213-特殊游戏说明">2.1.3 特殊游戏说明</h3>
+<p><strong>三角洲行动的特殊性：</strong>
+值得一提，把三角洲行动放在这里其实并不完全准确，搜打撤的核心玩法，其实是搜和撤，战斗环节并不会贯穿始终，所以这里只讨论其中的战斗环节。</p>
+<p><img src="media/15d1c6ab15fad7740701.webp" width="1540" height="1005" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>核心特点：</strong>
+正如我下面所说，三角洲行动其实是一款更注重战术部署、团队合作和战略执行的游戏。</p>
+<h3 id="214-无畏契约的定位">2.1.4 无畏契约的定位</h3>
+<p><strong>明确定位：</strong>
+当我们明确了无畏契约是以<strong>枪械为主，技能为辅</strong>的英雄射击游戏这个定位后，下一步则需要定位技能是怎样与游戏的核心设计相结合的。</p>
+<h2 id="22-核心理念对比分析">2.2 核心理念对比分析</h2>
+<h3 id="221-不同游戏的核心理念">2.2.1 不同游戏的核心理念</h3>
+<p><strong>APEX的核心理念：</strong>
+在2019年的GDC上，重生提出Apex以&quot;鼓励进攻&quot;为核心。</p>
+<p><strong>无畏契约的核心理念：</strong>
+而在2020年Valorant推出时，便明确指出了作为指导原则的战术循环分为侦察-布局-执行三个阶段。</p>
+<p><strong>核心理念的影响：</strong>
+两款游戏不同的核心理念便决定了它们的游戏定位，核心理念的不同决定了游戏的核心机制不同，核心机制不同导致玩法不同，玩法不同导致技能的设计会有所倾向。</p>
+<p><img src="media/a9a5288cf2dd322489c7.webp" width="1540" height="993" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="222-核心机制构成">2.2.2 核心机制构成</h3>
+<p><strong>核心问题：</strong>
+英雄射击游戏的核心机制包括哪些呢？</p>
+<p><img src="media/3dbe35f8c03b59d792f1.webp" width="1540" height="1424" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="223-技能要素与核心机制的对应">2.2.3 技能要素与核心机制的对应</h3>
+<p><strong>要素对应关系：</strong>
+在确立游戏核心机制后，机制将决定技能设计的要素，一般来说，和我们前面拆解无畏契约的技能的机制一样，英雄射击类游戏的技能要素主要包括信息、伤害、位移、干扰、增益、通用。</p>
+<p><img src="media/3001d1fb0084e13386bc.webp" width="1127" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>设计逻辑：</strong>
+可以看出，技能的设计要素与游戏本身的机制具有强对应关系，所以在确定了游戏的核心机制以后，技能设计的雏形或者框架边界也就自然形成了，在设计过程中要保证技能的设计与游戏的核心理念一致。</p>
+<p><strong>核心理念的核心作用：</strong>
+而这个核心理念就是我们最一开始分析的游戏类型。</p>
+<h2 id="23-案例对比分析">2.3 案例对比分析</h2>
+<h3 id="231-overwatch的技能设计">2.3.1 Overwatch的技能设计</h3>
+<p><strong>游戏定位：</strong>
+《Overwatch》作为最类MOBA的射击游戏，技能多样，射击同样重要但被技能和团队配合所补充。</p>
+<p><strong>技能特点：</strong>
+高技能属性决定了这个游戏的英雄技能设计是丰富的，会针对不同的位置（C\T\奶）做强相关的技能机制，比如：</p>
+<ul>
+<li><strong>T的盾：</strong> 提供防护能力</li>
+<li><strong>奶的治疗：</strong> 提供续航能力</li>
+<li><strong>C的位移属性和高伤害：</strong> 提供输出能力</li>
+</ul>
+<h3 id="232-csgo的技能设计">2.3.2 CS:GO的技能设计</h3>
+<p><strong>游戏定位：</strong>
+《CS:GO》作为最典型的战术射击游戏，射击体验和战术配合是最重要的核心机制。</p>
+<p><strong>技能特点：</strong>
+这也决定了其弱化了英雄之间的差异化，弱化了技能的存在。</p>
+<h3 id="233-对比总结">2.3.3 对比总结</h3>
+<p><strong>核心差异：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>游戏</th>
+<th>射击属性</th>
+<th>技能属性</th>
+<th>技能设计倾向</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Overwatch</strong></td>
+<td>中等</td>
+<td>极高</td>
+<td>多样化、强差异化</td>
+</tr>
+<tr>
+<td><strong>CS:GO</strong></td>
+<td>极高</td>
+<td>极低</td>
+<td>弱化、辅助性</td>
+</tr>
+<tr>
+<td><strong>无畏契约</strong></td>
+<td>高</td>
+<td>中等</td>
+<td>辅助射击、战术性</td>
+</tr>
+<tr>
+<td><strong>APEX</strong></td>
+<td>高</td>
+<td>高</td>
+<td>进攻性、灵活性</td>
+</tr>
+</tbody>
+</table></div><h2 id="24-玩家需求分析">2.4 玩家需求分析</h2>
+<h3 id="241-设计成功的关键">2.4.1 设计成功的关键</h3>
+<p><strong>核心理念：</strong>
+总结以上的分析，保证技能设计与核心理念的一致性，这仅仅是让玩家可以接受，而并不能保证玩家愿意使用。</p>
+<p><strong>关键问题：</strong>
+这就需要找出玩家需求，考虑什么能力是玩家所迫切需要的。</p>
+<p><strong>需求类型：</strong>
+玩家对技能的需求是什么样的，是单纯的行为强化还是全新的玩法体验。</p>
+<h3 id="242-需求答案的寻找">2.4.2 需求答案的寻找</h3>
+<p><strong>答案来源：</strong>
+去哪里找这样的答案呢？其实在一开始进行《无畏契约》的技能拆解时，就已经给出了答案——玩法循环。</p>
+<h3 id="243-玩法循环的需求分析">2.4.3 玩法循环的需求分析</h3>
+<p><strong>分析逻辑：</strong>
+当我们分析玩法循环中的每一个环节时，可以迅速厘清在每一个阶段：</p>
+<ol>
+<li><strong>玩家的行为及其动机是什么</strong></li>
+<li><strong>玩家的行为会变成角色的行动</strong></li>
+<li><strong>动机就是操作的角色所要达成的效果</strong></li>
+</ol>
+<p><strong>技能的作用：</strong>
+如何去实现每个行为的效果，达到每个阶段的预期，这就是游戏设计所在。作为英雄设计类游戏，射击和技能作为两个操作点，射击是基础，除了枪械、数值，很难做出差异化，所以技能就承载了玩法循环里满足玩家需求的载体，也就是差异化。</p>
+<h2 id="25-apex玩法循环详解">2.5 APEX玩法循环详解</h2>
+<h3 id="251-循环模式">2.5.1 循环模式</h3>
+<p><strong>基本循环：</strong>
+上面简单的对《Overwatch》和《CS:GO》的游戏玩法进行了阐述，下面我将尝试详细拆解一下《APEX》的玩法循环，通过把他们和与《无畏契约》的玩法循环对比，得出无畏契约在英雄技能设计思路上的差异化。</p>
+<p><img src="media/b82f8f6a978881a0f6a4.webp" width="1540" height="608" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/8ac04a73cade9f5b0327.webp" width="1540" height="495" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="252-apex的特色分析">2.5.2 APEX的特色分析</h3>
+<p><strong>游戏类型：</strong>
+作为大逃杀类型的游戏，<strong>《APEX》的玩法循环遵从跳伞——落地——战斗——转移——战斗的模式</strong>。</p>
+<p><strong>职业系统：</strong>
+由于是三人小队，但是本身有五个位置的设定（游击、支援、控制、侦察、突击），加上需要很多即时战斗的决策，通常在一局游戏中，每个角色在发挥本职作用的同时，还需要弥补其他位置的空缺。</p>
+<p><strong>技能设计特点：</strong>
+由于每个位置的角色都极具职业属性，所以在技能设计上的效果丰富度很高，但是技能交叉度中等。</p>
+<p><strong>平衡机制：</strong>
+那么如何让所有的职业都能弥补其他位置的空缺呢？</p>
+<p><strong>解决方案：</strong></p>
+<p><strong>方案一：技能核心度降低</strong>
+一方面本身技能的核心度没有枪法重要，先手用枪打开缺口是常见的行为。</p>
+<p><strong>方案二：道具系统</strong>
+另一方面，道具的存在缩小了所有职业在进攻和防守乃至转移上的差距。三种手雷、跳伞塔、地图上的绳索等等，都是玩家可以利用的道具。</p>
+<p><strong>综合表现：</strong>
+所以综合从3c层面上来看，《APEX》的英雄都是比较全面的。</p>
+<p><img src="media/4b4c20f799846cba603f.webp" width="1540" height="448" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="253-overwatch的循环特点">2.5.3 Overwatch的循环特点</h3>
+<p><strong>简单循环：</strong>
+《Overwatch》的玩法循环比较简单，就是团战，不断的团战，这里就不作过多的展示和拆解。</p>
+<p><strong>职业分明：</strong>
+守望最大的特点就是英雄职业分明，且锁定职业选择，职业之间具有很强的区隔和独立性，技能交叉度低。</p>
+<p><strong>基本循环：</strong>
+和MOBA游戏一样，团战的胜利需要所有的玩家各司其职，<strong>T位抗伤、C位输出、奶位治疗是最基本的战斗循环</strong>，在此基础上依据英雄技能做差异化。</p>
+<p><strong>技能频率：</strong>
+技能的使用频率极高，部分英雄十分依赖技能而不是枪法，这大大弱化了射击的核心程度。</p>
+<p><strong>技能效果：</strong>
+每个英雄有3-4个技能，因此技能效果丰富度极高，几乎很难找到两个定位非常相似的英雄，这也是MOBA游戏的最大的特点。</p>
+<h2 id="26-无畏契约技能设计思路">2.6 无畏契约技能设计思路</h2>
+<h3 id="261-设计原则总结">2.6.1 设计原则总结</h3>
+<p><strong>基础分析：</strong>
+基于以上的分析，结合前面对无畏契约的英雄技能分析，我们来看无畏契约的英雄技能设计思路及其差异化。</p>
+<h3 id="262-六大设计原则">2.6.2 六大设计原则</h3>
+<h4 id="原则一尊重角色平衡强化射击的核心度">原则一：尊重角色平衡，强化射击的核心度</h4>
+<p><strong>设计理念：</strong>
+基于游戏特色：强射击属性、较弱的技能多样性，无畏契约的玩法循环中，对枪是重点，信息收取、空间争夺都是为了最后的枪法对话的环节服务。</p>
+<p><strong>技能定位：</strong>
+所以游戏中没有太多能直接击败玩家的技能。游戏的核心依然是射击操作，技能主要起到辅助作用，帮助玩家提升战术层面上的优势，而非直接决定胜负。</p>
+<p><strong>设计价值：</strong>
+通过这种方式，无畏契约保持了竞技性，并尊重了射击游戏的传统价值——玩家的枪法和反应速度才是最决定性因素。</p>
+<h4 id="原则二让地图成为具有对战强度和学习价值的游戏场地">原则二：让地图成为具有对战强度和学习价值的游戏场地</h4>
+<p><strong>核心要求：</strong>
+英雄能力不能盖过地图原本的设计。</p>
+<p><strong>地图与技能互补：</strong>
+地图设计是无畏契约的核心之一，它必须与英雄技能互补。地图本身具有高对战强度，玩家需要通过地图的地形、掩体、路线等元素来获取战术优势。</p>
+<p><strong>技能定位：</strong>
+因此，英雄的技能设计不能干扰地图本身的设计理念，不能让技能覆盖或破坏地图提供的策略性。</p>
+<p><strong>设计意义：</strong>
+技能更多的是为了适应地图，而非主导地图的节奏，从而确保地图成为玩家学习与策略制定的重要工具。</p>
+<h4 id="原则三重视针对和适应玩法">原则三：重视针对和适应玩法</h4>
+<p><strong>核心观念：</strong>
+一名玩家玩一个角色的同时，也要考虑其他九人要与他互动。</p>
+<p><strong>团队协作与互动性：</strong>
+无畏契约强调团队协作和互动性，每个角色的技能都需要考虑到如何与其他玩家互动。</p>
+<p><strong>设计要求：</strong>
+玩家选择某个角色时，必须思考如何与队友协作并反制敌人的策略。技能设计应当有高度的针对性，即每个技能不仅能服务于玩家自身，还能对敌方玩家造成挑战，甚至促使敌人作出反应。</p>
+<p><strong>玩法价值：</strong>
+这种玩法让每场对局都充满了变化和策略性，而不是单纯依靠某个强大的技能就能制胜。</p>
+<h4 id="原则四五个位置不会限制必选">原则四：五个位置，不会限制必选</h4>
+<p><strong>灵活的角色定位与玩法：</strong>
+无畏契约中的角色定位并不强制要求玩家选择固定的职业或职能。</p>
+<p><strong>混合职能：</strong>
+每个角色虽然有明确的职能，但也拥有一定的其他能力，使得角色具有一定的混合职能。例如，一些角色除了主要的攻击或防守能力外，还能在其他方面有所发挥。</p>
+<p><strong>设计意义：</strong>
+这样的设计避免了角色之间的过度限制，使得玩家可以根据队伍的整体需求灵活选择，不必为完成固定任务而束缚选择某个特定角色。</p>
+<p><strong>玩法多样性：</strong>
+灵活的系统能为队伍构成带来更多的创意和变化，而不局限于单一的战术方式。</p>
+<h4 id="原则五不过度创新">原则五：不过度创新</h4>
+<p><strong>延续熟悉的玩法元素：</strong>
+在无畏契约的新角色设计中，避免过度创新，尽量在新英雄中加入玩家已经熟悉的元素，帮助玩家建立对角色技能的基本认知。</p>
+<p><strong>设计价值：</strong>
+这种设计能够让玩家更容易上手，并迅速理解新角色的独特性。</p>
+<p><strong>创新方式：</strong>
+在新角色发布时，可以通过增加一些新特性，激发玩家对老英雄的新认识和玩法变化。新角色的引入不仅能带来新的战术组合，还能促使玩家重新评估现有角色的优缺点。</p>
+<p><strong>学习成本：</strong>
+通过这种方式，玩家可以在已知的基础上创造更多的战术搭配，而不是从头学习完全陌生的技能体系。</p>
+<h4 id="原则六角色定位">原则六：角色定位</h4>
+<p><strong>鲜明的角色特征与独特性：</strong>
+每个英雄在无畏契约中都有独特的玩法和定位。</p>
+<p><strong>设计要求：</strong>
+角色具有鲜明的特点，让玩家能够感受到不同角色之间的差异，并选择符合自身风格的英雄。角色的定位要足够明确，确保每个角色都有自己独特的价值，而不会因为过于全面的能力导致被其他角色所取代。</p>
+<p><strong>平衡考虑：</strong>
+过于强大的全能角色可能会挤占其他角色的使用空间，导致角色选择的单一化。因此，设计师需要为每个新角色设计出鲜明的特点，并确保角色之间的技能和战术差异，使得玩家在选择时有更多的战略性考虑。</p>
+<h2 id="27-阵容演变分析">2.7 阵容演变分析</h2>
+<h3 id="271-现象观察">2.7.1 现象观察</h3>
+<p><strong>阵容现状：</strong>
+我们来用例子佐证一下。首先我们都知道，无畏契约有四个职业——先锋决斗控场哨卫，但是有五个玩家参与。</p>
+<p><strong>常规阵容：</strong>
+常规阵容，大家会选择双决斗一烟一哨一先锋的五人搭配。</p>
+<p><strong>环境变化：</strong>
+而无畏契约本身又是一个电竞性极强的游戏，游戏生态中的meta常常收到职业选手的影响，在前段时间结束的马德里大师赛中，和先前的比赛相比，双决斗打法变得不再流行，取而代之的则是单决斗与双先锋的组合。</p>
+<p><strong>研究问题：</strong>
+我尝试分析一下这个改变的原因。</p>
+<p><img src="media/a45b5a582dcd06bbff9a.webp" width="1540" height="540" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="272-战术职业划分">2.7.2 战术职业划分</h3>
+<p><strong>职业划分：</strong>
+上面大致给出了基于战场作用的职业划分，从战术层面上分为六种，在比赛中，通常是这六种职业的排列组合。</p>
+<p><strong>双决斗的流行原因：</strong>
+双决斗阵容之所以流行，和无畏契约早期的技能组设计思路有很强的关联性。</p>
+<h3 id="273-早期设计思路体验优先">2.7.3 早期设计思路：体验优先</h3>
+<p><strong>设计理念：</strong>
+早期角色技能组有着早期LOL的设计思路——优先围绕某种体验进行机制设计，留给玩家独特而深刻的印象。</p>
+<p><strong>案例分析：Jett</strong></p>
+<p><strong>角色定位：</strong>
+以最初随游戏一同上线的jett为例，作为一号突破位，设计师试图创造出一种灵活、自由、敏捷的使用体验，并且给予极高的操作上限。</p>
+<p><strong>技能设计：</strong>
+于是，jett被赋予了游戏内独一档的位移能力，同时拥有创造平面与z轴位移的两个技能。</p>
+<p><img src="media/bb9677995a5af6ab0671.webp" width="1540" height="263" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>技能组分析：</strong>
+jett的技能组中，五个技能有三个都与位移有关，这无疑赋予这个角色非常强的机动性。</p>
+<p><strong>E技能（平面位移）：</strong>
+E技能的平面位移和Q技能的Z轴位移，在不与大招联动使用的情况下，可以让jett移动到非常规的位置上，取得架点的空间优势。</p>
+<p><strong>战术价值：</strong>
+jett的e技能使每回合免费的平面冲刺，在使用时既可击杀后位移进入掩体，也可以在突破包点防守时搭配其他技能强行冲入点内，凸显了jett的灵活、敏捷的特性。</p>
+<p><strong>设计评价：</strong>
+这一位移技能的形式可谓是朴实无华，简单的平面冲刺，没有任何其他效果，但在移动方式统一固定的战术射击游戏中，颠覆了基础的移动方式与地图的空间设计，让jett的机动性收益非常高。</p>
+<p><strong>功能性的延伸：</strong>
+虽然极具个人特色，但是早期的英雄技能组设计在功能性上的全面或者职业技能交叉上也已经初现端倪。除了极高的机动性以外，设计师又给予了jett释放烟雾的能力。</p>
+<p><strong>烟雾的作用：</strong>
+烟雾的原本目的是为了与冲刺联动，冲刺进入释放好的烟雾中，以保证冲刺突破后能够有存活的机会，4.5秒的短暂持续时间也是为了这一目的。</p>
+<p><strong>意外价值：</strong>
+但主动分隔区域的效果依旧存在于烟雾这一形式，即时释放的使用方式也比其他烟更适合进入战斗时的场合。所以，这一烟雾形式的技能让jett短暂具有了逾越本身职责的功能。</p>
+<p><strong>大招设计：</strong>
+技能组之间的联动在大招上体现的淋漓尽致。jett的大招为一把绝对精准的武器，ttk与两把主战步枪为统一级别，但不具有移动射击的惩罚，与Q技能的z轴位移有联动性。</p>
+<p><strong>设计价值：</strong>
+绝对精确与无移动惩罚的特性赋予了jett极极高上限，在各类集锦中，可以经常看到职业或者高玩使用jett依靠瞄准能力实现瞬间一打多的场面。这一终极技能的设计是极为优秀的，替代枪械的射击类技能让对枪过程中具有属于突破位的优势，对于精确瞄准的需求也有一定的使用门槛，与Q技能的联动也实现了半空中移动射击的独特体验。</p>
+<p><strong>设计传承：</strong>
+后续Neon这一角色的终极技能也一定程度上继承了jett的设计经验。</p>
+<h3 id="274-演变趋势功能性优先">2.7.4 演变趋势：功能性优先</h3>
+<p><strong>设计转变：</strong>
+随着更多的英雄上线，我发现，无畏契约的英雄不在聚焦于角色定位，开始注重角色的功能性。</p>
+<p><strong>演变方向：</strong>
+在不过度创新的基础上，将多方技能需求融入到一个英雄的技能组中。</p>
+<p><strong>现象：</strong>
+位移英雄比例减少，越来越多的道具位出现。于是我们能看到双先锋阵容大放异彩。</p>
+<h3 id="275-双先锋的职责分析">2.7.5 双先锋的职责分析</h3>
+<p><strong>承担的角色：</strong>
+双先锋都承担了哪些角色呢？</p>
+<p><strong>职责清单：</strong></p>
+<ul>
+<li>道具位</li>
+<li>信息位</li>
+<li>二突</li>
+<li>甚至少部分的哨卫职责</li>
+</ul>
+<p><strong>技能组分析：</strong>
+在技能组设计上来看，先锋的位置增强了道具技能的设置（伤害、闪光、干扰、信息、恢复），除了某些特定职业（哨卫、烟位）的功能，通过双先锋的组合，能达成大部分技能的需求。</p>
+<p><strong>战术价值：</strong>
+让一突的进点不再依靠纯个人能力和枪线的对决，有了更舒服的进点过程。</p>
+<p><strong>环境影响：</strong>
+这种跨职业的高技能交叉度，让先锋的功能性直接拉满，当道具比拼成为进点的重要一环时，双决斗的式微已成必然。</p>
+<p><img src="media/2168aab907a6bee1c339.webp" width="1540" height="312" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="276-未来展望">2.7.6 未来展望</h3>
+<p><strong>设计尝试：</strong>
+新出的幻棱的技能组似乎有将个人特色与功能性尝试交融，但从选取率和战场表现上来看，似乎做的不太成功。</p>
+<p><strong>趋势预测：</strong>
+双先锋的强势期我预测还将持续很长一段时间。</p>
+<p><strong>设计方向：</strong>
+从这个角度上来看，拳头有意在往个人特色和功能性的综合发展基础上去设计英雄的技能组，这也确实是改善现在meta的解法之一。</p>
+<p><strong>潜在问题：</strong>
+但是由于不过度创新的影响，很容易让玩家觉得，新出的英雄是XX和XX的结合版。</p>
+<p><strong>对比分析：</strong>
+这一点，《APEX》和《Overwatch》就做的很好，极致的个人特色，将功能性与部分游戏机制结合，弱化功能性在英雄技能组中的交叉影响，也给玩家带来了新的体验。</p>
+<p><strong>理念差异：</strong>
+当然，这也和游戏玩法和核心理念有很大关系，基于技能组做游戏平衡是一个非常困难的事情，要么像《APEX》一样群魔乱舞，要么就像《无畏契约》一样，把平衡性的重点放在射击上，弱化技能组之间的强弱变化。</p>
+<p><strong>个人观点：</strong>
+虽然我个人更喜欢前者，战斗爽的体验对于fps玩家来说真的很重要，但是《无畏契约》的解法也是一个很不错的方向，只不过在更细致的方向选择（个人色彩还是功能性）上，可能还需要更多考量。</p>
+<p><img src="media/4af50959d142a16fc447.webp" width="1540" height="329" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h2 id="第三部分英雄技能重做建议">第三部分：英雄技能重做建议</h2>
+<h2 id="31-重做原则与方法论">3.1 重做原则与方法论</h2>
+<h3 id="311-重做目标">3.1.1 重做目标</h3>
+<p><strong>选择标准：</strong>
+我的初步预期是在四个职业中各选择一个。我将首先分析四个位置的英雄定位，针对游戏现状和英雄选取率，探究哪些英雄的设计可以优化，在此基础上进行英雄的重新设计。</p>
+<h3 id="312-分析方法">3.1.2 分析方法</h3>
+<p><strong>分析维度：</strong></p>
+<ol>
+<li>职业定位分析</li>
+<li>游戏现状观察</li>
+<li>选取率数据</li>
+<li>技能组评估</li>
+<li>重做方案设计</li>
+</ol>
+<h2 id="32-决斗位重做不死鸟">3.2 决斗位重做：不死鸟</h2>
+<h3 id="321-决斗位定位分析">3.2.1 决斗位定位分析</h3>
+<p><strong>核心职责：</strong>
+寻找率先交火的机会、擅长侵略性的玩法风格</p>
+<p><img src="media/e162dd461d49f32e513d.webp" width="1540" height="765" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="322-决斗位细分">3.2.2 决斗位细分</h3>
+<p><strong>细分维度：</strong>
+根据上面的分析我们可以看出，决斗位置主要承担一突二突的作用，我们依据每个决斗的进点和击杀能力进行划分。</p>
+<p><strong>细分类型：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>类型</th>
+<th>特点</th>
+<th>进点能力</th>
+<th>击杀能力</th>
+<th>代表英雄</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>一突</strong></td>
+<td>高机动性</td>
+<td>强</td>
+<td>中等</td>
+<td>jett、霓虹、雷兹、幻棱</td>
+</tr>
+<tr>
+<td><strong>二突</strong></td>
+<td>高击杀能力</td>
+<td>中等</td>
+<td>强</td>
+<td>壹决、芮娜、不死鸟</td>
+</tr>
+</tbody>
+</table></div><p><strong>特殊案例：</strong>
+夜露比较特殊，既可以做一突也可以做二突，因此在比赛中我们经常能看到夜露体系，这与他的综合技能组设计有关系。</p>
+<h3 id="323-一突与二突的差异">3.2.3 一突与二突的差异</h3>
+<p><strong>一突的价值：</strong>
+我们用游戏内的现象来佐证一下，如果队伍里有会玩的一突，那么进点就会非常轻松。</p>
+<p><strong>二突的特点：</strong>
+而那些低端局高手（炸鱼狗）经常选择的就是高击杀能力的二突。</p>
+<p><strong>夜露的表现：</strong>
+夜露在比赛中的出场率极高，曼谷大师赛夜露体系大放光彩。</p>
+<h3 id="324-不死鸟的问题分析">3.2.4 不死鸟的问题分析</h3>
+<p><strong>目标选择：</strong>
+我把目光放在了二突的阵容里。</p>
+<p><strong>一突的成功：</strong>
+一突的阵容里都是极具个性化的技能组设计，在游戏表现上也极为成功。</p>
+<p><strong>二突的问题：</strong>
+二突中，壹决是极致的防守，而不死鸟和芮娜则在技能组设计上有些重复，都有闪光、都可以治疗、都有位移技能，都是炸鱼佬专用。</p>
+<p><strong>与芮娜的对比：</strong>
+而芮娜在技能组的综合设计上更合理，也是击杀机制的暴力体现，致盲——击杀——吸血/位移。</p>
+<p><strong>重做目标：</strong>
+所以我将对不死鸟的技能组进行一定的修改，来做出二者的差异化。</p>
+<p><img src="media/00fc35a2b693757d98cc.webp" width="1540" height="337" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="325-不死鸟技能组分析">3.2.5 不死鸟技能组分析</h3>
+<p><strong>现有技能：</strong>
+不死鸟的技能组设置里包括了治疗、空间布局、主动伤害、闪光、复生、位移。</p>
+<p><strong>问题诊断：</strong>
+可以看出，不死鸟的技能组设计比较全面，但在决斗的定位中，进点能力不强，击杀能力一般，对于队伍的帮助较小。</p>
+<p><strong>设计矛盾：</strong>
+我留意到不死鸟的技能组貌似更像先锋的技能组设计，有闪光、有伤害、有治疗，但是缺少信息能力，只能靠大招时间用肉眼收集信息。</p>
+<p><strong>两个方向：</strong>
+我有两个设计思路：</p>
+<ul>
+<li><strong>方向一：</strong> 把不死鸟往团队性上做修改</li>
+<li><strong>方向二：</strong> 增强其大招回合的战斗能力，增强技能组的循环</li>
+</ul>
+<p><strong>选择理由：</strong>
+遵从决斗位置的设计，我采用了第二个方向。</p>
+<h3 id="326-重做方案">3.2.6 重做方案</h3>
+<p><img src="media/d79a4ee4d7bd8a3c8c83.webp" width="1540" height="368" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>大招设计：</strong></p>
+<p><strong>珍贵性增强：</strong>
+新技能也就是大招的设定，我增强了其使用的珍贵性，让他符合大招本身的设定。</p>
+<p><strong>涅槃状态：</strong>
+涅槃状态形成的火球和jett的风球功能类似，具有一定的视野遮挡作用，且保留了火焰的灼烧能力。</p>
+<p><strong>心理博弈：</strong>
+不死鸟可以选择涅槃的结束时间这个设定很有意思，对方需要猜测不死鸟出现的时间，而不死鸟也不知道敌方的信息，这就好像一场心里博弈，双方都有可能成为猎物和猎人。</p>
+<p><strong>平衡设计：</strong>
+为了不让不死鸟涅槃结束时太过被动，我增加了75血以上自动触发一次闪光曲球的设定，有点类似于出烟闪，平衡了复生后的弱势。</p>
+<p><strong>数值设定理由：</strong>
+限定在75血是为了不让这个技能过于超模，也是一个玩家和对手的博弈点所在。</p>
+<h2 id="33-哨卫位重做贤者">3.3 哨卫位重做：贤者</h2>
+<h3 id="331-哨卫位定位分析">3.3.1 哨卫位定位分析</h3>
+<p><strong>核心职责：</strong>
+负责防守区域、拖延进攻、照看侧翼</p>
+<p><img src="media/f77f40fc748069b16e9a.webp" width="1540" height="665" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>分类说明：</strong>
+注：这里的象限划分并不是单一绝对制，而是偏向制，就比如说钢索，他的区域防守能力很强，但不是完全没有侧翼侦察截断的能力，他拥有出色的战术支援能力，但同时也有被动信息收集的能力，只不过相较之下，战术支援能力更强。</p>
+<h3 id="332-哨卫位分类">3.3.2 哨卫位分类</h3>
+<p><strong>四种类型：</strong>
+根据上面的分析大致可以将哨卫分为四种类型：</p>
+<p><img src="media/56fcc438e03532bc773e.webp" width="1540" height="620" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="333-钢索的设计借鉴">3.3.3 钢索的设计借鉴</h3>
+<p><strong>设计师分享：</strong>
+钢索的设计师曾在GDC上分享钢索这个英雄的创作过程，分享中有一段话：</p>
+<blockquote>
+<p>&quot;本次演讲我们将主要讲解2023年最新加入的哨卫：钢索，我们将通过几个关键例子给大家讲解哨卫的作用。首先，我想向大家介绍贤者，她有一个封锁区域的技能，叫做玉城，即创造这样一个墙来阻挡对手进入区域并延缓进攻。至于照看侧翼方面，我想向大家介绍奇乐的技能：哨戒炮台。这个可放置的机器人会在敌人接近时做出反应并射击。&quot;</p>
+</blockquote>
+<p><strong>设计借鉴：</strong>
+设计师毫不避讳的提及，在设计钢索的时候很大一部分借鉴了贤者，所以我们能在钢索的技能组里看到贤者的影子。</p>
+<p><strong>差异分析：</strong>
+但是，在技能偏向上，钢索和贤者是两个极端：</p>
+<ul>
+<li><strong>钢索：</strong> 具有很强的区域防守能力，但钢索更具有主动进攻、主动信息收集的能力</li>
+<li><strong>贤者：</strong> 技能组更偏向于避战，拖延对面的节奏和给队友增益</li>
+</ul>
+<p><strong>其他哨卫：</strong>
+奇乐、尚博勒、零都是属于机制向的英雄，他们的技能组服务于他们在团队中扮演的角色，侧翼截断、信息收集、战术支援。</p>
+<h3 id="334-贤者的问题分析">3.3.4 贤者的问题分析</h3>
+<p><strong>定位尴尬：</strong>
+依据上面的分析和右图中设计师给出的分析，我们发现，贤者的定位是比较尴尬的。</p>
+<p><strong>设计矛盾：</strong>
+虽然他可以延缓对面的节奏，但是他的四个技能组有两个都是增益性的，一个鼓励避战的英雄具有两个增益的技能，这在底层机制上时比较奇怪的。</p>
+<p><strong>技能价值：</strong>
+但是她的两个增益技能的重要程度弥补了这个奇怪，回复和复生，在短ttk中近乎bug般存在的技能设计。</p>
+<p><img src="media/f624cdb2dcdefd19b4fd.webp" width="1540" height="1028" loading="lazy" decoding="async" alt="文章配图"> <img src="media/3c106bb2ba64cadbd2c3.webp" width="1540" height="262" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="335-实战表现分析">3.3.5 实战表现分析</h3>
+<p><strong>低端局表现：</strong>
+我们从实战的角度来看，贤者一般开局单独防守一块区域，因为玉城和薄冰的存在，贤者可以拖延敌方的进攻节奏。冰墙被破坏后一般用薄冰减速对面，剩下的就是等待队友回防。</p>
+<p><strong>战术局限：</strong>
+虽然贤者的技能组设计看似很合理，确实在低段位的对局中选取率很高，也是人气英雄和整活（冰墙的机制）大户，<strong>但在高端局和职业赛场中，出场率极低。</strong></p>
+<p><strong>核心原因：</strong>
+在我看来是因为贤者的战术作用非常有限。</p>
+<h3 id="336-与维斯的对比">3.3.6 与维斯的对比</h3>
+<p><strong>对比问题：</strong>
+我们对比一下，为什么作用相似（高区域防守、高战术支援能力）的维斯在职业赛场中选取率远高于贤者。</p>
+<p><strong>原因分析：</strong>
+这与维斯的技能循环和技能战术价值有很大关系。</p>
+<p><img src="media/a380e335cb6fee90ac87.webp" width="1540" height="280" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>维斯的优势：</strong>
+维斯的技能组包含地形构造、干扰、伤害、闪光(哨卫带闪光，太超模了)、缴械。这是一套战术价值极高的技能组。</p>
+<p><strong>贤者的困境：</strong>
+所以贤者面临定位重合，缺少侧翼截断和信息获取能力，缺少战术价值的境地，这也是为什么贤者在职业赛场和高端局出场率较低。</p>
+<h3 id="337-重做思路">3.3.7 重做思路</h3>
+<p><strong>保留价值：</strong>
+但同时，我也注意到，贤者具有很强的战术支援和整活能力，玩家围绕冰墙和薄冰的组合，可以玩出很多花样。</p>
+<p><strong>重做方向：</strong>
+所以我对贤者的改动并不会往竞技性和战术性上延展，我将保留贤者现有的技能体系，在娱乐性、操作性和创造性上进行深化，让&quot;奶妈&quot;在保留战术支援和延缓敌方进攻的基础上，有更多的可玩性。</p>
+<h3 id="338-重做方案">3.3.8 重做方案</h3>
+<p><strong>改动如下：</strong></p>
+<p><img src="media/00d57c1317945aa0af1d.webp" width="1540" height="404" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="34-先锋位重做钛狐">3.4 先锋位重做：钛狐</h2>
+<h3 id="341-先锋位定位分析">3.4.1 先锋位定位分析</h3>
+<p><strong>核心职责：</strong>
+负责为团队打好基础或驱赶敌人</p>
+<p><img src="media/cacc11c4a1ca00a6c6d0.webp" width="1540" height="697" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="342-先锋位分类">3.4.2 先锋位分类</h3>
+<p><strong>两大类型：</strong>
+先锋的位置划分主要分为信息位和道具位置，英雄归属也非常明显。</p>
+<p><strong>具体分类：</strong></p>
+<ul>
+<li><strong>信息位：</strong> 猎枭是典型的超强信息位</li>
+<li><strong>道具位：</strong> 铁臂、K/O、钛狐、盖可是典型的道具位</li>
+<li><strong>混合型：</strong> 黑梦和斯凯是兼具道具和信息能力的先锋</li>
+</ul>
+<p><strong>阵容搭配：</strong>
+在正式游戏中，玩家可以根据队伍战术选择阵容，先锋职责的两级分化也为双先锋阵容的合理性奠定了基础。</p>
+<p><strong>强度观察：</strong>
+从强度来看，非常明显的，钛狐自从削弱以后，出场率极低，我不得不吐槽一句这次的削弱直接让钛狐跌入谷底，本身出场率就不高。</p>
+<p><img src="media/01bf79a59adffe5a02b3.webp" width="1540" height="299" loading="lazy" decoding="async" alt="文章配图"> <img src="media/17a7b1d115546300ab90.webp" width="1540" height="325" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="343-钛狐与猎枭的对比">3.4.3 钛狐与猎枭的对比</h3>
+<p><strong>定位相似：</strong>
+从上面的分析可以看到，猎枭和钛狐的定位设计非常相似。</p>
+<p><strong>技能组对比：</strong>
+我把两者的技能组设计进行初步分析后，发现二者的技能组设计的基础机制（信息+伤害）也是相似的。</p>
+<p><strong>差异分析：</strong>
+差别在于：</p>
+<ul>
+<li><strong>猎枭：</strong> 更注重信息获取，他的主动信息获取能力是无畏契约中T0级别的存在</li>
+<li><strong>钛狐：</strong> 更注重道具的释放，协助队伍进行空间争夺，为队友创造进攻优势环境</li>
+</ul>
+<h3 id="344-钛狐削弱分析">3.4.4 钛狐削弱分析</h3>
+<p><strong>削弱内容：</strong>
+我理解一下设计师削弱钛狐的思路。</p>
+<p><strong>具体削弱：</strong></p>
+<ul>
+<li>爬虫价格加至400，削弱了钛狐的信息获取能力</li>
+<li>E技能精准投放削弱：
+<ul>
+<li>开局免费一个，另外花费150买另一个</li>
+<li>一局只能使用两个，范围是45</li>
+</ul>
+</li>
+<li>对比削弱前：
+<ul>
+<li>E技能开局有两个，且是CD制度</li>
+<li>一局最多可以使用4个，范围是55</li>
+</ul>
+</li>
+</ul>
+<p><strong>影响分析：</strong>
+这导致的结果是什么呢？我们看一次钛狐在对局中的技能循环：</p>
+<p><img src="media/13d3339918b666ce7a1d.webp" width="1540" height="208" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>核心问题：</strong>
+在没有大招的回合，这就是钛狐的技能循环，最大的问题是，技能组完全无法循环，所有的技能都是一次性技能，在释放完毕后变成白板英雄，这是完全不合理的。</p>
+<p><strong>批评：</strong>
+玩家在玩CS:GO吗？所以我强烈谴责这种根据职业赛场强度来头痛医头脚痛医脚的削弱方式。</p>
+<p><strong>合理修改方向：</strong>
+在我看来，原版的钛狐确实超模，尤其是爬虫+精准投放的这一套combo。我认为合理的修改有两个方向：</p>
+<h3 id="345-重做方案一增强信息收集能力">3.4.5 重做方案一：增强信息收集能力</h3>
+<p><img src="media/6d53f02e5845b9207791.webp" width="1540" height="510" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>效果：</strong>
+改动后钛狐的信息收集能力将大幅度提升。</p>
+<p><strong>问题：</strong>
+但是这样的话和猎枭的定位高度重合，也失去了钛狐最初的定位乐趣。</p>
+<p><strong>结论：</strong>
+因此我倾向于下面一种的改动。</p>
+<h3 id="346-重做方案二平衡伤害能力">3.4.6 重做方案二：平衡伤害能力</h3>
+<p><img src="media/4a2fbba8e9a9b1784f35.webp" width="1540" height="584" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>设计理念：</strong>
+平衡信息收集和伤害能力，保持钛狐的独特定位。</p>
+<h2 id="35-控场位重做海神">3.5 控场位重做：海神</h2>
+<h3 id="351-控场位定位分析">3.5.1 控场位定位分析</h3>
+<p><strong>核心职责：</strong>
+负责掩护和分割危险的区域，为团队胜利打下基础</p>
+<p><img src="media/112292421ae265124fb9.webp" width="1540" height="611" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="352-控场位分类">3.5.2 控场位分类</h3>
+<p><strong>核心差异：</strong>
+关于控场也就是我们常说的烟位的划分非常简单，在下烟的这个过程中，存在灵活下烟和范围下烟两种差别，最大的差异是在于烟位其他的技能组设计决定了这个英雄的战术玩法。</p>
+<p><strong>各英雄特点：</strong></p>
+<ul>
+<li><strong>星礈、蝰蛇、炼狱：</strong> 技能组具有很强的团队性</li>
+<li><strong>幽影：</strong> 既有致盲、又有位移的技能组使得他的单人作战能力非常强悍</li>
+<li><strong>暮蝶：</strong> 回复和重生机制大大增强了她的续航能力</li>
+<li><strong>海神：</strong> 技能组设置非常受限制，只有在某些特定的地图中才能发挥较好的作用</li>
+</ul>
+<h3 id="353-海神的问题分析">3.5.3 海神的问题分析</h3>
+<p><strong>对比分析：</strong>
+<img src="media/e74595d17556ef0b393c.webp" width="1540" height="283" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>优势：</strong>
+可以看出，海神具有非常好的切割战场空间的能力，两面一大一小的水墙可以很好的阻隔敌方的视野掩护队友进点。</p>
+<p><strong>劣势：</strong>
+但是对于小地图来说，水幕不具有防穿透，很容易被穿死，且相较于球形烟，控场能力和地图适应性差。</p>
+<p><strong>结果：</strong>
+因此海神的上场率不高。</p>
+<p><strong>技能问题：</strong>
+在技能机制上，C-瀑流和E-狂潮的机制过于相似，因此我将对C-瀑流的技能效果进行重做。</p>
+<h3 id="354-重做方案">3.5.4 重做方案</h3>
+<p><img src="media/82f2cc272e7282110598.webp" width="1540" height="290" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="355-与蝰蛇的对比">3.5.5 与蝰蛇的对比</h3>
+<p><strong>地图下烟能力：</strong>
+海神和蝰蛇都不具有地图下烟的能力。</p>
+<p><strong>烟雾灵活性：</strong>
+但是蝰蛇的烟雾灵活性更强，且可以重复使用，在这一点上，海神的线型烟强度明显低于蝰蛇。</p>
+<p><strong>大招对比：</strong>
+蝰蛇的大招具有很强的团队效果，在大招回合是一个重要的战术技能。</p>
+<p><strong>其他技能：</strong>
+C技能蛇吻具有干扰和伤害能力，对比之下，海神的技能组真的被完爆。</p>
+<p><img src="media/a601dcf681f48899c0a6.webp" width="1540" height="460" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h2 id="第四部分总结与展望">第四部分：总结与展望</h2>
+<h2 id="41-分析总结">4.1 分析总结</h2>
+<h3 id="411-研究价值">4.1.1 研究价值</h3>
+<p><strong>工程规模：</strong>
+这的确是一个庞大的工程。</p>
+<p><strong>局限性：</strong>
+我必须承认，我对无畏契约的机制拆解存在很多的局限性，但我确实也尽我最大的努力完成了我对这个题目最深刻的理解，至少我自己是比较满意的。</p>
+<h3 id="412-个人收获">4.1.2 个人收获</h3>
+<p><strong>职业成长：</strong>
+作为一个新的游戏行业从业者，我认为这是一次非常有意义的经历。</p>
+<p><strong>玩家视角：</strong>
+当然，作为瓦学弟，能从根本机制上去了解自己所热爱的游戏，我认为也是一件非常有意义的事。</p>
+<h2 id="42-核心发现">4.2 核心发现</h2>
+<h3 id="421-技能设计的平衡艺术">4.2.1 技能设计的平衡艺术</h3>
+<p><strong>核心矛盾：</strong>
+无畏契约的技能设计面临着核心矛盾：如何在保持射击核心的同时，让技能具有价值？</p>
+<p><strong>解决方案：</strong>
+答案在于六个设计原则的平衡：</p>
+<ol>
+<li>尊重射击核心</li>
+<li>地图与技能互补</li>
+<li>团队互动性</li>
+<li>灵活定位</li>
+<li>适度创新</li>
+<li>鲜明特色</li>
+</ol>
+<h3 id="422-阵容演变的启示">4.2.2 阵容演变的启示</h3>
+<p><strong>趋势观察：</strong>
+从双决斗到双先锋的演变，反映了游戏生态的变化。</p>
+<p><strong>设计转变：</strong>
+从体验优先到功能性优先，拳头在设计思路上的调整值得关注。</p>
+<h2 id="43-未来展望">4.3 未来展望</h2>
+<h3 id="431-对无畏契约的期待">4.3.1 对无畏契约的期待</h3>
+<p><strong>平衡挑战：</strong>
+如何在个人特色和功能性之间找到平衡，是无畏契约未来设计的挑战。</p>
+<p><strong>创新方向：</strong>
+期待看到更多有创意的英雄设计，同时保持游戏的竞技性。</p>
+<h3 id="432-对游戏设计的启示">4.3.2 对游戏设计的启示</h3>
+<p><strong>方法论价值：</strong>
+本报告的分析方法可以应用于其他英雄射击游戏的技能设计分析。</p>
+<p><strong>设计原则：</strong>
+六大设计原则具有普适性，可以为其他游戏提供参考。</p>
+<h2 id="44-结语">4.4 结语</h2>
+<p><strong>核心观点：</strong>
+无畏契约的成功在于找到了射击与技能之间的平衡点，创造了独特的游戏体验。</p>
+<p><strong>设计智慧：</strong>
+其技能设计体现了深思熟虑的设计智慧，值得深入学习和研究。</p>
+<p><strong>未来展望：</strong>
+期待无畏契约在保持核心设计理念的同时，不断推出创新而有价值的英雄。</p>
+<hr />
+<p><strong>参考资料：</strong></p>
+<ul>
+<li>《无畏契约》游戏本体</li>
+<li>GDC演讲资料</li>
+<li>职业比赛数据</li>
+<li>玩家社区讨论</li>
+</ul>
+<hr />
+<p><em>最后更新：2026年1月</em></p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#无畏契约英雄技能拆解分析报告">《无畏契约》英雄技能拆解分析报告</a></li>
+<li><a href="#文档说明">文档说明</a></li>
+<li><a href="#第一部分技能拆解分类">第一部分：技能拆解分类</a></li>
+<li><a href="#11-玩法方向概述">1.1 玩法方向概述</a></li>
+<li><a href="#12-玩法循环分析">1.2 玩法循环分析</a></li>
+<li><a href="#13-英雄职业体系">1.3 英雄职业体系</a></li>
+<li><a href="#14-技能机制分类体系">1.4 技能机制分类体系</a></li>
+<li><a href="#15-技能详细分类">1.5 技能详细分类</a></li>
+<li><a href="#第二部分设计思路差异">第二部分：设计思路差异</a></li>
+<li><a href="#21-射击游戏的技能定位">2.1 射击游戏的技能定位</a></li>
+<li><a href="#22-核心理念对比分析">2.2 核心理念对比分析</a></li>
+<li><a href="#23-案例对比分析">2.3 案例对比分析</a></li>
+<li><a href="#24-玩家需求分析">2.4 玩家需求分析</a></li>
+<li><a href="#25-apex玩法循环详解">2.5 APEX玩法循环详解</a></li>
+<li><a href="#26-无畏契约技能设计思路">2.6 无畏契约技能设计思路</a></li>
+<li><a href="#27-阵容演变分析">2.7 阵容演变分析</a></li>
+<li><a href="#第三部分英雄技能重做建议">第三部分：英雄技能重做建议</a></li>
+<li><a href="#31-重做原则与方法论">3.1 重做原则与方法论</a></li>
+<li><a href="#32-决斗位重做不死鸟">3.2 决斗位重做：不死鸟</a></li>
+<li><a href="#33-哨卫位重做贤者">3.3 哨卫位重做：贤者</a></li>
+<li><a href="#34-先锋位重做钛狐">3.4 先锋位重做：钛狐</a></li>
+<li><a href="#35-控场位重做海神">3.5 控场位重做：海神</a></li>
+<li><a href="#第四部分总结与展望">第四部分：总结与展望</a></li>
+<li><a href="#41-分析总结">4.1 分析总结</a></li>
+<li><a href="#42-核心发现">4.2 核心发现</a></li>
+<li><a href="#43-未来展望">4.3 未来展望</a></li>
+<li><a href="#44-结语">4.4 结语</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

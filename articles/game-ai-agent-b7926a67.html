@@ -1,0 +1,1416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>《洛克王国：世界》感知即操作：Game AI Agent 技术演进与架构实践 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ai">AI 赋能</span><h1 lang="zh-CN" class="original">《洛克王国：世界》感知即操作：Game AI Agent 技术演进与架构实践</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="视频展示1">视频展示1</h2>
+<p><video src="media/9513e25602a1e8557092.mp4" controls playsinline preload="metadata" aria-label="文章演示"></video></p>
+<h2 id="摘要">摘要</h2>
+<p>Game AI Agent 正在改变开放世界游戏的自动化与体验设计的方式。其核心难题在于如何让模型具备&quot;像人一样操作游戏&quot;的能力——从高维画面感知到实时动作执行的端到端闭环。本文剖析一套基于 Lua ＆ C++ 混合架构的 Game AI Agent 系统，该系统已在 PC、Android、iOS 及鸿蒙等多终端平台上完成贯通。文中重点阐述&quot;感知即操作&quot;这一设计理念在实际工程中的落地路径，以及围绕决策链路优化（包括推理与反思、chain 后续动作注入、代理端智能增强、检索增强生成等机制）所积累的实践经验与量化数据。</p>
+<p><strong>关键词</strong>：游戏智能体，开放世界游戏，Unreal Engine，多模态感知，决策控制，动作链注入，工程化</p>
+<hr />
+<h2 id="第一章-引言为什么是智能体">第一章 引言：为什么是智能体</h2>
+<h3 id="11-自动化范式的演进从逻辑复刻到智能博弈">1.1 自动化范式的演进：从逻辑复刻到智能博弈</h3>
+<p>游戏自动化经历了从“硬编码”到“类人决策”的代际跨越，本质上是机器对环境表征能力的升维：</p>
+<ol>
+<li>
+<p><strong>脚本阶段（像素驱动）：</strong> 基于固定坐标与时序的“黑盒操作”，对环境感知力为零，系统**脆性（Brittleness）**极高。</p>
+</li>
+<li>
+<p><strong>规则阶段（行为树/FSM）：</strong> 依赖启发式逻辑（If-Then），虽具备初步判别力，但本质上是<strong>人类经验的静态投射</strong>，难以覆盖非确定性场景。</p>
+</li>
+<li>
+<p><strong>智能体阶段（自主进化）：</strong> 借鉴 <strong>AlphaGo 的强化学习（RL）</strong> 逻辑，通过实时观测（Observation）进行价值评估与策略搜索，实现了从“指令重放”向**“认知博弈”**的范式转移。</p>
+</li>
+</ol>
+<h3 id="12-感知即操作的架构定义">1.2 “感知即操作”的架构定义</h3>
+<p>“感知即操作”强调观测空间与动作执行的强耦合关系，其核心内涵为：</p>
+<ul>
+<li>
+<p><strong>闭环验证（Closed-loop Control）</strong>：动作触发前后均需通过感知层进行<strong>状态校验</strong>，彻底消除开环执行的逻辑漂移。</p>
+</li>
+<li>
+<p><strong>具身一致性（Embodied Consistency）</strong>：Agent 严格受限于玩家视角的视觉反馈，拒绝调用底层 API。这种设计确保了行为模式在统计学意义上更具<strong>拟真性与通用性</strong>。</p>
+</li>
+</ul>
+<h3 id="13-核心差异与定位">1.3 核心差异与定位</h3>
+<p>Game AI Agent 与通用 AI 助手（如 LLM Agent）的本质区别在于其<strong>高频、非确定性</strong>的任务约束。下表对比了三者的核心维度：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>维度</th>
+<th>传统脚本</th>
+<th>通用 Agent</th>
+<th>Game AI Agent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>环境确定性</strong></td>
+<td>强依赖</td>
+<td>弱依赖</td>
+<td><strong>弱依赖（健壮性高）</strong></td>
+</tr>
+<tr>
+<td><strong>实时性要求</strong></td>
+<td>毫秒级</td>
+<td>秒级</td>
+<td><strong>高频（毫秒级决策）</strong></td>
+</tr>
+<tr>
+<td><strong>反馈机制</strong></td>
+<td>固定逻辑</td>
+<td>文本指令</td>
+<td><strong>多模态状态交叉验证</strong></td>
+</tr>
+<tr>
+<td><strong>执行架构</strong></td>
+<td>本地硬编码</td>
+<td>云端推理</td>
+<td><strong>端云协同（分层控制）</strong></td>
+</tr>
+</tbody>
+</table></div><h3 id="14-本文结构">1.4 本文结构</h3>
+<p>本文围绕一套已在项目中持续运行并迭代的系统展开：</p>
+<ul>
+<li>
+<p><strong>第 2 章</strong>：系统架构与核心模块划分。</p>
+</li>
+<li>
+<p><strong>第 3~5 章</strong>：分别对应感知、决策、执行三大子系统的设计与实现。</p>
+</li>
+<li>
+<p><strong>第 6 章</strong>：数据构建与持续迭代机制。</p>
+</li>
+<li>
+<p><strong>第 7 章</strong>：工程化落地中的性能、稳定性与跨平台问题。</p>
+</li>
+<li>
+<p><strong>第 8 章</strong>：项目落地现状与未来方向。</p>
+</li>
+</ul>
+<p>架构师可重点关注第 2、7 章的全局视角，开发者可重点关注第 4、5 章的实现细节。</p>
+<p>关于大世界寻路探索，实时性战斗等相关模块，可以等待后续文章。</p>
+<hr />
+<h2 id="第二章-系统架构与运行机制">第二章 系统架构与运行机制</h2>
+<p>本章展示这套架构如何将各模块串联为一个稳定闭环。</p>
+<h3 id="21-系统顶层设计">2.1 系统顶层设计</h3>
+<p><strong>图 2-1 系统顶层架构图</strong></p>
+<p><img src="media/41442450030fffab0165.webp" width="1540" height="1069" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="22-核心模块划分">2.2 核心模块划分</h3>
+<h4 id="221-aidrivermanager总控调度">2.2.1 AIDriverManager（总控调度）</h4>
+<p><strong>总控模块作为系统的核心调度引擎，以单例模式常驻并驱动 Tick 循环。其架构严格遵循“控制与业务解耦”原则，负责按序编排感知采集、策略推理与动作执行，实现系统上下文在全链路中的闭环调度。</strong></p>
+<h4 id="222-aicontextcollector感知采集">2.2.2 AIContextCollector（感知采集）</h4>
+<p>感知模块同时完成&quot;截屏&quot;和&quot;看懂截屏&quot;两项工作：</p>
+<ol>
+<li>
+<p><strong>截屏</strong>：将当前画面捕获为 PNG，通过 HTTP 上传至代理服务器进行 Base64 编码（而非在客户端侧转换），以规避不同平台文件系统差异。</p>
+</li>
+<li>
+<p><strong>结构化状态读取</strong>：从引擎内存直接提取玩家坐标、血量、任务进度、战斗状态等。</p>
+</li>
+<li>
+<p><strong>UI 白盒扫描</strong>：递归遍历可见面板控件树，提取每个可交互元素的类型、文本、精确屏幕坐标。</p>
+</li>
+<li>
+<p><strong>实体感知</strong>：扫描附近 NPC、野生精灵、可交互场景对象，计算距离并标注交互能力。</p>
+</li>
+</ol>
+<p>最终产出的不是一张孤立截图，而是一份融合视觉与结构化数据的统一上下文。</p>
+<h4 id="223-提示词与规则层">2.2.3 提示词与规则层</h4>
+<ul>
+<li>
+<p><code>AIPromptBuilder</code>：将上下文、动作历史、状态变化反馈和输出格式约束组织为模型可理解的 Prompt。</p>
+</li>
+<li>
+<p><code>AIGameRuleManager</code>：以代码形式固化项目领域知识，包括交互距离阈值、按钮点击优先级、战斗技能选择策略等。这些硬规则不经由模型推导，直接注入 Prompt，在降低 token 消耗的同时减少决策错误。</p>
+</li>
+</ul>
+<h4 id="224-aiinferenceservice推理服务">2.2.4 AIInferenceService（推理服务）</h4>
+<p>推理服务并非简单的 HTTP 调用封装，而是一个带约束的系统组件。它负责请求排队（避免并发冲突）、最小间隔控制（防止高频打爆服务）、超时清理（避免挂起阻塞主循环）、以及通过本地代理转发请求以绕过游戏 HTTP 白名单限制。</p>
+<h4 id="225-proxy-中间层代理增强服务">2.2.5 Proxy 中间层（代理增强服务）</h4>
+<p>代理服务（<code>gemini_proxy.py</code>）在最初设计中仅用于解决域名白名单限制，但在实践中逐渐演化为一个功能丰富的中间层：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>功能</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>截图 Base64 转换</td>
+<td>接收客户端上传的原始 PNG，在 Python 侧完成编码，消除 Lua <code>io.open</code> 在移动端的兼容问题</td>
+</tr>
+<tr>
+<td>RAG 注入</td>
+<td>根据当前任务语义检索外部知识库，将攻略信息注入 Prompt</td>
+</tr>
+<tr>
+<td>Chain 注入</td>
+<td>分析模型响应与上下文，自动注入后续关联动作</td>
+</tr>
+<tr>
+<td>响应格式规整</td>
+<td>将缩写 JSON 展开为标准格式，处理模型偶发的格式异常</td>
+</tr>
+<tr>
+<td>请求限流</td>
+<td>可配置最大请求次数，超限后返回长时间 idle 防止 token 失控</td>
+</tr>
+<tr>
+<td>全链路耗时统计</td>
+<td>记录解析、RAG 注入、Base64 转换、API 调用、响应处理各阶段耗时</td>
+</tr>
+<tr>
+<td>日志</td>
+<td>文件持久化</td>
+</tr>
+</tbody>
+</table></div><p>这一层的存在使得许多原本需要修改客户端 C++/Lua 代码的优化，可以在 Python 侧快速验证和部署。</p>
+<h4 id="226-actionadapter执行适配器">2.2.6 ActionAdapter（执行适配器）</h4>
+<p>执行适配器负责将模型输出的抽象动作翻译为具体的引擎操作。其核心价值在于<strong>平台无关性</strong>——上层只发出 <code>click(200, 300)</code> 这样的语义指令，底层根据运行平台选择对应的输入注入路径（PC 端的鼠标事件、移动端的触摸事件）。业务逻辑代码无需关心也无需修改。</p>
+<h3 id="23-单轮闭环运行流程">2.3 单轮闭环运行流程</h3>
+<p><strong>图 2-2 AI 循环时序图</strong>
+<img src="media/d7c5d6e28e1aff421a17.webp" width="1503" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="24-技术栈">2.4 技术栈</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>层级</th>
+<th>方案</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>运行时</td>
+<td>Unreal Engine + Lua/UnLua</td>
+<td>便于快速迭代逻辑与接入引擎对象</td>
+</tr>
+<tr>
+<td>状态序列化</td>
+<td><code>rapidjson</code></td>
+<td>动作与上下文的结构化编解码</td>
+</tr>
+<tr>
+<td>推理服务</td>
+<td>Flask 代理 + Gemini（可替换）</td>
+<td>兼顾视觉输入与域名限制；代理层同时承担 RAG、chain 注入等增强功能</td>
+</tr>
+<tr>
+<td>输入执行</td>
+<td>UE4 触摸输入、导航系统、引擎模块命令</td>
+<td>混合式控制</td>
+</tr>
+<tr>
+<td>原生桥接</td>
+<td>C++ <code>InputSimulator</code> + <code>PreInputProcessor</code></td>
+<td>解决坐标转换与输入分发</td>
+</tr>
+<tr>
+<td>外部知识</td>
+<td>RAG 索引 + 任务/NPC 配置</td>
+<td>为模型提供任务攻略和交互指引</td>
+</tr>
+<tr>
+<td>观测与调试</td>
+<td>统一日志前缀 + 性能计时 + Proxy 全链路统计</td>
+<td>支持线上排障与调参</td>
+</tr>
+</tbody>
+</table></div><p>平台差异主要收敛在执行适配层和截图采集层，决策层与控制层之间维持清晰的抽象边界。</p>
+<h3 id="25-实现示例总控初始化与模块装配">2.5 实现示例：总控初始化与模块装配</h3>
+<pre><code class="language-lua">function AIDriverManager:Init()
+    if not _G.AIGameRuleManager then
+        _G.AIGameRuleManager = _G.CreateSingleton(&quot;AIGameRuleManager&quot;, &quot;Core.Service.AIDriver.AIGameRuleManager&quot;)
+        _G.AIGameRuleManager:Init()
+    end
+    if not _G.AIPromptBuilder then
+        _G.AIPromptBuilder = _G.CreateSingleton(&quot;AIPromptBuilder&quot;, &quot;Core.Service.AIDriver.AIPromptBuilder&quot;)
+        _G.AIPromptBuilder:Init()
+    end
+    if not _G.AIContextCollector then
+        _G.AIContextCollector = _G.CreateSingleton(&quot;AIContextCollector&quot;, &quot;Core.Service.AIDriver.AIContextCollector&quot;)
+    end
+    self.contextCollector = _G.AIContextCollector
+    if not _G.AIInferenceService then
+        _G.AIInferenceService = _G.CreateSingleton(&quot;AIInferenceService&quot;, &quot;Core.Service.AIDriver.AIInferenceService&quot;)
+    end
+    self.inferenceService = _G.AIInferenceService
+    if not _G.ActionAdapter then
+        _G.ActionAdapter = _G.CreateSingleton(&quot;ActionAdapter&quot;, &quot;Core.Service.AIDriver.ActionAdapter&quot;)
+    end
+    self.actionAdapter = _G.ActionAdapter
+end
+</code></pre>
+<hr />
+<h2 id="第三章-多模态感知与状态建模">第三章 多模态感知与状态建模</h2>
+<p>对 Game AI Agent 而言，纯视觉感知精度不够，纯数据读取又失去了拟真性。实际工程中采用的是一种混合策略：结构化数据保证准确性，视觉信息补偿白盒扫描的盲区。</p>
+<p><strong>图 3-1 感知输入构成</strong>
+<img src="media/4854428b77632ac133b3.webp" width="1000" height="520" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="31-感知模态">3.1 感知模态</h3>
+<h4 id="311-屏幕捕获与截图管线">3.1.1 屏幕捕获与截图管线</h4>
+<p>截图是感知链路中开销最大的环节。<code>AIContextCollector</code> 内置了一套智能调度策略，核心原则是&quot;能不截就不截&quot;：</p>
+<ol>
+<li>
+<p><strong>状态无变化时复用</strong>：系统内置了多级截图调度策略，根据游戏状态变化情况动态决定截图频率，在保证信息完整性的前提下降低采集开销。。</p>
+</li>
+<li>
+<p><strong>动作执行中降频</strong>：Agent 处于移动等持续动作时，截图频率显著降低。</p>
+</li>
+<li>
+<p><strong>按需触发</strong>：仅在打开新面板、进入战斗、状态快照显著变化等关键时刻强制截取新图。</p>
+</li>
+</ol>
+<p>在跨平台兼容性方面，截图管线采用&quot;客户端截图 + 代理端编码&quot;的分离架构。客户端调用引擎统一的截图接口（<code>RequestScreenshot</code>）保存 PNG 文件，再通过 <code>httpService:SetFile()</code> 将原始文件字节上传至代理服务器，由 Python 侧完成 Base64 编码后注入模型请求。这一设计彻底绕开了 Lua <code>io.open()</code> 在 Android/iOS 虚拟文件系统上的兼容问题，且 Python 侧的编码速度显著优于 Lua 内的逐字节处理。</p>
+<h4 id="312-引擎状态读取">3.1.2 引擎状态读取</h4>
+<p>相比纯视觉方案，系统大量依赖引擎内结构化信息的直接读取：</p>
+<ol>
+<li>
+<p>角色位置、旋转、移动状态。</p>
+</li>
+<li>
+<p>场景加载完成标志。</p>
+</li>
+<li>
+<p>任务模块中的追踪任务 ID 和完成条件进度。</p>
+</li>
+<li>
+<p>战斗状态（战斗类型、回合数、敌方精灵信息、可用技能列表）。</p>
+</li>
+<li>
+<p>面板管理器中已打开面板的可见性与层级。</p>
+</li>
+<li>
+<p>环境系统中的游戏内时间与天气。</p>
+</li>
+</ol>
+<p>这使得模型不必将全部理解成本压在视觉通道上，降低了 token 消耗和误判率。</p>
+<h4 id="313-ui-白盒扫描">3.1.3 UI 白盒扫描</h4>
+<p><code>CollectUIState()</code> 递归遍历可见面板的控件树，提取每个元素的：</p>
+<ul>
+<li>
+<p>控件类型（Button、CheckBox、TextBlock 等）</p>
+</li>
+<li>
+<p>文本内容</p>
+</li>
+<li>
+<p>屏幕中心坐标与尺寸</p>
+</li>
+<li>
+<p>点击能力判定</p>
+</li>
+</ul>
+<p>为降低噪声，系统引入了面板黑名单（过滤 Debug 和纯展示型飘字控件）、去重处理、以及可配置的扫描深度控制。经过处理后，UI 不再是&quot;需要视觉识别的像素集合&quot;，而是一张可供模型直接选择的结构化操作空间。</p>
+<h4 id="314-实体感知与分类">3.1.4 实体感知与分类</h4>
+<p><code>CollectAllNearbyEntities()</code> 在单次遍历中完成所有邻近实体的扫描与分类：</p>
+<ul>
+<li>
+<p><strong>精灵</strong>：区分野生精灵和玩家宠物，通过 <code>throwing_interact_type</code> 字段进行二次验证（解决因 <code>classUrl</code> 匹配导致的误分类问题）。</p>
+</li>
+<li>
+<p><strong>NPC</strong>：提取名称、可交互状态、距离和世界坐标。</p>
+</li>
+<li>
+<p><strong>场景对象</strong>：标注类型（SceneObject）、高度差，并在高度差显著时提示需要 <code>force_teleport</code>。</p>
+</li>
+</ul>
+<h3 id="32-感知质量与鲁棒性">3.2 感知质量与鲁棒性</h3>
+<h4 id="321-可操作状态短路">3.2.1 可操作状态短路</h4>
+<p><code>CheckOperableState()</code> 在上下文采集前检查游戏是否处于可操作状态。若存在加载界面、过场动画、全屏遮罩或输入阻塞面板，则直接跳过本轮采集与推理，避免浪费资源。同时设有最长跳过时间限制，防止 Agent 因误判而永久挂起。</p>
+<h4 id="322-状态变化检测">3.2.2 状态变化检测</h4>
+<p>系统不依赖动作执行的返回值判定成败，而是通过状态快照的逐帧对比获取语义级反馈：</p>
+<ul>
+<li>
+<p>点击后是否出现了新面板。</p>
+</li>
+<li>
+<p>移动后与目标的距离是否缩短。</p>
+</li>
+<li>
+<p>战斗回合是否推进。</p>
+</li>
+<li>
+<p>任务追踪 ID 是否发生切换。</p>
+</li>
+</ul>
+<p>这些变化信息会被注入下一轮 Prompt，为模型提供&quot;上一步做了什么、效果如何&quot;的闭环反馈。</p>
+<h4 id="323-反思警告机制">3.2.3 反思警告机制</h4>
+<p>当状态变化检测发现连续多次相同动作未产生效果时，系统自动生成递进式反思警告并注入 Prompt：</p>
+<ul>
+<li>
+<p>连续 3 次：标记已尝试坐标为无效，建议换策略。</p>
+</li>
+<li>
+<p>连续 6 次以上：强制改变策略（关闭面板、idle 等待、或 move 离开）。</p>
+</li>
+<li>
+<p>连续 move 到相近坐标未触发交互：提示偏移坐标重试。</p>
+</li>
+</ul>
+<p>这一机制使 LLM 具备了基本的&quot;纠错意识&quot;，在不引入额外推理开销的情况下打破单一动作的无效循环。</p>
+<h3 id="33-性能实测数据">3.3 性能实测数据</h3>
+<p>基于实际运行日志的上下文采集耗时分布：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>采集项</th>
+<th>典型耗时</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CollectAllNearbyEntities</td>
+<td>~5ms</td>
+<td>50 个 NPC 场景下实测</td>
+</tr>
+<tr>
+<td>CollectPlayerState</td>
+<td>~1.5ms</td>
+<td></td>
+</tr>
+<tr>
+<td>CollectWorldState</td>
+<td>&lt;0.1ms</td>
+<td></td>
+</tr>
+<tr>
+<td>CollectBattleState</td>
+<td>&lt;0.1ms</td>
+<td></td>
+</tr>
+<tr>
+<td>CollectTaskState</td>
+<td>~0.4ms</td>
+<td></td>
+</tr>
+<tr>
+<td>CollectUIState</td>
+<td>5~90ms</td>
+<td>面板复杂度差异大</td>
+</tr>
+<tr>
+<td>截图上传至 Proxy</td>
+<td>&lt;1ms</td>
+<td>PNG 文件直传，Proxy 侧 Base64 编码 &lt;0.5ms</td>
+</tr>
+</tbody>
+</table></div><h3 id="34-实现示例上下文采集与异步截图">3.4 实现示例：上下文采集与异步截图</h3>
+<pre><code class="language-lua">function AIContextCollector:CollectContext(onComplete, options)
+    local operableState = self:CheckOperableState()
+    local nearbyEntities = self:CollectAllNearbyEntities()
+    local context = {
+        operable_state = operableState,
+        player = self:CollectPlayerState(),
+        world = self:CollectWorldState(),
+        creatures = nearbyEntities.creatures,
+        npcs = nearbyEntities.npcs,
+        interactables = nearbyEntities.interactables,
+        battle = self:CollectBattleState(),
+        task = self:CollectTaskState(),
+        ui = self:CollectUIState(),
+        screenshot = nil
+    }
+    local screenshotInfo, isNewScreenshot = self:GetScreenshotSmart(context)
+    context.screenshot = screenshotInfo
+    if not isNewScreenshot then
+        return onComplete and onComplete(context) or context
+    end
+    self:WaitForScreenshotWithPolling(context.screenshot, 10.0, function()
+        if onComplete then onComplete(context) end
+    end)
+end
+</code></pre>
+<hr />
+<h2 id="第四章-决策机制与推理框架">第四章 决策机制与推理框架</h2>
+<p>感知层解决了&quot;现在是什么情况&quot;的问题，决策层则要回答&quot;该干什么&quot;。</p>
+<p>一个常见误区是将全部决策交给 LLM。但在实时游戏环境中，模型的响应延迟（通常 3~5 秒）决定了它不可能处理所有情况。更务实的方案是分层：大方向由模型定，确定性规则由本地代码执行，高频可预测的后续动作由 chain 机制自动完成。</p>
+<h3 id="41-分层决策架构">4.1 分层决策架构</h3>
+<p><strong>图 4-1 决策栈</strong>
+<img src="media/66da2bb729d705d8ede1.webp" width="1128" height="770" loading="lazy" decoding="async" alt="文章配图">
+分层设计的动机：</p>
+<ol>
+<li>
+<p>游戏存在大量硬规则（如交互距离阈值），不能让模型试错。</p>
+</li>
+<li>
+<p>状态具有强上下文依赖，需要动态组织提示词。</p>
+</li>
+<li>
+<p>纯规则系统难以覆盖开放世界的长尾情况。</p>
+</li>
+<li>
+<p>纯模型决策带来高成本、高波动与误差累积。</p>
+</li>
+</ol>
+<p>因此采用&quot;规则保底、上下文减负、模型做选择&quot;的混合策略。</p>
+<h3 id="42-提示词模板组织">4.2 提示词模板组织</h3>
+<p><code>AIPromptBuilder</code> 生成的提示词包含以下结构化段落：</p>
+<ol>
+<li>
+<p><strong>角色设定与输出约束</strong>：要求模型直接输出 JSON，禁止输出思考过程。</p>
+</li>
+<li>
+<p><strong>游戏规则</strong>：由 <code>AIGameRuleManager</code> 注入，包含动作优先级、战斗策略、交互约束等。</p>
+</li>
+<li>
+<p><strong>当前上下文</strong>：UI 元素列表（含精确坐标）、战斗状态、任务进度、附近实体。</p>
+</li>
+<li>
+<p><strong>历史动作</strong>：最近 10 步操作及其理由，用于避免重复决策。</p>
+</li>
+<li>
+<p><strong>状态变化反馈</strong>：上一动作执行后的面板变化、任务变化等。</p>
+</li>
+<li>
+<p><strong>反思警告</strong>：若检测到连续无效动作，注入递进式警告。</p>
+</li>
+<li>
+<p><strong>可用动作列表与输出格式约束</strong>。</p>
+</li>
+</ol>
+<p>提示词采用缩写 JSON 格式（<code>a</code>/<code>p</code>/<code>r</code> 替代 <code>action</code>/<code>params</code>/<code>reasoning</code>）以压缩输出 token，由代理层自动展开为完整格式。</p>
+<h3 id="43-观察推理行动闭环工程中的-react-雏形">4.3 观察—推理—行动闭环：工程中的 ReAct 雏形</h3>
+<p>当前系统虽然没有显式实现学术意义上的 ReAct（Reasoning + Acting）框架，但在工程层面已经具备了&quot;观察—反思—决策—执行—验证&quot;的多步闭环结构。这一结构并非预先设计，而是在解决实际运行中的循环卡死、无效点击等问题时逐步生长出来的。</p>
+<h4 id="431-状态变化检测动作后的观察">4.3.1 状态变化检测：动作后的&quot;观察&quot;</h4>
+<p>每轮决策执行完毕后，<code>AIDriverManager</code> 不是简单地进入下一轮，而是先抽取当前状态快照，与上一轮快照进行逐项对比（<code>CompareStateSnapshots</code>）。对比维度包括：</p>
+<p>::: info 标题</p>
+<p>核心数据已经脱敏</p>
+<p>:::</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>检测项</th>
+<th>说明</th>
+<th>反馈示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>位置变化</td>
+<td>检测角色是否发生有效位移</td>
+<td>位置变化: 移动了X米</td>
+</tr>
+<tr>
+<td>战斗状态</td>
+<td>检测战斗进入或退出</td>
+<td>投掷成功，已进入战斗</td>
+</tr>
+<tr>
+<td>捕捉流程</td>
+<td>检测捕捉步骤是否推进</td>
+<td>捕捉流程推进到下一步</td>
+</tr>
+<tr>
+<td>任务进度</td>
+<td>检测任务条件完成情况变化</td>
+<td>任务条件进度更新</td>
+</tr>
+<tr>
+<td>任务切换</td>
+<td>检测追踪任务是否发生切换</td>
+<td>追踪任务已切换</td>
+</tr>
+<tr>
+<td>面板变化</td>
+<td>检测UI面板的打开或关闭</td>
+<td>新面板打开</td>
+</tr>
+<tr>
+<td>UI元素变化</td>
+<td>检测可交互元素数量的显著变化</td>
+<td>可交互元素数量发生变化</td>
+</tr>
+<tr>
+<td>对话/弹窗</td>
+<td>检测对话或弹窗的出现与消失</td>
+<td>交互成功，触发了对话</td>
+</tr>
+<tr>
+<td>移动阻塞</td>
+<td>检测移动指令发出但角色未产生位移</td>
+<td>移动可能被阻塞</td>
+</tr>
+</tbody>
+</table></div><p>这些反馈以自然语言形式注入下一轮 Prompt 的&quot;上一动作执行反馈&quot;段落，让模型在做下一步决策时，拥有对上一步效果的明确认知。</p>
+<h4 id="432-反思警告多步失败后的策略强制转向">4.3.2 反思警告：多步失败后的策略强制转向</h4>
+<p>当状态变化检测发现模型陷入无效循环时，<code>BuildHistorySection</code> 会根据历史动作模式注入递进式反思警告。当前实现了几种反思检测器：</p>
+<p><strong>连续 click 无效检测</strong>：统计最近历史中 click 动作的连续无效次数。X次时发出初级警告并标记已尝试坐标为无效；X+3次以上强制改变策略（优先关闭面板或 idle 等待）；2X 次时列出全部无效坐标，要求模型必须尝试全新策略。</p>
+<p><strong>连续 move 未触发检测</strong>：当模型反复 move 到 500cm 以内的相近坐标但交互未触发时，提示偏移 300~500cm 从不同方向接近。X 次以上时升级为严重警告，要求必须改变策略。</p>
+<p><strong>交替循环陷阱检测</strong>：这是最精巧的一种模式——检测最近 8 步中 move 和 click 是否在同一区域内交替出现（各 ≥3 次）。这对应的典型场景是&quot;走到某区域→触发错误 NPC 交互→关闭→走回→再触发&quot;的死循环。检测到后，系统明确指出&quot;你被附近非任务目标 NPC 反复吸引&quot;，并给出精确的逃脱指导。</p>
+<p>这些检测器的共同特点是：<strong>不修改模型的推理过程，而是通过向 Prompt 注入越来越强烈的约束信号，让模型自己调整策略</strong>。这比硬编码打断逻辑更灵活，也更符合 Agent 自主决策的设计理念。</p>
+<h4 id="433-对照-react-框架">4.3.3 对照 ReAct 框架</h4>
+<p>将当前系统的运行过程与 ReAct 框架对照：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>ReAct 概念</th>
+<th>本系统对应</th>
+<th>实现位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Observation</strong>（观察）</td>
+<td>状态快照对比 + UI 白盒扫描 + 截图</td>
+<td><code>CompareStateSnapshots</code> + <code>CollectUIState</code></td>
+</tr>
+<tr>
+<td><strong>Thought</strong>（推理）</td>
+<td>反思警告 + RAG 证据 + 规则约束（注入 Prompt 引导模型思考）</td>
+<td><code>BuildHistorySection</code> + <code>inject_rag_into_prompt</code></td>
+</tr>
+<tr>
+<td><strong>Action</strong>（行动）</td>
+<td>结构化 JSON 动作输出</td>
+<td>LLM 响应 → <code>ActionAdapter</code> 执行</td>
+</tr>
+<tr>
+<td><strong>Reflection</strong>（反思）</td>
+<td>递进式无效动作警告 + 交替循环检测 + 动作后反馈</td>
+<td><code>BuildHistorySection</code> 中的四种检测器</td>
+</tr>
+</tbody>
+</table></div><p>区别在于：标准 ReAct 的 Thought 是模型显式输出的自由文本推理过程，而本系统为了压缩 token 和保证输出格式稳定，将&quot;推理&quot;过程外化为系统侧的结构化检测和规则注入。模型只需输出最终决策，不需要在响应中包含推理链，但它接收到的 Prompt 中已经嵌入了足够的&quot;思考材料&quot;。</p>
+<p>这种做法在实测中表现出较好的平衡——既避免了模型输出冗长推理文本带来的延迟和格式不稳定，又通过工程手段保留了多步反思和策略纠偏的能力。</p>
+<h3 id="44-chain-动作注入机制">4.4 Chain 动作注入机制</h3>
+<p>Chain 机制是本系统在实践迭代中形成的一项关键优化。其核心思路是：<strong>对于确定性的后续动作，不消耗额外的模型推理周期，而是由代理层自动注入、由客户端延迟执行。</strong></p>
+<h4 id="441-设计动机">4.4.1 设计动机</h4>
+<p>在日志分析中反复观察到的典型浪费模式：</p>
+<ul>
+<li>
+<p>点击&quot;跳过&quot;按钮后，100% 会弹出确认对话框，LLM 需要再花一轮推理去点&quot;确认&quot;。</p>
+</li>
+<li>
+<p>战斗中点击技能后，需要等待 3~5 秒的回合动画，但 LLM 在动画期间继续发送无效的点击指令。</p>
+</li>
+<li>
+<p>战斗教学引导（FocusPanel）包含 2~5 个连续步骤，每步都需要独立的推理周期。</p>
+</li>
+</ul>
+<p>这些都是可预测的确定性序列，完全不需要模型介入。</p>
+<h4 id="442-架构设计">4.4.2 架构设计</h4>
+<p>Chain 机制分为两个阶段：</p>
+<p><strong>代理端注入（</strong><a href="http://proxy.py/"><strong>proxy.py</strong></a><strong>）</strong>：在 <code>try_inject_chain()</code> 中，代理层根据当前上下文和模型响应，自动识别可预判的后续场景并注入确定性动作，减少不必要的模型推理周期。</p>
+<p>::: info 标题</p>
+<p>核心数据已经脱敏</p>
+<p>:::</p>
+<pre><code class="language-python">def try_inject_chain(expanded_json: str, prompt_text: str) -&gt; str:
+    '''
+    '''
+    return json.dumps(data, ensure_ascii=False)
+</code></pre>
+<p><strong>客户端执行（AIDriverManager.lua）</strong>：<code>TryExecuteChainAction()</code> 作为通用 chain 执行器，根据 <code>chain.action</code> 类型分发处理：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>Chain 动作</th>
+<th>触发条件</th>
+<th>执行逻辑</th>
+<th>预计节省</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>auto_confirm_dialog</code></td>
+<td>Skip 对话后</td>
+<td>延迟查找 UMG_Dialog 并调用 OnClickOkButton</td>
+<td>~1 请求/次</td>
+</tr>
+<tr>
+<td><code>auto_guidance_click</code></td>
+<td>战斗中 FocusPanel 引导</td>
+<td>递归检测 FocusPanel 目标，逐步 Broadcast OnClicked</td>
+<td>~2-4 请求/次</td>
+</tr>
+<tr>
+<td><code>battle_wait</code></td>
+<td>战斗技能点击后</td>
+<td>注入额外周期延迟，抑制动画期间的无效推理</td>
+<td>减少无效点击</td>
+</tr>
+</tbody>
+</table></div><h4 id="443-效果">4.4.3 效果</h4>
+<p>以一次包含 152 个请求的完整测试会话为例：</p>
+<ul>
+<li>
+<p><code>auto_confirm_dialog</code> 触发 22 次，每次节省 1 轮推理。</p>
+</li>
+<li>
+<p><code>auto_guidance_click</code> 在战斗教学场景中将原本 12 次独立推理缩减为 6 次（每次自动处理后续引导步骤）。</p>
+</li>
+<li>
+<p><code>battle_wait</code> 触发 62 次，将技能点击后的无效重试显著降低。</p>
+</li>
+</ul>
+<p>这一机制的工程价值在于：新场景只需在代理端增加检测条件 + 客户端增加一个 handler 分支，不需要修改 Prompt 结构或 ActionAdapter 逻辑。</p>
+<h3 id="45-rag检索增强生成">4.5 RAG：检索增强生成</h3>
+<p>Agent 的&quot;记忆&quot;天然受限于 Prompt 的上下文窗口。为了让 Agent 具备超出当前状态的任务知识，系统集成了检索增强生成（Retrieval-Augmented Generation）机制。</p>
+<ul>
+<li>
+<p><strong>短期记忆</strong>：最近 10 步操作历史，直接嵌入 Prompt。</p>
+</li>
+<li>
+<p><strong>中期记忆</strong>：当前任务的状态快照与变化检测。</p>
+</li>
+<li>
+<p><strong>长期记忆（RAG）</strong>：代理层根据当前任务语义，从预构建的索引中检索关联的任务攻略、NPC 交互指引和关键坐标信息，注入 Prompt 中标注为&quot;RAG 检索证据&quot;的专用段落。</p>
+</li>
+</ul>
+<p>RAG 检索结果明确标注了主目标（★）和次要目标，帮助模型在多个可交互对象中做出正确选择。实测中，这一机制有效缓解了&quot;NPC 混淆&quot;问题——当任务目标 NPC 附近存在其他可交互 NPC 时，RAG 证据中的主目标标注配合 Prompt 中的匹配检测逻辑，使模型能够识别并回避非目标 NPC 的交互面板。</p>
+<h3 id="46-推理工程约束">4.6 推理工程约束</h3>
+<p>模型调用并非无限资源，至少受以下因素制约：</p>
+<ol>
+<li>
+<p>请求间隔与串行队列。</p>
+</li>
+<li>
+<p>截图上传延迟与 token 成本。</p>
+</li>
+<li>
+<p>代理服务的网络开销。</p>
+</li>
+<li>
+<p>游戏侧 HTTP 能力和白名单限制。</p>
+</li>
+<li>
+<p>输出 JSON 的格式稳定性。</p>
+</li>
+</ol>
+<p>模型选择因此不应只看 benchmark，还需要评估：单步结构化输出稳定性、多轮错误恢复能力、图像理解质量、以及延迟与成本的综合表现。</p>
+<h3 id="47-决策分层对照表">4.7 决策分层对照表</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>层级</th>
+<th>负责问题</th>
+<th>工程对应物</th>
+<th>典型输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>战略层</td>
+<td>当前推进什么目标</td>
+<td><code>goal</code> + 任务状态 + RAG 证据</td>
+<td>探索/任务推进/对话处理/战斗</td>
+</tr>
+<tr>
+<td>战术层</td>
+<td>这一步最合适的策略</td>
+<td>规则系统 + 反思警告 + chain 注入</td>
+<td>先处理弹窗、先移动再交互、技能点击后等待</td>
+</tr>
+<tr>
+<td>执行层</td>
+<td>具体调用哪个动作</td>
+<td><code>ActionAdapter</code> 动作空间</td>
+<td><code>move</code>、<code>click</code>、<code>throw</code>、<code>idle</code></td>
+</tr>
+</tbody>
+</table></div><h3 id="48-实现示例推理请求排队">4.8 实现示例：推理请求排队</h3>
+<pre><code class="language-lua">function AIInferenceService:RequestInference(context, callback, history, goal)
+    local currentTime = _G.UpdateManager and _G.UpdateManager.Timestamp or 0
+    if currentTime - self.lastRequestTime &lt; self.minRequestInterval then
+        table.insert(self.requestQueue, {
+            context = context, callback = callback,
+            history = history, goal = goal
+        })
+        return
+    end
+    table.insert(self.requestQueue, {
+        context = context, callback = callback,
+        history = history, goal = goal
+    })
+    self:ProcessQueue()
+end
+
+function AIInferenceService:ProcessQueue()
+    if self.isProcessing or #self.requestQueue == 0 then return end
+    self.isProcessing = true
+    local request = table.remove(self.requestQueue, 1)
+    self:SendHTTPRequest(request, function(actionResponse, error)
+        self.isProcessing = false
+        if request.callback then request.callback(actionResponse, error) end
+        if #self.requestQueue &gt; 0 then self:ProcessQueue() end
+    end)
+end
+</code></pre>
+<hr />
+<h2 id="第五章-动作执行与控制接口">第五章 动作执行与控制接口</h2>
+<p>决策输出的是一条 JSON 指令（如 <code>{&quot;action&quot;: &quot;click&quot;, &quot;params&quot;: {&quot;x&quot;: 200, &quot;y&quot;: 300}}</code>），执行层的职责是将其转化为游戏引擎能够响应的真实操作。这一步看似简单，实际工程中的坑远多于预期。</p>
+<h3 id="51-动作空间">5.1 动作空间</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>抽象动作</th>
+<th>典型参数</th>
+<th>执行方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>move</code></td>
+<td><code>x, y, z, force_teleport</code></td>
+<td>自定义算法导航系统</td>
+</tr>
+<tr>
+<td><code>click</code></td>
+<td><code>x, y</code></td>
+<td>模拟触摸事件 / 引导穿透</td>
+</tr>
+<tr>
+<td><code>long_press</code></td>
+<td><code>x, y, duration</code></td>
+<td>持续触摸事件</td>
+</tr>
+<tr>
+<td><code>swipe</code></td>
+<td><code>x1, y1, x2, y2</code></td>
+<td>滑动手势</td>
+</tr>
+<tr>
+<td><code>idle</code></td>
+<td><code>duration</code></td>
+<td>暂停决策周期</td>
+</tr>
+<tr>
+<td><code>throw</code></td>
+<td>目标坐标、投掷类型、系别</td>
+<td>精灵/精灵球/星星魔法投掷</td>
+</tr>
+</tbody>
+</table></div><p><strong>图 5-1 动作映射链路</strong>
+<img src="media/c30d5c9a72a7396177e8.webp" width="1540" height="258" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="52-移动控制">5.2 移动控制</h3>
+<p>移动是复杂度最容易被低估的动作类型。当前实现至少处理了以下情况：</p>
+<ol>
+<li>
+<p><strong>有目标坐标时</strong>：调用导航系统移动至目标点。</p>
+</li>
+<li>
+<p><strong>到达阈值</strong>：距离小于 3 米（300cm）视为到达。对于 3~5 米的短距离，采用&quot;白盒传送至偏移位置 + 物理回走&quot;的策略，确保穿过场景对象的触发体积。</p>
+</li>
+<li>
+<p><strong>SceneObject 交互触发</strong>：部分场景对象需要角色物理穿过其 BeginOverlap 触发体积才能激活。近距离 <code>force_teleport</code> 时，偏移量增大至 300~400cm 以确保回走距离足以触发碰撞检测。</p>
+</li>
+<li>
+<p><strong>移动阻塞判定</strong>：若实际位移接近零，判定为被 UI 遮挡或路径不可达。</p>
+</li>
+</ol>
+<h3 id="53-引导穿透机制">5.3 引导穿透机制</h3>
+<p>游戏中的新手引导系统（FocusPanel）会在目标控件上方覆盖一层遮罩，导致模拟触摸事件被遮罩拦截而非传递给底层按钮。</p>
+<p><code>TryClickThroughGuidance()</code> 的处理逻辑：</p>
+<ol>
+<li>
+<p>检测当前是否存在活跃的 FocusPanel。</p>
+</li>
+<li>
+<p>提取 FocusPanel 的 <code>targetWidget</code>。</p>
+</li>
+<li>
+<p>比较 AI 的点击坐标与引导目标中心坐标（容差 ±30px）。</p>
+</li>
+<li>
+<p>若匹配，直接调用目标 Widget 的 <code>OnClicked:Broadcast()</code> 或 <code>OnClickedEvent:Broadcast()</code>，绕过遮罩层。</p>
+</li>
+</ol>
+<p>这一机制使得 Agent 在新手引导流程中不再需要特殊处理路径，用常规 click 动作即可穿透引导覆盖层。</p>
+<h3 id="54-引擎交互接口与输入桥接">5.4 引擎交互接口与输入桥接</h3>
+<h4 id="541-白盒接口">5.4.1 白盒接口</h4>
+<p>对角色、任务、场景、战斗等状态的读写，优先通过引擎和模块命令完成，准确度高且无噪声。</p>
+<h4 id="542-触摸事件桥接">5.4.2 触摸事件桥接</h4>
+<p>UI 交互通过以下链路完成：</p>
+<ol>
+<li>
+<p><code>InputSimulator</code>（C++）：构造 Slate PointerEvent，派发 TouchBegin/TouchEnd。</p>
+</li>
+<li>
+<p><code>PreInputProcessor</code>（C++）：拦截事件并完成虚拟桌面坐标到游戏视口坐标的转换。</p>
+</li>
+<li>
+<p>转换后的事件进入游戏 UI 系统的标准处理流程。</p>
+</li>
+</ol>
+<p>该机制解决了&quot;Lua 层决定点哪里，引擎层正确接收输入&quot;的桥接问题。</p>
+<h4 id="543-多平台输入抽象">5.4.3 多平台输入抽象</h4>
+<p>上层指令统一为 <code>Click(x, y)</code> 形式，底层根据平台差异选择输入注入方式：</p>
+<ul>
+<li>
+<p><strong>PC</strong>：通过 Slate 层构造鼠标事件。</p>
+</li>
+<li>
+<p><strong>移动端</strong>：构造触摸事件。</p>
+</li>
+</ul>
+<p>业务逻辑代码无需区分平台，输入适配完全由 C++ 桥接层承担。</p>
+<h3 id="55-执行可靠性保障">5.5 执行可靠性保障</h3>
+<h4 id="551-动作后的反馈验证">5.5.1 动作后的反馈验证</h4>
+<p>系统不以 <code>ExecuteAction()</code> 的返回值作为最终成败依据，而是在下一轮通过状态变化检测进行语义验证。</p>
+<h4 id="552-失败后的策略切换">5.5.2 失败后的策略切换</h4>
+<p>若交互距离不足，自动切换为移动动作；若移动被 UI 阻塞，通过状态反馈提示模型先关闭面板；若推理失败，记录失败统计并进入下一轮。</p>
+<h3 id="56-实现示例">5.6 实现示例</h3>
+<p><strong>Lua 动作分发：</strong></p>
+<pre><code class="language-lua">function ActionAdapter:ExecuteAction(actionResponse)
+    if not actionResponse or not actionResponse.action then
+        return {success = false, error = &quot;Invalid action response&quot;}
+    end
+    local handler = self.actionHandlers[actionResponse.action]
+    if not handler then
+        return {success = false, error = &quot;No handler for action: &quot; .. actionResponse.action}
+    end
+    local success, result = pcall(function()
+        return handler(actionResponse)
+    end)
+    if not success then
+        return {success = false, error = tostring(result)}
+    end
+    return result
+end
+</code></pre>
+<p><strong>C++ 触摸事件派发：</strong></p>
+<pre><code class="language-cpp">bool ANRCInputSimulator::DispatchSlateTouchEvent(
+    FVector2D Position, FKey Key, EInputEvent EventType)
+{
+    //
+    //
+    //
+    return false;
+}
+</code></pre>
+<hr />
+<h2 id="第六章-数据构建训练与持续迭代">第六章 数据构建、训练与持续迭代</h2>
+<p>一个可持续运行的 Agent 不会只依赖&quot;当下这次模型调用&quot;。系统改善来自持续的数据回流、错误归因和经验沉淀。</p>
+<h3 id="61-数据采集与模仿学习">6.1 数据采集与模仿学习</h3>
+<p>最具价值的监督信号是玩家真实行为轨迹。可构建的数据集包含：</p>
+<ol>
+<li>
+<p>视频帧序列与关键帧对应的玩家输入。</p>
+</li>
+<li>
+<p>结构化游戏状态快照。</p>
+</li>
+<li>
+<p>任务阶段标签与成功/失败结果标签。</p>
+</li>
+</ol>
+<p>这些数据可用于训练逆动力学模型（从状态变化反推动作）、训练轻量策略模型（承担高频低延迟子任务）、以及构建动作先验。</p>
+<h3 id="62-失败案例库">6.2 失败案例库</h3>
+<p>对工程系统而言，失败数据的价值往往高于成功数据。当前系统的 Proxy 日志已天然记录了每次请求的完整 Prompt、模型响应、执行结果与耗时，具备构建失败案例库的基础。重点记录维度：</p>
+<ol>
+<li>
+<p>当时的上下文快照。</p>
+</li>
+<li>
+<p>模型输出动作。</p>
+</li>
+<li>
+<p>执行结果与状态变化（或无变化）。</p>
+</li>
+<li>
+<p>失败类别标签（如&quot;FocusPanel 遮挡&quot;、&quot;动画未结束&quot;、&quot;NPC 混淆&quot;）。</p>
+</li>
+<li>
+<p>修正后的有效动作。</p>
+</li>
+</ol>
+<h3 id="63-评估指标体系">6.3 评估指标体系</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>评估维度</th>
+<th>指标示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>任务完成</td>
+<td>任务成功率、平均完成时长、单任务平均请求数</td>
+</tr>
+<tr>
+<td>战斗表现</td>
+<td>战斗胜率、捕捉成功率</td>
+</tr>
+<tr>
+<td>稳定性</td>
+<td>平均连续运行时长、异常退出率</td>
+</tr>
+<tr>
+<td>资源消耗</td>
+<td>平均 token 消耗、截图上传量、推理次数</td>
+</tr>
+<tr>
+<td>交互效率</td>
+<td>无效动作比例、反思警告触发率</td>
+</tr>
+<tr>
+<td>实时性</td>
+<td>单轮闭环耗时（P50/P95）</td>
+</tr>
+</tbody>
+</table></div><h3 id="64-在线迭代闭环">6.4 在线迭代闭环</h3>
+<p><strong>图 6-1 训练与迭代闭环</strong>
+<img src="media/91b01ac398fcbcf41ba3.webp" width="1340" height="147" loading="lazy" decoding="async" alt="文章配图">
+该闭环的本质不是&quot;训练一个更大的模型&quot;，而是让系统整体越来越理解自己的运行场景。</p>
+<hr />
+<h2 id="第七章-系统实现与工程化优化">第七章 系统实现与工程化优化</h2>
+<p>架构设计终归需要在真实环境中经受考验。本章记录工程落地中实际遇到的问题及对应方案。</p>
+<h3 id="71-模块解耦">7.1 模块解耦</h3>
+<p>当前工程的模块边界较为清晰，各模块可独立调试、替换和统计。后续若需将推理服务迁移到独立进程、将记忆服务外置、或将技能规划拆为多 Agent 协作，均具备较好的演进空间。</p>
+<h3 id="72-实时性优化策略">7.2 实时性优化策略</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>优化项</th>
+<th>实现方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>主循环空转跳过</td>
+<td>动作执行中、推理中、上下文采集中均跳过本轮</td>
+</tr>
+<tr>
+<td>同步/异步分离</td>
+<td>状态采集同步完成，截图等待异步轮询</td>
+</tr>
+<tr>
+<td>实体遍历合并</td>
+<td>单次遍历完成精灵、NPC、场景对象的分类</td>
+</tr>
+<tr>
+<td>截图复用</td>
+<td>状态无变化时复用上帧截图</td>
+</tr>
+<tr>
+<td>请求排队</td>
+<td>最小间隔控制 + 串行队列</td>
+</tr>
+<tr>
+<td>输出压缩</td>
+<td>缩写 JSON key（<code>a</code>/<code>p</code>/<code>r</code>），代理端展开</td>
+</tr>
+<tr>
+<td>Chain 动作</td>
+<td>确定性后续动作不走模型推理</td>
+</tr>
+</tbody>
+</table></div><h3 id="73-稳定性与容错">7.3 稳定性与容错</h3>
+<p>系统的容错设计可概括为&quot;前置检查 + 运行中熔断 + 失败后恢复&quot;：</p>
+<ol>
+<li>
+<p>自动启动前检查模块可用性与游戏加载状态。</p>
+</li>
+<li>
+<p>使用 <code>pcall</code> 包裹所有关键逻辑，避免 Lua 侧异常阻塞主循环。</p>
+</li>
+<li>
+<p>HTTP 请求记录发起时间，更新循环中做超时清理。</p>
+</li>
+<li>
+<p>截图失败、上下文为空、推理失败时直接回收本轮。</p>
+</li>
+<li>
+<p>模型服务不可用时提供 <code>idle</code> 回退动作。</p>
+</li>
+<li>
+<p>移动阻塞、交互距离不足等执行层异常分类处理。</p>
+</li>
+<li>
+<p>Proxy 端请求计数限流（<code>MAX_REQUESTS</code>），超限后返回长时间 idle。</p>
+</li>
+</ol>
+<h3 id="74-跨平台截图管线">7.4 跨平台截图管线</h3>
+<p>截图是跨平台兼容性中最棘手的环节之一。不同平台的文件系统差异导致 Lua 层的 <code>io.open()</code> 无法统一处理：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>平台</th>
+<th>截图保存路径</th>
+<th>Lua io.open 可用性</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PC (PIE/Standalone)</td>
+<td>本地磁盘路径</td>
+<td>可用</td>
+</tr>
+<tr>
+<td>Android</td>
+<td>UE4 虚拟文件系统路径</td>
+<td>不可用</td>
+</tr>
+<tr>
+<td>iOS</td>
+<td>App Sandbox 路径</td>
+<td>不可用</td>
+</tr>
+<tr>
+<td>鸿蒙</td>
+<td>系统沙箱路径</td>
+<td>不可用</td>
+</tr>
+</tbody>
+</table></div><p>最终方案：全平台统一使用&quot;客户端截图 + Proxy 编码&quot;架构。客户端通过 UE4 的 <code>IFileManager</code>（C++ 层，全平台兼容）读取截图文件并通过 HTTP 上传至 Proxy，Python 侧完成 Base64 编码后注入模型请求。这一设计消除了客户端侧的平台差异，且编码性能优于 Lua 实现。</p>
+<h3 id="75-全链路耗时实测">7.5 全链路耗时实测</h3>
+<p>基于实际 Proxy 日志的单轮耗时分布：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>阶段</th>
+<th>典型耗时</th>
+<th>占比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>请求解析</td>
+<td>~5ms</td>
+<td>&lt;0.2%</td>
+</tr>
+<tr>
+<td>RAG 注入</td>
+<td>~6ms</td>
+<td>&lt;0.2%</td>
+</tr>
+<tr>
+<td>截图 Base64 编码</td>
+<td>&lt;0.5ms</td>
+<td>&lt;0.01%</td>
+</tr>
+<tr>
+<td>Gemini API 请求</td>
+<td>1000~2000ms</td>
+<td>~97%</td>
+</tr>
+<tr>
+<td>响应处理 + chain 注入</td>
+<td>&lt;1ms</td>
+<td>&lt;0.03%</td>
+</tr>
+<tr>
+<td><strong>端到端总计</strong></td>
+<td><strong>15002500ms</strong></td>
+<td></td>
+</tr>
+</tbody>
+</table></div><p>瓶颈完全在 LLM 推理延迟上。代理层引入的额外开销可忽略不计。</p>
+<h3 id="76-项目特定陷阱与对策">7.6 项目特定陷阱与对策</h3>
+<h4 id="761-ui-分辨率与坐标系">7.6.1 UI 分辨率与坐标系</h4>
+<p>不同设备的分辨率和 DPI 缩放导致 UI 坐标系差异。系统通过 <code>RocoPreInputProcessor</code> 统一完成虚拟桌面坐标到游戏视口坐标的转换，上层逻辑无需感知平台差异。</p>
+<h4 id="762-新手引导与-focuspanel">7.6.2 新手引导与 FocusPanel</h4>
+<p>引导系统的遮罩层会拦截模拟输入，导致 Agent 陷入&quot;看到按钮、点不到&quot;的循环。引导穿透机制（<code>TryClickThroughGuidance</code>）通过直接调用目标 Widget 的 OnClicked delegate 解决此问题，配合 chain 机制的 <code>auto_guidance_click</code> 进一步实现了多步引导的自动连锁。</p>
+<h4 id="763-npc-交互面板混淆">7.6.3 NPC 交互面板混淆</h4>
+<p>当任务目标 NPC 附近存在其他可交互 NPC 时，Agent 可能触发错误的交互面板。当前的对策是在 Prompt 中执行程序化的 NPC-任务匹配检测：将 NPCInteractMain 面板中的 NPC 名称和选项文本与当前任务的名称、步骤描述和完成条件进行关键词比对，无匹配时注入强警告提示模型应 move 离开。</p>
+<h4 id="764-dialogueblack-纯叙事面板">7.6.4 DialogueBlack 纯叙事面板</h4>
+<p>部分对话面板（DialogueBlack）不包含任何可交互按钮，是纯叙事推进面板。若 Agent 将其视为需要点击的对话面板，会陷入无效点击循环。在 Prompt 构建阶段对此类面板进行专项检测，明确指示模型使用 <code>idle</code> 等待自动推进。</p>
+<h3 id="77-配置化与可观测性">7.7 配置化与可观测性</h3>
+<p><code>AIDriverManager</code> 已将启停开关、服务地址、更新间隔、截图策略、UI 扫描级别等关键参数配置化。代理层同样具备独立的配置体系（<code>MAX_REQUESTS</code>、<code>ENABLE_RAG_INJECTION</code>、模型选择等）。</p>
+<p>在可观测性方面，当前系统已具备：</p>
+<ul>
+<li>
+<p>客户端统一日志前缀（<code>[AIDriver][Context]</code>、<code>[AIDriver][Action]</code> 等），支持按模块过滤。</p>
+</li>
+<li>
+<p>客户端性能计时（每个采集阶段的毫秒级耗时统计）。</p>
+</li>
+<li>
+<p>Proxy 全链路耗时统计（解析、RAG、Base64、API 调用、响应处理各阶段独立计时）。</p>
+</li>
+</ul>
+<hr />
+<h2 id="第八章-项目落地与未来展望">第八章 项目落地与未来展望</h2>
+<h3 id="81-当前覆盖能力">8.1 当前覆盖能力</h3>
+<p>基于当前代码与实际运行日志，系统已能持续覆盖以下类型的真实任务：</p>
+<ol>
+<li>
+<p>主线/支线任务推进（含多步骤任务链）。</p>
+</li>
+<li>
+<p>NPC 交互与对话处理（含对话跳过、确认弹窗、多选项判断）。</p>
+</li>
+<li>
+<p>大世界移动与探索（含导航、传送、SceneObject 交互触发）。</p>
+</li>
+<li>
+<p>回合制战斗（技能选择、宠物替换、捕捉流程）。</p>
+</li>
+<li>
+<p>UI 面板处理与异常恢复（奖励弹窗关闭、引导穿透、黑屏等待）。</p>
+</li>
+<li>
+<p>新手教学引导的自动连锁处理。</p>
+</li>
+</ol>
+<p>在一次典型的测试会话中（152 次推理请求），系统完成了 17 次任务切换，Chain 机制共触发约 84 次，Skip→auto_confirm 和 BattleSkill→battle_wait 均稳定运作。</p>
+<h3 id="82-部署考量">8.2 部署考量</h3>
+<p>进入规模化部署阶段后，系统还需面对：</p>
+<ol>
+<li>
+<p>多平台设备差异（已通过统一截图管线和输入抽象层部分解决）。</p>
+</li>
+<li>
+<p>推理服务吞吐与会话管理。</p>
+</li>
+<li>
+<p>版本兼容与配置回滚。</p>
+</li>
+<li>
+<p>日志采样与隐私边界。</p>
+</li>
+</ol>
+<p>由于感知、决策和执行层已保持独立，多平台支持并非额外补丁，而是架构自然具备的能力。平台差异收敛在截图采集和输入注入两个模块中。</p>
+<h3 id="83-局限与展望">8.3 局限与展望</h3>
+<p>当前方案的明确局限：</p>
+<ol>
+<li>
+<p>对计算资源和工程投入要求较高（每轮推理 ~2.5s，token 消耗可观）。</p>
+</li>
+<li>
+<p>调试成本高，链路长，问题归因依赖日志分析。</p>
+</li>
+<li>
+<p>强依赖项目结构与业务知识，跨游戏泛化能力有限。</p>
+</li>
+<li>
+<p>长链路任务仍面临误差累积。</p>
+</li>
+</ol>
+<p>未来值得重点探索的方向：</p>
+<ol>
+<li>
+<p>超级GPU本地化部署VLLM，速度提升至毫秒级。</p>
+</li>
+<li>
+<p>多智能体分工协作（如独立的战斗 Agent 和探索 Agent）。</p>
+</li>
+<li>
+<p>更强的在线纠错与自我反思机制。</p>
+</li>
+<li>
+<p>将 Chain 机制从确定性场景扩展到概率性场景（如&quot;如果下一步是 X 则执行 Y&quot;）。</p>
+</li>
+<li>
+<p>跨游戏技能迁移与世界模型的应用。</p>
+</li>
+</ol>
+<hr />
+<h2 id="第九章-agent开发工程化思考">第九章 Agent开发工程化思考</h2>
+<h3 id="91-架构先行">9.1 架构先行</h3>
+<p>Agent 研发应避免一开始就围绕模型与提示词堆叠实现细节。首先需要明确的是系统流程：单 Agent 还是多 Agent、强规则还是强模型、哪些状态白盒读取哪些依赖视觉、失败由谁发现、重试由谁负责。本系统的实践表明，清晰的模块边界和标准化的数据接口，比追求模型能力上限更能决定工程成败。</p>
+<h3 id="92-行业变化快工程思维不过时">9.2 行业变化快，工程思维不过时</h3>
+<p>模型、框架、API 都在快速迭代，但工程化思维——对数据质量的重视、对运行时异常的敬畏、对具体场景的深入理解——不会轻易过时。一个 Agent 能否真正落地，往往不取决于它的推理能力上限，而取决于它是否建立在清晰的状态边界、稳定的反馈通路和真实的失败样本之上。</p>
+<h3 id="93-原型到生产的鸿沟">9.3 原型到生产的鸿沟</h3>
+<p>大量演示型原型拉高了外界对 Agent 能力的预期，也在一定程度上淡化了对工程难度的判断。真正落地时会发现，难点不在模型&quot;不够聪明&quot;，而在真实环境本身高度噪声化、非规范化，且难以完全控制。游戏场景的实时性和交互性进一步放大了这种复杂性。</p>
+<h3 id="94-误差累积">9.4 误差累积</h3>
+<p>即便单步准确率达到 95%，在连续 20 步的任务链中，整体成功率也仅约 36%。Game AI Agent 的步骤中混杂着感知误差、坐标误差、UI 遮挡、网络延迟和业务异常，使得这一问题更为突出。系统最终卡住的地方，往往不是&quot;更聪明的 90%&quot;，而是&quot;更稳定的最后 10%&quot;。Chain 机制和反思警告正是针对这一问题的工程应对——将确定性环节从概率性推理中剥离出来，减少链路中的不确定节点总数。</p>
+<h3 id="95-垂直场景优先">9.5 垂直场景优先</h3>
+<p>AI 在规则相对稳定、反馈密集、可重复验证的垂直场景中更容易形成价值。游戏自动化恰好具备这些特征：状态反馈密集，动作空间有限，成功/失败判定明确。</p>
+<h3 id="96-成熟-agent-的标志">9.6 成熟 Agent 的标志</h3>
+<p>一个逐步成熟的 Agent 系统，通常具备以下特征：</p>
+<ol>
+<li>
+<p><strong>纠错能力</strong>：失败后通过重试或路径切换提升成功率。</p>
+</li>
+<li>
+<p><strong>迭代机制</strong>：成功与失败案例持续回流。</p>
+</li>
+<li>
+<p><strong>资源意识</strong>：不把所有问题都交给大模型，能本地处理的本地处理。</p>
+</li>
+<li>
+<p><strong>速度意识</strong>：减少无效轮次和等待时间。</p>
+</li>
+<li>
+<p><strong>可观测性</strong>：知道自己为什么失败、失败在何处。</p>
+</li>
+</ol>
+<h2 id="致谢">致谢</h2>
+<p>感谢宇宙无敌超级棒棒的菠萝大🍍！（爱你老己，疯狂比心！💖），感谢蓝星综合最强LLM-Gemini！！！</p>
+<hr />
+<h2 id="附录-a-关键工具链与参考方向">附录 A 关键工具链与参考方向</h2>
+<h3 id="a1-技术栈">A.1 技术栈</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>类别</th>
+<th>建议关注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GameEngine</td>
+<td>Unreal Engine＆ C++</td>
+</tr>
+<tr>
+<td>GamePaly</td>
+<td>Unlua</td>
+</tr>
+<tr>
+<td>ProxyServer</td>
+<td>Docker + Python + Flask</td>
+</tr>
+<tr>
+<td>RAG Project</td>
+<td>Python + SqliteDB</td>
+</tr>
+<tr>
+<td>LLM</td>
+<td>Gemini3</td>
+</tr>
+<tr>
+<td>LLMEngine</td>
+<td>VLLM + Qwen3-vl:8b-instruct</td>
+</tr>
+</tbody>
+</table></div><h3 id="a2-相关文献参考">A.2 相关文献参考</h3>
+<ol>
+<li>
+<p>ReAct (Yao et al., 2023) — 推理与行动交替的 Agent 框架</p>
+</li>
+<li>
+<p>Decision Transformer (Chen et al., 2021) — 序列建模视角下的强化学习</p>
+</li>
+<li>
+<p>Lumine: An Open Recipe for Building Generalist Agents in 3D Open Worlds —Lumine：一种在 3D 开放世界中构建通用智能体的开放式方案</p>
+</li>
+<li>
+<p>NitroGen: An Open Foundation Model for Generalist Gaming Agents 一NitroGen：面向通用游戏代理的开放式基础模型</p>
+</li>
+<li>
+<p><a href="https://zhuanlan.zhihu.com/p/1932565159244698851">最近做AI Agent的十条经验总结</a></p>
+</li>
+</ol>
+<hr />
+<h2 id="附录-b-核心提示词模板">附录 B 核心提示词模板</h2>
+<p>以下为系统运行时 <code>AIPromptBuilder</code> 实际构造的提示词骨架。完整 Prompt 通常在 10000 字符左右浮动，此处仅展示各段落的结构与意图，具体内容由运行时动态填充。</p>
+<p>┌─────────────────────────────────────────────────────┐
+│ 1. 角色设定与输出约束                                  │
+├─────────────────────────────────────────────────────┤
+│ 你是游戏AI决策引擎。分析输入后直接输出JSON决策，        │
+│ 不要输出任何思考过程。                                  │               │
+│ 游戏：《洛克王国：世界》- 开放世界抓精灵游戏             │
+│ 游戏目标：{goal}                                       │
+└─────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────┐
+│ 2. 游戏规则 (AIGameRuleManager 注入)                   │
+├─────────────────────────────────────────────────────┤
+│ ========== 本游戏的规则和约束 ==========                │
+│                                                              │
+│                                                         │
+│ 战斗规则：                                              │
+│ - 回合制战斗，NPC对战不可捕捉需用技能攻击获胜             │
+│ - 技能优先级: 攻击技能 &gt; 聚气/回能（仅能量耗尽时）       │
+│                                                         │
+│ 交互规则：                                              │
+│ - 交互距离 ≤ 3米 (300cm)                                │
+│ - 投掷最佳距离 3~5米                                     │
+│                                                         │
+│ ... (任务规则、捕捉规则、玩家偏好等)                      │
+└─────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────┐
+│ 3. 当前游戏状态 (AIContextCollector 采集)               │
+├─────────────────────────────────────────────────────┤
+│ 【游戏视口分辨率】: 1080x720                            │
+│                                                         │
+│ 【可交互UI元素 - 精确坐标】:                             │
+│ (共 N 个可点击元素)                                      │
+│   ...                                                   │
+│                                                         │
+│ 玩家状态：                                              │
+│ - 玩家位置: (x, y, z)                                   │
+│ - 是否在战斗: 是/否                                      │
+│                                                         │
+│ 战斗状态：(若在战斗中)                                   │
+│ - 战斗回合: N                                            │
+│ - 敌方精灵: 名称 Lv.X HP:a/b                            │
+│ - 我方可用技能:                                          │
+│                                                         │
+│ 任务状态：                                              │
+│ - 追踪任务: {任务名} (ID: {id})                          │
+│   * 【当前步骤】: {步骤描述}                              │
+│                                                         │
+│ 【RAG检索证据】                                          │
+│ - 任务: {任务名}                                         │
+│   - ★主目标 | NPC={名称} | 选项={选项文本}                │
+│   - (次要) ...                                           │
+│ 【/RAG检索证据】                                         │
+│                                                         │
+│ 附近NPC / 可交互对象 / 精灵队伍 ...                       │
+└─────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────┐
+│ 4. 历史动作与反思 (AIDriverManager 维护)                │
+├─────────────────────────────────────────────────────┤
+│ ...                       │
+└─────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────┐
+│ 6. 输出格式约束                                         │
+├─────────────────────────────────────────────────────┤
+│ 【格式】只返回一行精简JSON（缩写key节省token）：          │
+│ {&quot;a&quot;:&quot;动作名&quot;,&quot;p&quot;:{...},&quot;r&quot;:&quot;简短理由&quot;}                   │
+│                                                         │
+│ 【字段说明】                                             │
+│ - a: action  p: params  r: reasoning(≤50汉字)            │<br />
+│ 【正确示例】                                             │
+│ {&quot;a&quot;:&quot;click&quot;,&quot;p&quot;:{&quot;x&quot;:960,&quot;y&quot;:540},&quot;r&quot;:&quot;点击确认按钮&quot;}   │
+│ {&quot;a&quot;:&quot;move&quot;,&quot;p&quot;:{&quot;x&quot;:395038,&quot;y&quot;:627983},&quot;r&quot;:&quot;移动到NPC&quot;} │
+│ {&quot;a&quot;:&quot;idle&quot;,&quot;p&quot;:{&quot;duration&quot;:5},&quot;r&quot;:&quot;Loading中等待&quot;}       │
+└─────────────────────────────────────────────────────┘</p>
+<p><strong>Prompt → LLM → Response → Proxy 后处理</strong> 的完整数据流：</p>
+<pre><code class="language-text">  Prompt (8K~18K字符)           LLM 原始响应 (缩写JSON)
+  ┌──────────────┐              ┌──────────────────────────────┐
+  │ 角色设定      │    ──→      │ {&quot;a&quot;:&quot;click&quot;,&quot;p&quot;:{&quot;x&quot;:170,   │
+  │ 规则注入      │    LLM      │  &quot;y&quot;:253},&quot;r&quot;:&quot;点击攻击技能&quot;} │
+  │ 上下文状态    │    推理      └──────────────┬───────────────┘
+  │ RAG证据       │    (~3.5s)                  │
+  │ 历史与反思    │                              ▼
+  │ 动作列表      │              ┌──────────────────────────────┐
+  │ 输出约束      │              │ Proxy 后处理:                 │
+  │ [截图PNG]     │              │  1. 缩写展开 (a→action等)     │
+  └──────────────┘              │  2. chain注入判定             │
+                                │  3. 格式异常兜底(→safe idle)  │
+                                └──────────────┬───────────────┘
+                                               ▼
+                                ┌──────────────────────────────┐
+                                │ 最终响应 (含可选chain):        │
+                                │ {&quot;action&quot;:&quot;click&quot;,            │
+                                │  &quot;params&quot;:{&quot;x&quot;:170,&quot;y&quot;:253}, │
+                                │  &quot;reasoning&quot;:&quot;点击攻击技能&quot;,   │
+                                │  &quot;chain&quot;:{&quot;action&quot;:           │
+                                │    &quot;battle_wait&quot;,             │
+                                │    &quot;delay_ms&quot;:5000}}          │
+                                └──────────────────────────────┘
+</code></pre>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#视频展示1">视频展示1</a></li>
+<li><a href="#摘要">摘要</a></li>
+<li><a href="#第一章-引言为什么是智能体">第一章 引言：为什么是智能体</a></li>
+<li><a href="#第二章-系统架构与运行机制">第二章 系统架构与运行机制</a></li>
+<li><a href="#第三章-多模态感知与状态建模">第三章 多模态感知与状态建模</a></li>
+<li><a href="#第四章-决策机制与推理框架">第四章 决策机制与推理框架</a></li>
+<li><a href="#第五章-动作执行与控制接口">第五章 动作执行与控制接口</a></li>
+<li><a href="#第六章-数据构建训练与持续迭代">第六章 数据构建、训练与持续迭代</a></li>
+<li><a href="#第七章-系统实现与工程化优化">第七章 系统实现与工程化优化</a></li>
+<li><a href="#第八章-项目落地与未来展望">第八章 项目落地与未来展望</a></li>
+<li><a href="#第九章-agent开发工程化思考">第九章 Agent开发工程化思考</a></li>
+<li><a href="#致谢">致谢</a></li>
+<li><a href="#附录-a-关键工具链与参考方向">附录 A 关键工具链与参考方向</a></li>
+<li><a href="#附录-b-核心提示词模板">附录 B 核心提示词模板</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

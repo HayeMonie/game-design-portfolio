@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5 PCG节点拓展——自定义节点与导出 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5 PCG节点拓展——自定义节点与导出</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><p>丨 导语 如果你用过UE5的PCG系统做植被撒点，应该会有这样的体验：官方的StaticMeshSpawner节点功能是挺强大的，但用起来总感觉哪里不对劲。参数藏得太深，想改个权重得点开好几层；想把参数暴露出来给美术调，发现数组类型根本暴露不了；生成完了想转成Foliage继续编辑，还得另外写工具或脚本...</p>
+<p>这篇文章就是想聊聊怎么改进这些问题。我们通过自定义PCG节点和专用的Volume Actor，让参数配置更灵活、工作流更完整，最重要的是——让美术同学用起来更舒服。</p>
+<p><strong>核心改进点：</strong></p>
+<ol>
+<li>自定义撒点节点，支持传入FoliageType撒点</li>
+<li>简化参数结构，减少配置复杂度</li>
+<li>提供完整的PCG→Foliage工作流</li>
+<li>实现基于ProceduralGuid的精确清理机制</li>
+</ol>
+<h2 id="一官方方案的工具化问题分析">一、官方方案的工具化问题分析</h2>
+<h3 id="11-参数暴露机制的局限性">1.1 参数暴露机制的局限性</h3>
+<p>PCG系统提供了<code>PCG_Overridable</code>这个元标签来暴露参数，但它有个很明显的问题——只支持简单类型。</p>
+<p><strong>参数暴露方式：</strong></p>
+<pre><code class="language-cpp">UCLASS()
+class UPCGStaticMeshSpawnerSettings : public UPCGSettings
+{
+// 可以暴露的简单类型
+UPROPERTY(meta = (PCG_Overridable))
+bool bApplyMeshBoundsToPoints = true;// ✓
+
+// 无法暴露的复杂类型
+UPROPERTY(EditAnywhere)
+ TArray&lt;FMeshEntry&gt; MeshList; // ✗
+};
+</code></pre>
+<p>这个限制源于PCG的参数系统底层实现。<code>UPCGParamData</code>使用<code>UPCGMetadata</code>存储数据，而Metadata系统只支持基础类型（int32、float、FVector等）和简单结构体，不支持TArray、TMap等容器类型。</p>
+<p><strong>实际影响：</strong></p>
+<ol>
+<li>Mesh列表（TArray）无法通过<code>PCG_Overridable</code>暴露</li>
+<li>权重、缩放等参数被封装在多层嵌套结构中</li>
+<li>美术人员必须打开PCG Graph才能修改这些参数</li>
+<li>多人协作时Graph资产容易产生冲突</li>
+</ol>
+<h3 id="12-参数界面的嵌套复杂度">1.2 参数界面的嵌套复杂度</h3>
+<p>官方用策略模式设计MeshSelector，从架构角度看没毛病，但实际用起来就会发现——参数嵌套得太深了：</p>
+<pre><code class="language-markdown">StaticMeshSpawner Settings
+└─ MeshSelectorType (选择策略类型)
+└─ MeshSelectorParameters (策略实例)
+└─ MeshEntries (Mesh列表)
+└─ [Index] (具体元素)
+├─ Mesh
+├─ Weight
+├─ bOverrideCollisionProfile
+└─ ...
+</code></pre>
+<p>在Details面板里，美术同学得点开4-5层折叠项才能找到想改的参数。这设计虽然扩展性好，但真的不太好用。</p>
+<p><img src="media/5d9bfbe9f15ba91834fe.webp" width="1426" height="1250" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>官方的参数参数面板嵌套很深</p>
+<p><img src="media/323a71633d44717c4b40.webp" width="1483" height="975" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>自定义参数面板很简洁</p>
+<h3 id="13-缺乏与foliage系统的集成">1.3 缺乏与Foliage系统的集成</h3>
+<p>PCG生成的是ISM（Instanced Static Mesh）实例，而UE的Foliage系统使用HISM（Hierarchical ISM）并提供了专门的编辑工具。两者之间缺乏官方的转换机制：</p>
+<ol>
+<li>PCG生成的实例无法使用Foliage Paint工具编辑</li>
+<li>需要手动编写脚本将ISM实例转换为Foliage实例</li>
+<li>清理时容易误删其他来源的Foliage实例</li>
+</ol>
+<h2 id="二自定义pcg节点foliagespawner">二、自定义PCG节点：FoliageSpawner</h2>
+<h3 id="21-设计目标">2.1 设计目标</h3>
+<p>针对植被撒点这个场景，我做了个专用节点，主要想解决这几个问题：</p>
+<ol>
+<li><strong>参数扁平化</strong>：去除中间层，直接暴露核心参数</li>
+<li><strong>支持数组参数传递</strong>：通过自定义Pin突破<code>PCG_Overridable</code>限制</li>
+<li><strong>撒点参数多样化</strong>：支持FoliageType，支持调整每种植被的权重、大小、偏移</li>
+<li><strong>记录导出数据</strong>：为后续的Foliage转换提供数据支持</li>
+<li><strong>保持性能</strong>：复用官方的CRC缓存机制</li>
+</ol>
+<p><video src="media/30740d44d65bb7748b7e.mp4" controls playsinline preload="metadata" aria-label="文章演示"></video></p>
+<p><strong>多样化撒点参数</strong></p>
+<p><video src="media/0bc6b631e8c5eca59549.mp4" controls playsinline preload="metadata" aria-label="文章演示"></video></p>
+<p><strong>复杂参数暴露</strong></p>
+<h3 id="22-类定义">2.2 类定义</h3>
+<p>PCG节点主要由两部分组成：Settings类和Element类，简单来说，实现这两个类，我们就能自己创造一个PCG节点。</p>
+<p><strong>Settings类（UPCGFoliageSpawnerSettings）</strong></p>
+<pre><code class="language-cpp">UCLASS(BlueprintType)
+class UPCGFoliageSpawnerSettings : public UPCGSettings
+{
+GENERATED_BODY()
+
+public:
+//节点基础配置
+#if WITH_EDITOR
+	virtual bool DisplayExecuteOnGPUSetting() const override { return true; }
+	virtual FName GetDefaultNodeName() const override { return FName(TEXT(&quot;FoliageSpawner&quot;)); }
+	virtual FText GetDefaultNodeTitle() const override { return FText::FromString(TEXT(&quot;Foliage Spawner&quot;)); }
+	virtual EPCGSettingsType GetType() const override { return EPCGSettingsType::Spawner; }
+#endif
+	virtual bool UseSeed() const override { return true; }
+
+protected:
+// 定义输入输出Pin
+	virtual TArray&lt;FPCGPinProperties&gt; InputPinProperties() const override;
+	virtual TArray&lt;FPCGPinProperties&gt; OutputPinProperties() const override { return Super::DefaultPointOutputPinProperties(); }
+	virtual FPCGElementPtr CreateElement() const override;
+	// ~End UPCGSetting interface
+ 
+
+// 定义撒点参数，反射到Setting面板
+UPROPERTY(EditAnywhere, Category = Foliage Settings)
+TArray&lt;FFoliageSpawnerParam&gt; DefaultParams;
+}
+</code></pre>
+<p><strong>Element类（FPCGFoliageSpawnerElement）</strong></p>
+<pre><code class="language-cpp">class FPCGFoliageSpawnerElement : public IPCGElement
+{
+protected:
+virtual bool PrepareDataInternal(FPCGContext* Context) const override
+{
+// 1. 计算输入数据的CRC
+// 2. 检查是否可以复用之前的结果
+// 3. 如果可以复用，标记并跳过执行
+return true;
+}
+
+virtual bool ExecuteInternal(FPCGContext* Context) const override
+{
+// 1. 获取输入点云
+// 2. 解析参数（优先从Pin读取，否则使用默认值）
+// 3. 根据权重随机选择Mesh
+// 4. 生成Transform（应用缩放、旋转、偏移）
+// 5. 创建ISM组件并添加实例
+// 6. 记录导出数据（Transform + ProceduralGuid）
+return true;
+}
+};
+</code></pre>
+<h3 id="23-数组参数的传递机制">2.3 数组参数的传递机制</h3>
+<p><strong>既然<code>PCG_Overridable</code>不支持数组，那我们就用自定义Pin + ParamData来传参数。</strong></p>
+<p><strong>大概思路：</strong></p>
+<ol>
+<li><strong>数据编码</strong>：把数组参数编码到<code>UPCGParamData</code>的Metadata里</li>
+<li>数组的每个元素对应Metadata的一个Entry</li>
+<li>元素里的各个字段作为Metadata的Attribute</li>
+<li><strong>数据传递</strong>：通过Pin把ParamData传给FoliageSpawner节点</li>
+<li><strong>数据解码</strong>：在Element里解析ParamData，把数组重建出来</li>
+</ol>
+<pre><code class="language-cpp">TArray&lt;FFoliageSpawnerParam&gt; ParseParamsFromPin(FPCGContext* Context)
+{
+TArray&lt;FFoliageSpawnerParam&gt; Params;
+
+// 尝试从Pin获取ParamData
+TArray&lt;FPCGTaggedData&gt; ParamInputs = Context-&gt;InputData.GetInputsByPin(TEXT(&quot;Params&quot;));
+if (ParamInputs.IsEmpty())
+{
+// 没有连接Pin，使用默认参数
+return Settings-&gt;DefaultParams;
+}
+
+const UPCGParamData* ParamData = Cast&lt;UPCGParamData&gt;(ParamInputs[0].Data);
+if (!ParamData)
+return Settings-&gt;DefaultParams;
+
+const UPCGMetadata* Metadata = ParamData-&gt;Metadata;
+
+// 遍历所有Entry（每个Entry代表数组的一个元素）
+for (int64 EntryKey : Metadata-&gt;GetItemKeyRange())
+{
+FFoliageSpawnerParam Param;
+
+// 读取各个字段
+Param.FoliageType = Metadata-&gt;GetAttribute&lt;FSoftObjectPath&gt;(FoliageType, EntryKey);
+Param.Weight = Metadata-&gt;GetAttribute&lt;float&gt;(Weight, EntryKey);
+Param.ScaleRange = Metadata-&gt;GetAttribute&lt;FVector2D&gt;(ScaleRange, EntryKey);
+// ...
+
+Params.Add(Param);
+}
+
+return Params;
+}
+</code></pre>
+<p><strong>ParamData是什么？</strong></p>
+<p><code>UPCGParamData</code>是 PCG 系统中专门用于传递参数的数据容器类型。它内部使用 <code>UPCGMetaData</code>存储结构化数据，Metadata 中的每个 Entry（条目）可以代表数组的一个元素，每个 Entry 包含多个 Attribute（属性）用于存储该元素的各个字段值。</p>
+<pre><code class="language-markdown">ParamData
+└─ Metadata
+├─ Entry[0]（第一个元素）
+│ ├─ FoliageType: /Game/Foliage/Tree01
+│ ├─ Weight: 1.0
+│ ├─ Scale: (0.8, 1.2)
+│ └─ ...
+├─ Entry[1]（第二个元素）
+└─ Entry[N]
+</code></pre>
+<p>在Element的<code>ExecuteInternal</code>里，我们遍历Metadata的所有Entry，解析出每个元素的属性，组装成数组。</p>
+<p><strong>这样做的好处：</strong></p>
+<ol>
+<li>参数可以在Graph外面配置</li>
+<li>运行时也能动态修改</li>
+<li>不用频繁改Graph资产，多人协作时也不容易冲突</li>
+</ol>
+<h3 id="24-资源重用与crc缓存">2.4 资源重用与CRC缓存</h3>
+<p>官方的StaticMeshSpawner用CRC（Cyclic Redundancy Check，循环冗余检查）来判断输入有没有变化，决定要不要重新执行。这个机制挺好用的，直接保留了。</p>
+<p><strong>原理：</strong></p>
+<ol>
+<li>计算输入数据和Settings的哈希值（CRC）</li>
+<li>如果这次的CRC和上次一样，说明输入没变</li>
+<li>直接复用上次生成的ISM，跳过执行</li>
+</ol>
+<p><strong>这个机制的好处：</strong></p>
+<ol>
+<li>只有输入变了才重新生成</li>
+<li>迭代速度快很多</li>
+<li>性能跟官方节点一样</li>
+</ol>
+<h3 id="25-导出数据的记录">2.5 导出数据的记录</h3>
+<p>为了后面能转成Foliage，我们在生成ISM实例的时候，顺便记录下每个实例的Transform和一个唯一的ProceduralGuid。</p>
+<p>这些数据存在自定义的<code>UPCGFoliageManagedResource</code>里，挂在PCGComponent的ManagedResource列表上。</p>
+<p>三、自定义Volume：PCGFoliageVolume</p>
+<h3 id="31设计目标">3.1设计目标</h3>
+<p>官方的<code>APCGVolume</code>太通用了，我们需要一个专门用来撒植被的Volume，主要提供这几个功能：</p>
+<ol>
+<li><strong>简洁的参数界面</strong>：隐藏不必要的参数，只显示关键配置</li>
+<li><strong>一键导出功能</strong>：将PCG生成的ISM实例转换为Foliage实例</li>
+<li><strong>精确清理功能</strong>：只删除本Volume生成的Foliage，不影响其他来源</li>
+</ol>
+<p><video src="media/cd492f1818c2c06c9dd8.mp4" controls playsinline preload="metadata" aria-label="文章演示"></video></p>
+<p><strong>导出实例到IFA</strong></p>
+<h3 id="32-怎么自定义volume"><strong>3.2</strong> 怎么自定义Volume？</h3>
+<p>继承<code>AVolume</code>，加上我们需要的功能：</p>
+<pre><code class="language-cpp">UCLASS()
+class APCGFoliageVolume : public AVolume
+{
+GENERATED_BODY()
+
+public:
+APCGFoliageVolume(const FObjectInitializer&amp; ObjectInitializer);
+
+// PCG组件
+UPROPERTY(VisibleAnywhere, Category = PCG)
+TObjectPtr&lt;UPCGComponent&gt; PCGComponent;
+
+// 导出到Foliage
+UFUNCTION(CallInEditor, Category = Foliage)
+void ExportToFoliage();
+
+// 清理Foliage
+UFUNCTION(CallInEditor, Category = Foliage)
+void ClearFoliage();
+
+private:
+// 记录已导出的实例ID（用于精确清理）
+UPROPERTY()
+TSet&lt;FGuid&gt; ExportedProceduralGuids;
+};
+</code></pre>
+<h3 id="33-details面板定制">3.3 Details面板定制</h3>
+<p>通过Details Customization系统，定制了参数面板的显示：</p>
+<ol>
+<li>隐藏<code>UPCGComponent</code>的一些用不到的参数，只保留一些撒点参数</li>
+<li>美术同学只需要关注Graph参数选择和点按钮就行</li>
+</ol>
+<h3 id="34-导出到foliage">3.4 导出到Foliage</h3>
+<p><code>ExportToFoliage</code>这个方法就是把PCG生成的ISM实例转成Foliage实例。</p>
+<pre><code class="language-markdown">ExportToFoliage()
+├─ 收集PCG数据
+│ └─ UPCGFoliageManagedResource
+│ ├─ FoliageType: /Game/Foliage/Tree01
+│ └─ ExportData
+│ ├─ Transform: (位置, 旋转, 缩放)
+│ └─ ProceduralGuid: {唯一ID}
+├─ 获取IFA
+│ └─ AInstancedFoliageActor::Get()
+├─ 转换为Foliage实例
+│ └─ FFoliageInstance
+│ ├─ Transform: 从PCG数据复制
+│ └─ ProceduralGuid: 从PCG数据复制
+├─ 记录导出ID
+│ └─ Volume.ExportedProceduralGuids.Add(Guid)
+└─ 清理PCG资源
+└─ PCGComponent.CleanupLocal()
+</code></pre>
+<p>如何精确清理本Volume生成的Foliage，不误删其他来源的实例</p>
+<ol>
+<li>利用UE Foliage系统内置的ProceduralGuid字段</li>
+<li>生成ISM时为每个实例分配唯一Guid：</li>
+<li><code>FGuid::NewGuid()</code>导出到Foliage时保留Guid</li>
+<li>清理时遍历所有Foliage实例，匹配Guid后删除</li>
+</ol>
+<p><code>ClearFoliage</code>这个方法就是根据之前记录的ProceduralGuid，精确删除这个Volume生成的Foliage实例。</p>
+<pre><code class="language-markdown">ClearFoliage()
+├─ 检查导出数据
+│ └─ Volume.ExportedProceduralGuids
+│ └─ 如果为空 → 直接返回
+├─ 遍历所有IFA
+│ └─ TActorIterator&lt;AInstancedFoliageActor&gt;
+├─ 查找匹配实例
+│ └─ FoliageInfo.Instances
+│ └─ 检查 ProceduralGuid 是否匹配
+│ ├─ 匹配 → 标记删除
+│ └─ 不匹配 → 跳过
+├─ 批量删除实例
+│ └─ FoliageInfo.RemoveInstances()
+└─ 清空记录
+└─ ExportedProceduralGuids.Empty()
+</code></pre>
+<h2 id="四方案对比与分析">四、方案对比与分析</h2>
+<h3 id="41-参数系统对比">4.1 参数系统对比</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>维度</td>
+<td>官方方案</td>
+<td>改进方案</td>
+</tr>
+<tr>
+<td>简单参数暴露</td>
+<td>支持（PCG_Overridable）</td>
+<td>支持（直接在Volume配置）</td>
+</tr>
+<tr>
+<td>数组参数暴露</td>
+<td>不支持</td>
+<td>支持（自定义Pin + ParamData）</td>
+</tr>
+<tr>
+<td>参数嵌套层级</td>
+<td>4-5层</td>
+<td>1-2层</td>
+</tr>
+<tr>
+<td>多人协作友好度</td>
+<td>低（Graph冲突）</td>
+<td>高（不修改Graph）</td>
+</tr>
+</tbody>
+</table></div><h3 id="42-工作流对比">4.2 工作流对比</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>阶段</td>
+<td>官方方案</td>
+<td>改进方案</td>
+</tr>
+<tr>
+<td>参数配置</td>
+<td>打开Graph → 找节点 → 展开多层</td>
+<td>选中Volume → 直接修改</td>
+</tr>
+<tr>
+<td>预览效果</td>
+<td>生成ISM</td>
+<td>生成ISM</td>
+</tr>
+<tr>
+<td>转换为Foliage</td>
+<td>需要自己写脚本</td>
+<td>点击导出到Foliage按钮</td>
+</tr>
+<tr>
+<td>手动编辑</td>
+<td>不支持</td>
+<td>使用Foliage Paint工具</td>
+</tr>
+<tr>
+<td>清理</td>
+<td>删除PCGComponent</td>
+<td>点击清理Foliage按钮</td>
+</tr>
+</tbody>
+</table></div><h2 id="五总结">五、总结</h2>
+<p>PCG系统的设计理念是通用性和扩展性，所以它能适应各种场景，但也因此带来了一定的复杂度。对于植被撒点这种特定场景，我们可以通过定制化开发来简化流程、提升效率。</p>
+<p>这套方案的核心思想就是：<strong>在保持PCG系统优势的前提下，针对具体场景做工具化改进</strong>。我们没有重新造轮子，而是在官方框架的基础上，通过合理的扩展和封装，让工具更符合实际需求。</p>
+<p>希望这套方案能给大家在UE5项目中做植被撒点时提供一些参考。</p>
+<h2 id="六附录">六、附录</h2>
+<p>PCGFoliage类图</p>
+<p><img src="media/9a865370277199dd5d29.webp" width="1760" height="1437" loading="lazy" decoding="async" alt="文章配图"></p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#一官方方案的工具化问题分析">一、官方方案的工具化问题分析</a></li>
+<li><a href="#二自定义pcg节点foliagespawner">二、自定义PCG节点：FoliageSpawner</a></li>
+<li><a href="#四方案对比与分析">四、方案对比与分析</a></li>
+<li><a href="#五总结">五、总结</a></li>
+<li><a href="#六附录">六、附录</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5+Typescript（puerts）实现ECS战斗框架之基础架构 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5+Typescript（puerts）实现ECS战斗框架之基础架构</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="ecs架构战斗框架技术分享">ECS架构战斗框架技术分享</h2>
+<h2 id="1-背景与挑战">1. 背景与挑战</h2>
+<h3 id="11-多实例战斗需求">1.1 多实例战斗需求</h3>
+<p><strong>🎯 核心业务需求</strong></p>
+<pre><code class="language-javascript">多实例战斗场景
+├─ 地图上同时运行多场战斗
+├─ 只有点开的战斗才需要渲染
+├─ 未点开的战斗都是纯逻辑战斗
+├─ 战斗逻辑和表现需要完全分离
+└─ 支持大量并发战斗实例
+</code></pre>
+<p><strong>❌ UE5 GAS的局限性</strong></p>
+<pre><code class="language-javascript">UE5 GAS架构问题
+├─ 与UE5引擎深度耦合
+├─ 无法脱离引擎运行纯逻辑
+├─ 难以实现多实例并发
+├─ 表现层与逻辑层紧耦合
+└─ 不适合服务器端逻辑
+</code></pre>
+<h3 id="13-ecs架构优势">1.3 ECS架构优势</h3>
+<p><strong>✅ ECS架构的核心价值</strong></p>
+<ul>
+<li>
+<p><strong>ECS架构优势</strong></p>
+<ul>
+<li>
+<p>Entity-Component-System分离</p>
+</li>
+<li>
+<p>数据与逻辑解耦</p>
+</li>
+<li>
+<p>高性能组件查询</p>
+</li>
+<li>
+<p>易于扩展和维护</p>
+</li>
+<li>
+<p>✅ 完美适配多实例需求</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>多实例支持</strong></p>
+<ul>
+<li>
+<p>轻量级World实例</p>
+</li>
+<li>
+<p>组件池复用</p>
+</li>
+<li>
+<p>系统按需注册</p>
+</li>
+<li>
+<p>事件驱动通信</p>
+</li>
+<li>
+<p>✅ 支持大量并发</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>逻辑表现分离</strong></p>
+<ul>
+<li>
+<p>LogicWorld纯逻辑</p>
+</li>
+<li>
+<p>ViewWorld按需创建</p>
+</li>
+<li>
+<p>渲染指令队列解耦</p>
+</li>
+<li>
+<p>条件性加载表现</p>
+</li>
+<li>
+<p>✅ 完美分离架构</p>
+</li>
+</ul>
+</li>
+</ul>
+<hr />
+<h2 id="2-ecs架构设计">2. ECS架构设计</h2>
+<h3 id="21-整体架构图">2.1 整体架构图</h3>
+<p><img src="media/e5b9187a975129c437e8.webp" width="1760" height="961" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="22-核心类图">2.2 核心类图</h3>
+<p><img src="media/dc7e805e3ee2da9556de.webp" width="1299" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h2 id="3-多实例战斗架构">3. 多实例战斗架构</h2>
+<h3 id="31-多实例架构图">3.1 多实例架构图</h3>
+<p><img src="media/39f116e64c17e6b2b7db.webp" width="1351" height="972" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="32-实例配置管理">3.2 实例配置管理</h3>
+<p><strong>🎯 条件性表现层加载</strong></p>
+<p><img src="media/7cbd71468acd5157c67e.webp" width="1025" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>配置示例</strong></p>
+<pre><code class="language-typescript">// 纯逻辑战斗实例
+const logicBattleConfig = {
+  enableVisuals: false,
+  logicFrameRate: 30,
+  maxEntities: 1000
+};
+
+// 带表现战斗实例
+const visualBattleConfig = {
+  enableVisuals: true,
+  logicFrameRate: 30,
+  visualFrameRate: 60,
+  maxEntities: 100,
+  ueModule: UE
+};
+</code></pre>
+<hr />
+<h2 id="4-逻辑与表现分离">4. 逻辑与表现分离</h2>
+<h3 id="41-分离架构图">4.1 分离架构图</h3>
+<p><img src="media/77909d723d08eba66d62.webp" width="1760" height="202" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="42-渲染指令流程">4.2 渲染指令流程</h3>
+<p><img src="media/6503e130055aedfba9f0.webp" width="1614" height="1332" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h2 id="5-渲染指令系统">5. 渲染指令系统</h2>
+<h3 id="51-渲染指令系统架构">5.1 渲染指令系统架构</h3>
+<p>渲染指令系统是逻辑层与表现层分离的核心机制，通过指令队列实现异步通信。</p>
+<p><img src="media/87d109e4a9bb989a2297.webp" width="1657" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="52-渲染指令数据结构">5.2 渲染指令数据结构</h3>
+<p><img src="media/64c4d98e796dc1505ed3.webp" width="1760" height="701" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="53-指令队列管理">5.3 指令队列管理</h3>
+<p><img src="media/789ef05e5b38b2b29da2.webp" width="901" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="54-指令处理流程">5.4 指令处理流程</h3>
+<p><img src="media/b626338feb91ac358203.webp" width="1681" height="1357" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h2 id="6-ue桥接机制">6. UE桥接机制</h2>
+<h3 id="61-ue桥接架构">6.1 UE桥接架构</h3>
+<p>TypeScript战斗框架通过<strong>ViewController</strong>和<strong>BattleTsController</strong>（C++）实现与Unreal Engine的桥接。核心特点是<strong>TS通过entityId不持有C++引用</strong>，每次操作都通过entityId查找对应的C++对象。</p>
+<p><img src="media/74d06ae996044dccaa17.webp" width="1182" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="62-typescript与c类图">6.2 TypeScript与C++类图</h3>
+<p><a class="long-media" href="media/411ce096e7095555b97f.webp" target="_blank" rel="noopener"><img src="media/411ce096e7095555b97f.webp" width="490" height="1703" loading="lazy" decoding="async" alt="文章配图"><span>查看完整长图 ↗</span></a></p>
+<h3 id="63-通过entityid不持有c引用的设计">6.3 通过entityId不持有C++引用的设计</h3>
+<p><strong>核心设计理念：</strong></p>
+<p>TypeScript层<strong>不持有任何C++对象的引用</strong>，所有操作都通过<code>entityId</code>进行。这种设计有以下优势：</p>
+<ol>
+<li>
+<p><strong>避免引用计数问题</strong>：TS不持有C++引用，避免Puerts的引用计数管理问题</p>
+</li>
+<li>
+<p><strong>简化生命周期管理</strong>：C++对象由C++层管理，TS无需关心对象销毁</p>
+</li>
+<li>
+<p><strong>支持热更新</strong>：TS代码可以热更新，不会因为持有C++引用而失败</p>
+</li>
+<li>
+<p><strong>降低内存泄漏风险</strong>：TS层不会因为持有C++引用导致内存泄漏</p>
+</li>
+</ol>
+<p><strong>工作流程：</strong></p>
+<p><img src="media/aa2eca3a4afd6c9a9e1a.webp" width="1760" height="989" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="64-关键实现代码">6.4 关键实现代码</h3>
+<pre><code class="language-typescript">// ViewController.ts - 通过entityId操作，不持有引用
+export class ViewController {
+  private battleTsController: UE.BattleTsController = null;
+  
+  // 初始化时只持有Controller引用，不持有Entity引用
+  initialize(battleTsController: UE.BattleTsController) {
+    this.battleTsController = battleTsController;
+  }
+  
+  // 每次通过entityId查找，返回临时引用
+  getEntityActor(entityId: number): UE.EntityBase {
+    if (!this.battleTsController) {
+      return null;
+    }
+    // 通过entityId查找，不持有引用
+    return this.battleTsController.GetEntity(entityId);
+  }
+  
+  // 更新位置：通过entityId操作，不持有Actor引用
+  updateEntityPosition(entityId: number, position: Vector2): boolean {
+    if (!this.battleTsController) {
+      return false;
+    }
+    // 直接通过entityId调用，C++层内部查找并更新
+    this.battleTsController.UpdateEntityPosition(entityId, position.x, position.y, 0);
+    return true;
+  }
+  
+  // 创建实体：通过entityId创建，返回临时引用
+  createEntity(entityId: number, ...): boolean {
+    const viewEntity = this.battleTsController.CreateEntity(entityId, ...);
+    // 不保存viewEntity引用，后续通过entityId查找
+    return viewEntity !== null;
+  }
+}
+</code></pre>
+<pre><code class="language-typescript">// ViewWorld.ts - 通过ViewController操作
+public getEntityActor(entityId: number): UE.EntityBase | null {
+  const viewController = this.getViewController();
+  if (!viewController) {
+    return null;
+  }
+  // 每次调用都通过entityId查找，返回临时引用
+  return viewController.getEntityActor(entityId);
+}
+</code></pre>
+<h3 id="65-设计优势总结">6.5 设计优势总结</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>特性</th>
+<th>传统方式（持有引用）</th>
+<th>当前方式（通过entityId）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>引用管理</strong></td>
+<td>TS持有C++引用，需要管理生命周期</td>
+<td>TS不持有引用，C++层管理</td>
+</tr>
+<tr>
+<td><strong>热更新</strong></td>
+<td>可能因持有引用失败</td>
+<td>完全支持热更新</td>
+</tr>
+<tr>
+<td><strong>内存泄漏</strong></td>
+<td>容易泄漏</td>
+<td>风险极低</td>
+</tr>
+<tr>
+<td><strong>性能</strong></td>
+<td>直接引用，性能好</td>
+<td>每次查找，性能略差但可接受</td>
+</tr>
+<tr>
+<td><strong>代码复杂度</strong></td>
+<td>需要管理引用生命周期</td>
+<td>代码简洁，无需管理</td>
+</tr>
+</tbody>
+</table></div><p><strong>关键点：</strong></p>
+<ul>
+<li>
+<p>✅ TS层只持有<code>BattleTsController</code>的引用（单例）</p>
+</li>
+<li>
+<p>✅ 所有Entity操作都通过<code>entityId</code>进行</p>
+</li>
+<li>
+<p>✅ 返回的Actor引用是临时的，不保存</p>
+</li>
+<li>
+<p>✅ C++层通过<code>EntityManager</code>管理所有Actor的生命周期</p>
+</li>
+</ul>
+<hr />
+<h2 id="7-总结">7. 总结</h2>
+<h3 id="71-ecs架构的核心价值">7.1 ECS架构的核心价值</h3>
+<p><strong>🎯 解决的核心问题</strong></p>
+<pre><code class="language-javascript">问题：多实例战斗并发
+  ↓
+解决：ECS轻量级实例
+  ↓
+收益：支持大量并发战斗
+
+问题：逻辑表现紧耦合
+  ↓
+解决：渲染指令队列分离
+  ↓
+收益：按需加载表现层
+
+问题：UE5 GAS局限性
+  ↓
+解决：自研ECS框架
+  ↓
+收益：脱离引擎运行
+</code></pre>
+<h3 id="72-技术亮点">7.2 技术亮点</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>特性</th>
+<th>实现方式</th>
+<th>优势</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>多实例并发</td>
+<td>轻量级World实例</td>
+<td>支持数百场战斗</td>
+</tr>
+<tr>
+<td>逻辑表现分离</td>
+<td>渲染指令队列</td>
+<td>按需加载表现层</td>
+</tr>
+<tr>
+<td>高性能查询</td>
+<td>组件池管理</td>
+<td>30FPS逻辑帧率</td>
+</tr>
+<tr>
+<td>内存优化</td>
+<td>组件池复用</td>
+<td>低内存占用</td>
+</tr>
+<tr>
+<td>扩展性强</td>
+<td>系统注册机制</td>
+<td>易于添加新功能</td>
+</tr>
+<tr>
+<td>指令合并</td>
+<td>智能合并策略</td>
+<td>减少冗余指令</td>
+</tr>
+</tbody>
+</table></div><h3 id="73-架构优势">7.3 架构优势</h3>
+<p><img src="media/6edc9022fcd7bdb4788c.webp" width="1760" height="328" loading="lazy" decoding="async" alt="文章配图"></p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#ecs架构战斗框架技术分享">ECS架构战斗框架技术分享</a></li>
+<li><a href="#1-背景与挑战">1. 背景与挑战</a></li>
+<li><a href="#2-ecs架构设计">2. ECS架构设计</a></li>
+<li><a href="#3-多实例战斗架构">3. 多实例战斗架构</a></li>
+<li><a href="#4-逻辑与表现分离">4. 逻辑与表现分离</a></li>
+<li><a href="#5-渲染指令系统">5. 渲染指令系统</a></li>
+<li><a href="#6-ue桥接机制">6. UE桥接机制</a></li>
+<li><a href="#7-总结">7. 总结</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

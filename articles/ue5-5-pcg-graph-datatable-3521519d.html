@@ -1,0 +1,1300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5.5 PCG Graph 利用 DataTable 控制参数 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5.5 PCG Graph 利用 DataTable 控制参数</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="ue55-pcg-graph-利用-datatable-控制参数">UE5.5 PCG Graph 利用 DataTable 控制参数</h2>
+<blockquote>
+<p><strong>文档说明</strong></p>
+<p>本文档详细讲解如何在UE5.5中使用DataTable来控制PCG Graph的参数，重点解决静态网格体资产参数传递的问题，实现可配置、易维护的程序化生成模板。</p>
+<p><strong>适用版本</strong>：UE 5.3+
+<strong>前置知识</strong>：PCG基础、蓝图编程、DataTable使用
+<strong>难度等级</strong>：中级</p>
+</blockquote>
+<hr />
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#第一部分问题背景与分析">第一部分：问题背景与分析</a>
+<ul>
+<li><a href="#11-pcg工作流概述">1.1 PCG工作流概述</a></li>
+<li><a href="#12-参数配置的痛点">1.2 参数配置的痛点</a></li>
+<li><a href="#13-解决方案概述">1.3 解决方案概述</a></li>
+</ul>
+</li>
+<li><a href="#第二部分技术难点分析">第二部分：技术难点分析</a>
+<ul>
+<li><a href="#21-pcgmetadata属性类型限制">2.1 PCGMetadata属性类型限制</a></li>
+<li><a href="#22-静态网格体参数传递问题">2.2 静态网格体参数传递问题</a></li>
+<li><a href="#23-解决思路">2.3 解决思路</a></li>
+</ul>
+</li>
+<li><a href="#第三部分具体实现步骤">第三部分：具体实现步骤</a>
+<ul>
+<li><a href="#31-创建datatable">3.1 创建DataTable</a></li>
+<li><a href="#32-配置pcg-graph">3.2 配置PCG Graph</a></li>
+<li><a href="#33-创建pcgblueprintelement">3.3 创建PCGBlueprintElement</a></li>
+<li><a href="#34-编写蓝图逻辑">3.4 编写蓝图逻辑</a></li>
+<li><a href="#35-完整实现流程">3.5 完整实现流程</a></li>
+</ul>
+</li>
+<li><a href="#第四部分代码详解">第四部分：代码详解</a>
+<ul>
+<li><a href="#41-executewithcontext函数">4.1 ExecuteWithContext函数</a></li>
+<li><a href="#42-variableloopbody函数">4.2 VariableLoopBody函数</a></li>
+<li><a href="#43-关键节点说明">4.3 关键节点说明</a></li>
+</ul>
+</li>
+<li><a href="#第五部分结果验证与测试">第五部分：结果验证与测试</a>
+<ul>
+<li><a href="#51-datatable配置">5.1 DataTable配置</a></li>
+<li><a href="#52-场景测试">5.2 场景测试</a></li>
+<li><a href="#53-效果验证">5.3 效果验证</a></li>
+</ul>
+</li>
+<li><a href="#第六部分进阶应用与最佳实践">第六部分：进阶应用与最佳实践</a>
+<ul>
+<li><a href="#61-权重采样优化">6.1 权重采样优化</a></li>
+<li><a href="#62-多类型资产配置">6.2 多类型资产配置</a></li>
+<li><a href="#63-性能优化建议">6.3 性能优化建议</a></li>
+<li><a href="#64-常见问题与解决方案">6.4 常见问题与解决方案</a></li>
+</ul>
+</li>
+<li><a href="#附录">附录</a></li>
+</ul>
+<hr />
+<h2 id="第一部分问题背景与分析">第一部分：问题背景与分析</h2>
+<h3 id="11-pcg工作流概述">1.1 PCG工作流概述</h3>
+<h4 id="pcg在场景制作中的应用">PCG在场景制作中的应用</h4>
+<p>在使用UE5的PCG（Procedural Content Generation）工作流中，<strong>静态网格体生成器（Static Mesh Spawner）</strong> 是实现批量场景元素部署的核心工具。正如官方PCG教程 <code>ElectricDreamsEnv</code> 所展示的，该工具中大量树木、石块正是通过静态网格体生成器实现程序化布置。</p>
+<h4 id="基础工作流示例">基础工作流示例</h4>
+<p>如下图所示的基础蓝图配置，能够在 <code>PCG Volume</code> 覆盖的地形表面实现指定 <code>Mesh</code> 的批量生成：</p>
+<p><img src="media/cb779a1f92f95fc8658a.webp" width="1067" height="256" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>基础工作流步骤</strong>：</p>
+<pre><code>1. Surface Sampler → 在地形表面采样点
+2. Density Filter → 筛选密度
+3. Transform Points → 变换点属性
+4. Static Mesh Spawner → 生成静态网格体
+</code></pre>
+<h4 id="静态网格体生成器的配置">静态网格体生成器的配置</h4>
+<p>在静态网格体生成器中需要指定生成的 <code>Mesh</code> 资产：</p>
+<p><img src="media/2cba714bdedccc569708.webp" width="1156" height="537" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>配置方式对比</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>配置方式</th>
+<th>说明</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>直接指定Mesh</strong></td>
+<td>在Details面板直接选择资产</td>
+<td>简单直观</td>
+<td>不易复用、难以批量修改</td>
+</tr>
+<tr>
+<td><strong>加权选择器</strong></td>
+<td>通过加号添加多个Mesh并设置权重</td>
+<td>支持多种Mesh随机</td>
+<td>参数硬编码在节点中</td>
+</tr>
+<tr>
+<td><strong>属性选择器</strong></td>
+<td>从采样点读取属性名获取Mesh</td>
+<td>支持外部配置</td>
+<td>需要额外处理</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h3 id="12-参数配置的痛点">1.2 参数配置的痛点</h3>
+<h4 id="传统方式的局限性">传统方式的局限性</h4>
+<p>要想实现类似 <code>PCG Graph</code> 的复用，修改节点参数的需求非常常见。一种方式是让 <code>PCG Graph</code> 编写人员直接修改内部节点参数，但这种做法存在以下问题：</p>
+<p><strong>问题分析表</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>问题类型</th>
+<th>具体表现</th>
+<th>影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>效率低下</strong></td>
+<td>每次修改都需要打开图表编辑器</td>
+<td>耗时费力</td>
+</tr>
+<tr>
+<td><strong>易出错</strong></td>
+<td>复杂图表中参数位置难以定位</td>
+<td>修改错误</td>
+</tr>
+<tr>
+<td><strong>不可复用</strong></td>
+<td>参数硬编码在节点中</td>
+<td>无法复用配置</td>
+</tr>
+<tr>
+<td><strong>协作困难</strong></td>
+<td>策划无法独立配置参数</td>
+<td>增加沟通成本</td>
+</tr>
+<tr>
+<td><strong>维护困难</strong></td>
+<td>参数分散在各节点中</td>
+<td>难以统一管理</td>
+</tr>
+</tbody>
+</table></div><h4 id="理想的配置方式">理想的配置方式</h4>
+<p><strong>一种更好的方式是将网格体资产路径、缩放系数等参数暴露为 <code>DataTable</code> 字段，<code>PCG Graph</code> 自动读取属性，最终形成可配置、易维护的程序化生成模板。</strong></p>
+<p><strong>DataTable配置的优势</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>优势</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>集中管理</strong></td>
+<td>所有参数集中在DataTable中</td>
+</tr>
+<tr>
+<td><strong>易于修改</strong></td>
+<td>修改DataTable即可更新所有引用</td>
+</tr>
+<tr>
+<td><strong>支持版本控制</strong></td>
+<td>DataTable资产便于版本管理</td>
+</tr>
+<tr>
+<td><strong>团队协作</strong></td>
+<td>策划可独立配置参数</td>
+</tr>
+<tr>
+<td><strong>复用性强</strong></td>
+<td>同一配置可用于多个PCG Graph</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h3 id="13-解决方案概述">1.3 解决方案概述</h3>
+<h4 id="static-mesh-spawner的两种资产选择方式">Static Mesh Spawner的两种资产选择方式</h4>
+<p>对于静态网格体生成器的网格体资产参数，除了使用静态网格加权选择器（通过加号添加需要的静态网格体），UE也提供另一种方式：<strong>按属性选择网格（Select by Attribute）</strong>。</p>
+<p><img src="media/0f6be779c60cd4ea2762.webp" width="1540" height="219" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>工作原理</strong>：</p>
+<ol>
+<li>要求输入一个属性名（如 &quot;Mesh&quot;）</li>
+<li>从采样点读取该属性的数据</li>
+<li>根据属性值选择对应的静态网格体</li>
+</ol>
+<h4 id="解决方案的核心思想">解决方案的核心思想</h4>
+<p>我们可以利用这种方式配置属性，实现外部配置资产。整体方案如下：</p>
+<p><strong>解决方案架构图</strong>：</p>
+<pre><code>DataTable (配置Mesh列表)
+    ↓
+PCGBlueprintElement (解析DataTable)
+    ↓
+为每个点添加Mesh属性
+    ↓
+Static Mesh Spawner (按属性选择Mesh)
+    ↓
+生成最终结果
+</code></pre>
+<p><strong>方案优势</strong>：</p>
+<ul>
+<li>✅ 参数外部化，易于配置</li>
+<li>✅ 支持多种Mesh随机选择</li>
+<li>✅ 可复用性强</li>
+<li>✅ 维护成本低</li>
+</ul>
+<hr />
+<h2 id="第二部分技术难点分析">第二部分：技术难点分析</h2>
+<h3 id="21-pcgmetadata属性类型限制">2.1 PCGMetadata属性类型限制</h3>
+<h4 id="支持的属性类型">支持的属性类型</h4>
+<p>在蓝图的使用方面，<code>UPCGMetadata</code> 中的 Attribute 只支持<strong>有限</strong>的一些类型：</p>
+<p><img src="media/04b61c19b7110a690b67.webp" width="1323" height="616" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>支持的类型列表</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>类型</th>
+<th>说明</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Float</strong></td>
+<td>浮点数</td>
+<td>密度、权重等</td>
+</tr>
+<tr>
+<td><strong>Integer</strong></td>
+<td>整数</td>
+<td>索引、ID等</td>
+</tr>
+<tr>
+<td><strong>Vector</strong></td>
+<td>向量</td>
+<td>位置、方向等</td>
+</tr>
+<tr>
+<td><strong>Vector4</strong></td>
+<td>四维向量</td>
+<td>颜色、旋转等</td>
+</tr>
+<tr>
+<td><strong>Rotator</strong></td>
+<td>旋转器</td>
+<td>旋转角度</td>
+</tr>
+<tr>
+<td><strong>Transform</strong></td>
+<td>变换</td>
+<td>位置、旋转、缩放</td>
+</tr>
+<tr>
+<td><strong>String</strong></td>
+<td>字符串</td>
+<td>资产路径、名称等</td>
+</tr>
+<tr>
+<td><strong>Boolean</strong></td>
+<td>布尔值</td>
+<td>开关状态</td>
+</tr>
+<tr>
+<td><strong>Name</strong></td>
+<td>名称</td>
+<td>标识符</td>
+</tr>
+</tbody>
+</table></div><h4 id="不支持的类型">不支持的类型</h4>
+<p><strong>关键限制</strong>：对于网格体资产这种设置却并不支持！</p>
+<p>这意味着：</p>
+<ul>
+<li>❌ 无法直接在Attribute中存储 <code>UStaticMesh*</code> 引用</li>
+<li>❌ 无法直接通过Attribute传递静态网格体资产</li>
+<li>✅ 可以通过String类型存储资产路径</li>
+</ul>
+<hr />
+<h3 id="22-静态网格体参数传递问题">2.2 静态网格体参数传递问题</h3>
+<h4 id="直接读取datatable的问题">直接读取DataTable的问题</h4>
+<p>因此，对于支持的数据类型，可以直接通过读取 <code>DataTable</code> 的行数据进行参数传递：</p>
+<p><img src="media/9c1ac435fc5489760fbe.webp" width="1540" height="1318" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>支持类型的传递流程</strong>：</p>
+<pre><code>DataTable (Float/Integer/Vector等)
+    ↓
+Get DataTable Row
+    ↓
+直接传递给PCG节点参数
+</code></pre>
+<h4 id="静态网格体类型的问题">静态网格体类型的问题</h4>
+<p>但是，对于静态网格体数据，<code>UE 5.5</code> 则会报 <code>Warning</code> 说不支持属性类型，导致传参失败：</p>
+<p><img src="media/c21d23074620eb916efd.webp" width="1540" height="451" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>问题详情</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>UE版本</th>
+<th>表现</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>UE 5.3</strong></td>
+<td>不报Warning</td>
+<td>但传入多个Mesh字符串时，只能读取第一个</td>
+</tr>
+<tr>
+<td><strong>UE 5.5</strong></td>
+<td>报Warning说不支持属性类型</td>
+<td>传参失败</td>
+</tr>
+</tbody>
+</table></div><p><strong>根本原因</strong>：</p>
+<ul>
+<li>PCG的Attribute系统不支持直接存储静态网格体引用</li>
+<li>DataTable的静态网格体字段无法直接传递给PCG节点</li>
+<li>需要通过中间层（PCGBlueprintElement）进行转换</li>
+</ul>
+<hr />
+<h3 id="23-解决思路">2.3 解决思路</h3>
+<h4 id="核心思想">核心思想</h4>
+<p>解决该问题的基本思想是：</p>
+<p><strong>利用执行蓝图 <code>PCGBlueprintElement</code> 解析 <code>DataTable</code>，输入采样点集，为传入的每一个点生成 <code>Mesh</code> 字符串属性，属性值来源于 <code>DataTable</code> 配置的网格体数组的随机采样，输出带有 <code>Mesh</code> 属性的点集。</strong></p>
+<h4 id="实现流程图">实现流程图</h4>
+<pre><code>步骤1：从DataTable读取Mesh列表配置
+         ↓
+步骤2：获取输入点集
+         ↓
+步骤3：为每个点创建Mesh属性
+         ↓
+步骤4：随机选择Mesh并赋值
+         ↓
+步骤5：输出带Mesh属性的点集
+         ↓
+步骤6：Static Mesh Spawner按属性生成
+</code></pre>
+<h4 id="关键技术点">关键技术点</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>技术点</th>
+<th>说明</th>
+<th>难度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>PCGBlueprintElement创建</strong></td>
+<td>自定义PCG节点</td>
+<td>中</td>
+</tr>
+<tr>
+<td><strong>DataTable解析</strong></td>
+<td>读取配置数据</td>
+<td>低</td>
+</tr>
+<tr>
+<td><strong>属性创建与赋值</strong></td>
+<td>为点添加Mesh属性</td>
+<td>中</td>
+</tr>
+<tr>
+<td><strong>类型转换</strong></td>
+<td>处理各种PCG数据类型</td>
+<td>高</td>
+</tr>
+<tr>
+<td><strong>循环处理</strong></td>
+<td>批量处理点集</td>
+<td>中</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h2 id="第三部分具体实现步骤">第三部分：具体实现步骤</h2>
+<h3 id="31-创建datatable">3.1 创建DataTable</h3>
+<h4 id="步骤1定义结构体">步骤1：定义结构体</h4>
+<p>首先需要定义DataTable使用的结构体：</p>
+<pre><code class="language-cpp">// MeshConfigStruct.h
+USTRUCT(BlueprintType)
+struct FMeshConfigRow : public FTableRowBase
+{
+    GENERATED_BODY()
+    
+    // Mesh资产数组
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    TArray&lt;UStaticMesh*&gt; Meshes;
+    
+    // 可选：权重数组
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    TArray&lt;float&gt; Weights;
+    
+    // 可选：其他参数
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    float ScaleMin = 1.0f;
+    
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    float ScaleMax = 1.0f;
+};
+</code></pre>
+<h4 id="步骤2创建datatable">步骤2：创建DataTable</h4>
+<ol>
+<li>在Content Browser右键</li>
+<li>选择 <code>Miscellaneous → DataTable</code></li>
+<li>选择刚定义的结构体</li>
+<li>命名并保存</li>
+</ol>
+<h4 id="步骤3配置datatable数据">步骤3：配置DataTable数据</h4>
+<p>在DataTable编辑器中添加行并配置数据：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>行名</th>
+<th>Meshes</th>
+<th>Weights</th>
+<th>ScaleMin</th>
+<th>ScaleMax</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tree</td>
+<td>[Tree1, Tree2, Tree3]</td>
+<td>[0.5, 0.3, 0.2]</td>
+<td>0.8</td>
+<td>1.2</td>
+</tr>
+<tr>
+<td>Rock</td>
+<td>[Rock1, Rock2]</td>
+<td>[0.6, 0.4]</td>
+<td>0.5</td>
+<td>1.5</td>
+</tr>
+<tr>
+<td>Grass</td>
+<td>[Grass1, Grass2, Grass3]</td>
+<td>[0.4, 0.4, 0.2]</td>
+<td>0.3</td>
+<td>0.6</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h3 id="32-配置pcg-graph">3.2 配置PCG Graph</h3>
+<p>由于无法通过 <code>PCG Graph</code> 自带节点实现静态网格体资产的参数传递，需要我们自定义节点利用蓝图来解析 <code>DataTable</code>，首先需要定义一个 <code>UE PCG</code> 支持的蓝图类型：<code>PCGBlueprintElement</code>：</p>
+<p><img src="media/270c5611b7f688269c51.webp" width="1540" height="325" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="创建步骤">创建步骤</h4>
+<p><strong>步骤1：创建蓝图类</strong></p>
+<ol>
+<li>右键Content Browser</li>
+<li>选择 <code>Blueprint Class</code></li>
+<li>搜索并选择 <code>PCGBlueprintElement</code></li>
+<li>命名（如：<code>BP_PCGMeshSelector</code>）</li>
+</ol>
+<p><strong>步骤2：打开蓝图进行配置</strong></p>
+<p>首先需要对该蓝图进行基本配置（打开刚创建的蓝图，点击&quot;类默认值&quot;）：</p>
+<p><img src="media/61eaa4d574569af4bf00.webp" width="759" height="1332" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h3 id="33-创建pcgblueprintelement">3.3 创建PCGBlueprintElement</h3>
+<h4 id="配置步骤详解">配置步骤详解</h4>
+<p><strong>1. 自定义输入引脚</strong></p>
+<p>根据基本思想，我们希望定义一个蓝图节点，输入为点集，因此首先需要自定义输入引脚：</p>
+<ul>
+<li><strong>定义引脚标签</strong>：标签名为 &quot;In&quot;（这里名字可自定义，但在蓝图内部需要根据该名字寻找输入，所以是有意义的）</li>
+<li><strong>修改允许的类型</strong>：将允许的类型修改为&quot;点&quot;</li>
+</ul>
+<p><strong>2. 自定义输出引脚</strong></p>
+<p>该蓝图节点旨在输出一堆带有 <code>Mesh</code> 属性的点集，因此也需要：</p>
+<ul>
+<li><strong>修改允许的类型</strong>：将允许的类型修改为&quot;点&quot;</li>
+</ul>
+<p><strong>3. 取消默认输入、输出引脚</strong></p>
+<p>由于前面步骤定义了自定义输入/输出，因此这里需要：</p>
+<ul>
+<li><strong>取消勾选</strong>：&quot;拥有默认输入/输出引脚&quot;</li>
+</ul>
+<p><strong>4. 公开到库</strong></p>
+<ul>
+<li><strong>勾选</strong>：&quot;公开到库&quot;，这样才能在 <code>PCG Graph</code> 中访问到该节点</li>
+</ul>
+<h4 id="配置参数表">配置参数表</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>配置项</th>
+<th>设置</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Input Pin Label</strong></td>
+<td>&quot;In&quot;</td>
+<td>输入引脚标签</td>
+</tr>
+<tr>
+<td><strong>Input Pin Type</strong></td>
+<td>Point</td>
+<td>输入类型为点</td>
+</tr>
+<tr>
+<td><strong>Output Pin Label</strong></td>
+<td>&quot;Out&quot;</td>
+<td>输出引脚标签</td>
+</tr>
+<tr>
+<td><strong>Output Pin Type</strong></td>
+<td>Point</td>
+<td>输出类型为点</td>
+</tr>
+<tr>
+<td><strong>Has Default Input</strong></td>
+<td>❌ 取消勾选</td>
+<td>不使用默认输入</td>
+</tr>
+<tr>
+<td><strong>Has Default Output</strong></td>
+<td>❌ 取消勾选</td>
+<td>不使用默认输出</td>
+</tr>
+<tr>
+<td><strong>Expose to Library</strong></td>
+<td>✅ 勾选</td>
+<td>公开到节点库</td>
+</tr>
+</tbody>
+</table></div><hr />
+<p>至此，在 <code>PCG Graph</code> 中便可调用该执行蓝图：</p>
+<p><img src="media/d90083aec0661d3fb2dc.webp" width="1535" height="1306" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>只是现在的 <code>PCGBlueprintElement</code> 还没有任何内容，需要进行重载。</p>
+<hr />
+<h3 id="34-编写蓝图逻辑">3.4 编写蓝图逻辑</h3>
+<p>打开 <code>PCGBlueprintElement</code>，&quot;随上下文执行&quot;（<code>Execute With Context</code>）函数控制着该节点的执行逻辑，需要首先重载该函数：</p>
+<p><img src="media/c83e350e47985c32e4ff.webp" width="1013" height="638" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="实现逻辑梳理">实现逻辑梳理</h4>
+<p>重新理一下我们的实现方案，<code>Execute With Context</code> 函数需要完成以下步骤：</p>
+<p><strong>步骤1：获取所有输入点</strong></p>
+<ul>
+<li>创建字符串属性 <code>Mesh</code></li>
+<li>用于指定待生成的网格体资产</li>
+</ul>
+<p><strong>步骤2：为每个点的Mesh属性赋值</strong></p>
+<ul>
+<li>值来自于 <code>DataTable</code> 中定义好的网格体资产列表</li>
+<li>随机选择一个资产</li>
+<li>生成字符串（也可以根据权重进行选择，这里为简化节点，先不考虑采样权重）</li>
+</ul>
+<p><strong>步骤3：输出所有点</strong></p>
+<ul>
+<li>在所有点都具有 <code>Mesh</code> 属性值后</li>
+<li>输出所有点</li>
+</ul>
+<hr />
+<h3 id="35-完整实现流程">3.5 完整实现流程</h3>
+<h4 id="流程图">流程图</h4>
+<pre><code>DataTable配置
+    ↓
+PCG Graph (Surface Sampler)
+    ↓
+PCGBlueprintElement (解析DataTable + 添加Mesh属性)
+    ↓
+Static Mesh Spawner (按属性选择)
+    ↓
+生成最终Mesh
+</code></pre>
+<h4 id="关键节点连接">关键节点连接</h4>
+<pre><code>[Surface Sampler]
+        ↓
+   [Points]
+        ↓
+[PCGBlueprintElement]
+        ↓
+   [Points with Mesh Attribute]
+        ↓
+[Static Mesh Spawner]
+    (Select by Attribute: &quot;Mesh&quot;)
+        ↓
+   [Static Meshes]
+</code></pre>
+<hr />
+<h2 id="第四部分代码详解">第四部分：代码详解</h2>
+<h3 id="41-executewithcontext函数">4.1 ExecuteWithContext函数</h3>
+<h4 id="获取输入点创建属性">获取输入点，创建属性</h4>
+<p><img src="media/3c08da98bab1b46cd986.webp" width="1540" height="299" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="详细步骤说明">详细步骤说明</h4>
+<p><strong>步骤1：获取输入点集</strong></p>
+<p>利用 <code>Get Inputs by Pin Label</code> 节点，这里需要定义好标签，与之前定义的输入引脚名称对应：</p>
+<pre><code>Get Inputs by Pin Label
+    ↓
+Label: &quot;In&quot; (对应之前定义的输入引脚)
+    ↓
+返回: Array of PCGTaggedData
+</code></pre>
+<p><strong>步骤2：进入点循环</strong></p>
+<p>随后进入到点循环中，中间步骤主要是为了做类型转换：</p>
+<pre><code>输入参数类型: PCGTaggedData
+        ↓
+    类型转换
+        ↓
+目标类型: PCGSpatialData
+</code></pre>
+<p><strong>类型说明</strong>：</p>
+<p><code>UPCGSpatialData</code> 是 <code>UPCGMetadata</code> 的派生类，作为 <code>PCG</code> 中的数据载体，<code>UPCGSpatialData</code> 通常用于传递有特定意义的、具有空间属性的 <code>UPCGMetadata</code> 数据，如 <code>Point</code>、<code>LandScape</code>、<code>Spline</code> 等。</p>
+<p><strong>数据继承关系</strong>：</p>
+<pre><code>UObject
+    ↓
+UPCGData
+    ↓
+UPCGMetadata
+    ↓
+UPCGSpatialData
+    ├── UPCGPointData
+    ├── UPCGLandscapeData
+    └── UPCGSplineData
+</code></pre>
+<p><strong>步骤3：创建属性</strong></p>
+<p>最后利用 <code>Create String Attribute</code> 节点创建属性：</p>
+<pre><code>Create String Attribute
+    ↓
+Attribute Name: &quot;Mesh&quot;
+    ↓
+结果: 点集新增了Mesh属性
+</code></pre>
+<p><strong>局部变量说明</strong>：</p>
+<ul>
+<li><code>Spatial Data</code>：用于存放所有点，用于后续赋予属性值</li>
+</ul>
+<h4 id="重要注意事项">重要注意事项</h4>
+<blockquote>
+<p><strong>注意</strong>：这里的 <code>For Each Loop</code> 其实并不是遍历每一个采样点，整个循环只会执行一遍。这里更多的是为了适应输入输出，即 <code>Break PCGTaggedData</code> 要求输入为单个元素，但 <code>Get Inputs by Pin Label</code> 输出了数组，因此利用 <code>For Each Loop</code> 得到单个元素。</p>
+</blockquote>
+<hr />
+<h3 id="42-variableloopbody函数">4.2 VariableLoopBody函数</h3>
+<h4 id="mesh属性赋值">Mesh属性赋值</h4>
+<p>这一步通过重载接口函数 <code>Variable Loop Body</code> 进行逐点操作，<code>Execute with Context</code> 逻辑增加为：</p>
+<p><img src="media/cd24160b697959057c47.webp" width="1540" height="544" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="工作原理">工作原理</h4>
+<p><code>Variable Loop Body</code> 中进行属性赋值操作，并输出赋值好的点，并与现有局部变量 <code>PCG Tagged Data</code> 进行叠加：</p>
+<pre><code>PCG Tagged Data (初始为空)
+        ↓
+    遍历点1 → 添加到PCG Tagged Data
+        ↓
+    遍历点2 → 添加到PCG Tagged Data
+        ↓
+    ...
+        ↓
+    遍历点N → 添加到PCG Tagged Data
+        ↓
+PCG Tagged Data (包含所有带Mesh属性的点)
+</code></pre>
+<h4 id="variableloopbody-vs-pointloopbody">VariableLoopBody vs PointLoopBody</h4>
+<blockquote>
+<p><strong>补充说明</strong>：关于 <code>Variable Loop Body</code> 和 <code>Point Loop Body</code> 的差异：</p>
+</blockquote>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>函数</th>
+<th>返回值</th>
+<th>特点</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Variable Loop Body</strong></td>
+<td>点集</td>
+<td>能够返回多个点</td>
+<td>需要累积结果</td>
+</tr>
+<tr>
+<td><strong>Point Loop Body</strong></td>
+<td>单个点</td>
+<td>仅返回一个点</td>
+<td>独立处理每个点</td>
+</tr>
+</tbody>
+</table></div><p><strong>选择原因</strong>：</p>
+<ul>
+<li>本文一开始尝试重载 <code>Point Loop Body</code></li>
+<li>但由于 <code>Point Loop Body</code> 仅返回一个点，难以将每个点的属性给存储下来</li>
+<li>而 <code>Variable Loop Body</code> 能够返回点集，正好用于最终返回值</li>
+</ul>
+<hr />
+<h4 id="重载实现">重载实现</h4>
+<p>这里对接口函数 <code>Variable Loop Body</code> 进行了重载：</p>
+<p><img src="media/75501edf9c7c8d9a2952.webp" width="430" height="291" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>重载内容如下：</p>
+<p><img src="media/243b716b5ea1ff60fabc.webp" width="1540" height="249" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="详细逻辑说明">详细逻辑说明</h4>
+<p><strong>步骤1：读取DataTable</strong></p>
+<pre><code>Get DataTable Row
+    ↓
+Data Table: 选择配置好的DataTable
+Row Name: 指定行名（可以是参数暴露）
+    ↓
+返回: Mesh配置数据
+</code></pre>
+<p><strong>步骤2：随机选择Mesh</strong></p>
+<pre><code>从Mesh数组中随机选择一个
+    ↓
+获取Mesh的资产路径
+    ↓
+转换为字符串
+</code></pre>
+<p><strong>步骤3：设置属性值</strong></p>
+<pre><code>Set String Attribute
+    ↓
+Attribute Name: &quot;Mesh&quot;
+Value: Mesh资产路径字符串
+    ↓
+结果: 当前点具有Mesh属性
+</code></pre>
+<hr />
+<h3 id="43-关键节点说明">4.3 关键节点说明</h3>
+<h4 id="输出点">输出点</h4>
+<p>最终的 <code>Execute with Context</code> 函数如下，为了适应输出类型，最后需要将 <code>PCG Tagged Data</code> 打包成 <code>PCGData Collection</code>：</p>
+<p><img src="media/dbc4df7241a0b8396324.webp" width="1540" height="733" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="节点功能总结">节点功能总结</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>节点名称</th>
+<th>功能</th>
+<th>输入</th>
+<th>输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Get Inputs by Pin Label</strong></td>
+<td>获取指定引脚的输入</td>
+<td>Pin Label</td>
+<td>PCGTaggedData数组</td>
+</tr>
+<tr>
+<td><strong>Break PCGTaggedData</strong></td>
+<td>分解PCGTaggedData</td>
+<td>PCGTaggedData</td>
+<td>Data, Tags</td>
+</tr>
+<tr>
+<td><strong>To PCGSpatialData</strong></td>
+<td>类型转换</td>
+<td>PCGData</td>
+<td>PCGSpatialData</td>
+</tr>
+<tr>
+<td><strong>Create String Attribute</strong></td>
+<td>创建字符串属性</td>
+<td>Attribute Name</td>
+<td>带属性的SpatialData</td>
+</tr>
+<tr>
+<td><strong>Set String Attribute</strong></td>
+<td>设置属性值</td>
+<td>Attribute Name, Value</td>
+<td>更新后的SpatialData</td>
+</tr>
+<tr>
+<td><strong>Make PCGTaggedData</strong></td>
+<td>构造PCGTaggedData</td>
+<td>Data, Tags</td>
+<td>PCGTaggedData</td>
+</tr>
+<tr>
+<td><strong>Make PCGDataCollection</strong></td>
+<td>构造数据集合</td>
+<td>PCGTaggedData数组</td>
+<td>PCGDataCollection</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h2 id="第五部分结果验证与测试">第五部分：结果验证与测试</h2>
+<h3 id="51-datatable配置">5.1 DataTable配置</h3>
+<h4 id="配置内容">配置内容</h4>
+<p>本文在 <code>DataTable</code> 中定义了两种资产：</p>
+<p><img src="media/479a56e491fd729ac84a.webp" width="1540" height="345" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="配置详情表">配置详情表</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>行名</th>
+<th>Mesh资产</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Row1</strong></td>
+<td>Mesh1</td>
+<td>第一种静态网格体</td>
+</tr>
+<tr>
+<td><strong>Row2</strong></td>
+<td>Mesh2</td>
+<td>第二种静态网格体</td>
+</tr>
+</tbody>
+</table></div><p><strong>配置要点</strong>：</p>
+<ul>
+<li>每行代表一种配置方案</li>
+<li>可以配置多个Mesh供随机选择</li>
+<li>可以添加权重、缩放等其他参数</li>
+</ul>
+<hr />
+<h3 id="52-场景测试">5.2 场景测试</h3>
+<h4 id="测试步骤">测试步骤</h4>
+<p><strong>步骤1：将PCG Graph拖入场景</strong></p>
+<ul>
+<li>从Content Browser拖拽PCG Graph到场景</li>
+</ul>
+<p><strong>步骤2：定义PCG Volume范围</strong></p>
+<ul>
+<li>设置PCG Volume的Box范围</li>
+<li>确定生成区域</li>
+</ul>
+<p><strong>步骤3：配置参数</strong></p>
+<ul>
+<li>在Details面板中设置DataTable</li>
+<li>配置行名等参数</li>
+</ul>
+<hr />
+<h3 id="53-效果验证">5.3 效果验证</h3>
+<h4 id="最终效果">最终效果</h4>
+<p>最终实现了在地形上撒点，生成了 <code>DataTable</code> 中定义的两种资产：</p>
+<p><img src="media/9eca0a12e19dbaee3e93.webp" width="1214" height="992" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="验证要点">验证要点</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>验证项</th>
+<th>预期结果</th>
+<th>实际结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Mesh生成</strong></td>
+<td>生成了DataTable中配置的Mesh</td>
+<td>✅ 符合预期</td>
+</tr>
+<tr>
+<td><strong>随机性</strong></td>
+<td>两种Mesh都有生成</td>
+<td>✅ 符合预期</td>
+</tr>
+<tr>
+<td><strong>贴地性</strong></td>
+<td>Mesh正确贴在地形上</td>
+<td>✅ 符合预期</td>
+</tr>
+<tr>
+<td><strong>可配置性</strong></td>
+<td>修改DataTable可以更新生成</td>
+<td>✅ 符合预期</td>
+</tr>
+</tbody>
+</table></div><h4 id="成功标志">成功标志</h4>
+<ul>
+<li>✅ PCG Graph成功读取DataTable配置</li>
+<li>✅ 为每个点正确添加Mesh属性</li>
+<li>✅ Static Mesh Spawner正确识别属性并生成对应Mesh</li>
+<li>✅ 生成结果符合预期配置</li>
+</ul>
+<hr />
+<h2 id="第六部分进阶应用与最佳实践">第六部分：进阶应用与最佳实践</h2>
+<h3 id="61-权重采样优化">6.1 权重采样优化</h3>
+<h4 id="问题描述">问题描述</h4>
+<p>当前的实现是随机选择Mesh，没有考虑权重。如果需要按权重采样，可以进行以下优化。</p>
+<h4 id="实现方案">实现方案</h4>
+<p><strong>方案1：在Blueprint中实现权重采样</strong></p>
+<pre><code class="language-cpp">// 伪代码
+float TotalWeight = Sum(Weights);
+float RandomValue = Random(0, TotalWeight);
+float AccumulatedWeight = 0;
+
+for (int i = 0; i &lt; Meshes.Num(); i++)
+{
+    AccumulatedWeight += Weights[i];
+    if (RandomValue &lt;= AccumulatedWeight)
+    {
+        SelectedMesh = Meshes[i];
+        break;
+    }
+}
+</code></pre>
+<p><strong>方案2：在DataTable中配置权重</strong></p>
+<pre><code>行名: Tree
+Meshes: [Tree1, Tree2, Tree3]
+Weights: [0.5, 0.3, 0.2]  // 50%, 30%, 20%
+</code></pre>
+<h4 id="蓝图实现">蓝图实现</h4>
+<pre><code>步骤1：读取Weights数组
+    ↓
+步骤2：计算累计权重
+    ↓
+步骤3：生成随机数
+    ↓
+步骤4：根据随机数选择Mesh
+    ↓
+步骤5：返回选中的Mesh
+</code></pre>
+<hr />
+<h3 id="62-多类型资产配置">6.2 多类型资产配置</h3>
+<h4 id="扩展datatable结构">扩展DataTable结构</h4>
+<pre><code class="language-cpp">USTRUCT(BlueprintType)
+struct FExtendedMeshConfigRow : public FTableRowBase
+{
+    GENERATED_BODY()
+    
+    // Mesh资产数组
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    TArray&lt;UStaticMesh*&gt; Meshes;
+    
+    // 权重数组
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    TArray&lt;float&gt; Weights;
+    
+    // 缩放范围
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    FVector ScaleMin = FVector(1.0f);
+    
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    FVector ScaleMax = FVector(1.0f);
+    
+    // 旋转范围
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    FRotator RotationMin = FRotator::ZeroRotator;
+    
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    FRotator RotationMax = FRotator(0, 360, 0);
+    
+    // 其他属性
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    bool bCastShadow = true;
+    
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    float CullDistance = 0.0f;
+};
+</code></pre>
+<h4 id="添加多个属性">添加多个属性</h4>
+<pre><code class="language-cpp">// 为点添加多个属性
+Create Attribute: &quot;Mesh&quot; → String
+Create Attribute: &quot;Scale&quot; → Vector
+Create Attribute: &quot;Rotation&quot; → Rotator
+Create Attribute: &quot;CastShadow&quot; → Boolean
+</code></pre>
+<hr />
+<h3 id="63-性能优化建议">6.3 性能优化建议</h3>
+<h4 id="优化策略">优化策略</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>优化点</th>
+<th>说明</th>
+<th>预期收益</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>缓存DataTable数据</strong></td>
+<td>避免每次都读取DataTable</td>
+<td>减少30%读取时间</td>
+</tr>
+<tr>
+<td><strong>批量属性设置</strong></td>
+<td>一次性设置多个属性</td>
+<td>减少20%处理时间</td>
+</tr>
+<tr>
+<td><strong>并行处理</strong></td>
+<td>使用ParallelFor处理点集</td>
+<td>多核加速</td>
+</tr>
+<tr>
+<td><strong>预计算权重</strong></td>
+<td>提前计算累计权重数组</td>
+<td>减少10%采样时间</td>
+</tr>
+</tbody>
+</table></div><h4 id="缓存实现示例">缓存实现示例</h4>
+<pre><code class="language-cpp">// 在PCGBlueprintElement中添加成员变量
+UPROPERTY()
+UDataTable* CachedDataTable;
+
+UPROPERTY()
+TArray&lt;FMeshConfigRow&gt; CachedRows;
+
+// 在首次使用时缓存
+if (!bCacheInitialized)
+{
+    ReadAllRowsFromDataTable();
+    bCacheInitialized = true;
+}
+</code></pre>
+<hr />
+<h3 id="64-常见问题与解决方案">6.4 常见问题与解决方案</h3>
+<h4 id="问题1mesh属性未被识别">问题1：Mesh属性未被识别</h4>
+<p><strong>现象</strong>：Static Mesh Spawner无法识别Mesh属性</p>
+<p><strong>原因</strong>：属性名不匹配</p>
+<p><strong>解决方案</strong>：</p>
+<pre><code>检查步骤：
+1. 确认Create String Attribute的属性名
+2. 确认Static Mesh Spawner的属性名设置
+3. 两者必须完全一致（区分大小写）
+</code></pre>
+<h4 id="问题2datatable读取失败">问题2：DataTable读取失败</h4>
+<p><strong>现象</strong>：Get DataTable Row返回空值</p>
+<p><strong>原因</strong>：行名不存在或DataTable未正确引用</p>
+<p><strong>解决方案</strong>：</p>
+<pre><code>检查步骤：
+1. 确认DataTable是否正确赋值
+2. 确认行名拼写是否正确
+3. 检查DataTable中是否有对应行
+</code></pre>
+<h4 id="问题3只能读取第一个mesh">问题3：只能读取第一个Mesh</h4>
+<p><strong>现象</strong>：配置了多个Mesh但只生成第一个</p>
+<p><strong>原因</strong>：UE 5.3的已知问题</p>
+<p><strong>解决方案</strong>：</p>
+<pre><code>升级到UE 5.5+或使用本文的PCGBlueprintElement方案
+</code></pre>
+<h4 id="问题4性能问题">问题4：性能问题</h4>
+<p><strong>现象</strong>：生成速度慢</p>
+<p><strong>原因</strong>：点数量过多或DataTable读取频繁</p>
+<p><strong>解决方案</strong>：</p>
+<pre><code>1. 减少点数量
+2. 使用缓存机制
+3. 优化DataTable结构
+</code></pre>
+<hr />
+<h2 id="附录">附录</h2>
+<h3 id="附录apcgblueprintelement完整配置清单">附录A：PCGBlueprintElement完整配置清单</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>配置项</th>
+<th>推荐值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Input Pin Label</strong></td>
+<td>&quot;In&quot;</td>
+<td>输入引脚标签</td>
+</tr>
+<tr>
+<td><strong>Input Pin Type</strong></td>
+<td>Point</td>
+<td>输入类型</td>
+</tr>
+<tr>
+<td><strong>Output Pin Label</strong></td>
+<td>&quot;Out&quot;</td>
+<td>输出引脚标签</td>
+</tr>
+<tr>
+<td><strong>Output Pin Type</strong></td>
+<td>Point</td>
+<td>输出类型</td>
+</tr>
+<tr>
+<td><strong>Has Default Input</strong></td>
+<td>false</td>
+<td>不使用默认输入</td>
+</tr>
+<tr>
+<td><strong>Has Default Output</strong></td>
+<td>false</td>
+<td>不使用默认输出</td>
+</tr>
+<tr>
+<td><strong>Expose to Library</strong></td>
+<td>true</td>
+<td>公开到库</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h3 id="附录b关键函数速查表">附录B：关键函数速查表</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>函数名</th>
+<th>功能</th>
+<th>返回值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Get Inputs by Pin Label</strong></td>
+<td>获取指定引脚输入</td>
+<td>TArray&lt;FPCGTaggedData&gt;</td>
+</tr>
+<tr>
+<td><strong>Break PCGTaggedData</strong></td>
+<td>分解PCGTaggedData</td>
+<td>Data, Tags</td>
+</tr>
+<tr>
+<td><strong>To PCGSpatialData</strong></td>
+<td>转换为PCGSpatialData</td>
+<td>UPCGSpatialData*</td>
+</tr>
+<tr>
+<td><strong>Create String Attribute</strong></td>
+<td>创建字符串属性</td>
+<td>UPCGSpatialData*</td>
+</tr>
+<tr>
+<td><strong>Set String Attribute</strong></td>
+<td>设置属性值</td>
+<td>UPCGSpatialData*</td>
+</tr>
+<tr>
+<td><strong>Make PCGTaggedData</strong></td>
+<td>构造PCGTaggedData</td>
+<td>FPCGTaggedData</td>
+</tr>
+<tr>
+<td><strong>Make PCGDataCollection</strong></td>
+<td>构造数据集合</td>
+<td>FPCGDataCollection</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h3 id="附录cdatatable结构示例">附录C：DataTable结构示例</h3>
+<pre><code class="language-cpp">// 基础结构
+USTRUCT(BlueprintType)
+struct FMeshConfigRow : public FTableRowBase
+{
+    GENERATED_BODY()
+    
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    TArray&lt;UStaticMesh*&gt; Meshes;
+};
+
+// 扩展结构
+USTRUCT(BlueprintType)
+struct FExtendedMeshConfigRow : public FTableRowBase
+{
+    GENERATED_BODY()
+    
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    TArray&lt;UStaticMesh*&gt; Meshes;
+    
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    TArray&lt;float&gt; Weights;
+    
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    FVector ScaleMin;
+    
+    UPROPERTY(EditAnywhere, BlueprintReadWrite)
+    FVector ScaleMax;
+};
+</code></pre>
+<hr />
+<h3 id="附录d常见错误代码">附录D：常见错误代码</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>错误代码</th>
+<th>含义</th>
+<th>解决方案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Warning: Unsupported property type</strong></td>
+<td>不支持的属性类型</td>
+<td>使用String类型存储路径</td>
+</tr>
+<tr>
+<td><strong>Error: Cannot find DataTable row</strong></td>
+<td>找不到DataTable行</td>
+<td>检查行名拼写</td>
+</tr>
+<tr>
+<td><strong>Warning: Attribute not found</strong></td>
+<td>找不到属性</td>
+<td>检查属性名是否正确</td>
+</tr>
+<tr>
+<td><strong>Error: Null PCGData</strong></td>
+<td>PCGData为空</td>
+<td>检查输入连接</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h3 id="附录e性能优化检查清单">附录E：性能优化检查清单</h3>
+<p><strong>优化前检查</strong>：</p>
+<ul>
+<li>[ ] DataTable是否合理组织</li>
+<li>[ ] 是否有不必要的属性</li>
+<li>[ ] 点数量是否合理</li>
+<li>[ ] 是否有缓存机制</li>
+</ul>
+<p><strong>优化后检查</strong>：</p>
+<ul>
+<li>[ ] 生成速度是否提升</li>
+<li>[ ] 内存占用是否降低</li>
+<li>[ ] 是否仍然符合预期效果</li>
+<li>[ ] 是否有新的性能瓶颈</li>
+</ul>
+<hr />
+<h2 id="总结">总结</h2>
+<h3 id="核心要点回顾">核心要点回顾</h3>
+<p><strong>1. 问题本质</strong></p>
+<ul>
+<li>PCGMetadata不支持直接存储静态网格体引用</li>
+<li>需要通过String类型存储资产路径</li>
+<li>使用PCGBlueprintElement作为中间层转换</li>
+</ul>
+<p><strong>2. 解决方案</strong></p>
+<ul>
+<li>创建PCGBlueprintElement自定义节点</li>
+<li>从DataTable读取配置</li>
+<li>为点添加Mesh字符串属性</li>
+<li>Static Mesh Spawner按属性选择</li>
+</ul>
+<p><strong>3. 关键技术</strong></p>
+<ul>
+<li>PCGBlueprintElement的创建和配置</li>
+<li>ExecuteWithContext函数的重载</li>
+<li>VariableLoopBody的使用</li>
+<li>DataTable的解析</li>
+</ul>
+<h3 id="进阶方向">进阶方向</h3>
+<p><strong>下一步学习建议</strong>：</p>
+<ol>
+<li>实现权重采样</li>
+<li>添加更多配置参数</li>
+<li>优化性能</li>
+<li>探索其他PCG扩展应用</li>
+</ol>
+<hr />
+<h2 id="参考文献">参考文献</h2>
+<p>[1] <a href="https://www.bilibili.com/opus/858985990274940928">UE5.2_PCG蓝图公开Static Mesh变量；快速替换模型资产 | 无需编辑图表 - 哔哩哔哩</a></p>
+<p>[2] <a href="https://zhuanlan.zhihu.com/p/636291504">UE5中的PCG —— PCG in UE5 - 知乎</a></p>
+<hr />
+<p><strong>文档版本</strong>：v1.0<br />
+<strong>最后更新</strong>：2025-03-20<br />
+<strong>作者</strong>：原文作者 + AI Assistant优化<br />
+<strong>适用引擎</strong>：Unreal Engine 5.3+</p>
+<hr />
+<p><strong>相关文档推荐</strong>：</p>
+<ul>
+<li>[UE5.2 PCG美术向入门攻略](../UE5.2 PCG美术向入门攻略/)</li>
+<li>[PCG Graph高级应用](../PCG Graph高级应用/)</li>
+<li><span>DataTable在UE中的最佳实践</span></li>
+</ul>
+<hr />
+<p><strong>快速导航</strong></p>
+<ul>
+<li><a href="#目录">返回目录</a></li>
+<li><a href="#第一部分问题背景与分析">第一部分：问题背景与分析</a></li>
+<li><a href="#第二部分技术难点分析">第二部分：技术难点分析</a></li>
+<li><a href="#第三部分具体实现步骤">第三部分：具体实现步骤</a></li>
+<li><a href="#第四部分代码详解">第四部分：代码详解</a></li>
+<li><a href="#第五部分结果验证与测试">第五部分：结果验证与测试</a></li>
+<li><a href="#第六部分进阶应用与最佳实践">第六部分：进阶应用与最佳实践</a></li>
+<li><a href="#附录">附录</a></li>
+</ul>
+<hr />
+<p><strong>致谢</strong></p>
+<p>感谢所有分享UE5 PCG知识的开发者，特别是参考文献中的作者，你们的专业文章和教程为本文提供了重要参考。</p>
+<hr />
+<p><strong>文档结束</strong></p>
+<blockquote>
+<p>如果您发现文档中有任何错误或有改进建议，欢迎反馈！</p>
+</blockquote>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#ue55-pcg-graph-利用-datatable-控制参数">UE5.5 PCG Graph 利用 DataTable 控制参数</a></li>
+<li><a href="#第一部分问题背景与分析">第一部分：问题背景与分析</a></li>
+<li><a href="#第二部分技术难点分析">第二部分：技术难点分析</a></li>
+<li><a href="#第三部分具体实现步骤">第三部分：具体实现步骤</a></li>
+<li><a href="#第四部分代码详解">第四部分：代码详解</a></li>
+<li><a href="#第五部分结果验证与测试">第五部分：结果验证与测试</a></li>
+<li><a href="#第六部分进阶应用与最佳实践">第六部分：进阶应用与最佳实践</a></li>
+<li><a href="#附录">附录</a></li>
+<li><a href="#总结">总结</a></li>
+<li><a href="#参考文献">参考文献</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

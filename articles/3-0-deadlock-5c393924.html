@@ -1,0 +1,1393 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>射击3.0时代来临？简单聊一聊DeadLock · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="design">游戏设计方法</span><h1 lang="zh-CN" class="original">射击3.0时代来临？简单聊一聊DeadLock</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="前言为什么需要重新审视射击游戏的设计边界">前言：为什么需要重新审视射击游戏的设计边界</h2>
+<h2 id="射击游戏的发展历程">射击游戏的发展历程</h2>
+<p>射击游戏作为电子游戏历史上最悠久、最成熟的品类之一，经历了多次重要的演进：</p>
+<p><strong>1.0时代：射击雏形期（1970s-1990s初）</strong></p>
+<ul>
+<li>代表作：《Space Invaders》（1978）、《Doom》（1993）</li>
+<li>核心特征：基于2D平面的射击玩法，单一视角，简单的关卡结构</li>
+<li>设计重点：瞄准与射击的纯粹乐趣</li>
+</ul>
+<p><strong>2.0时代：品类分化期（1990s末-2010s）</strong></p>
+<ul>
+<li>代表作：《Counter-Strike》（2000）、《Halo》（2001）、《Call of Duty 4》（2007）、《Overwatch》（2016）</li>
+<li>核心特征：3D空间战斗、多样化的游戏模式、英雄化设计</li>
+<li>设计重点：关卡设计、团队协作、角色差异化</li>
+</ul>
+<p><strong>3.0时代的可能性：品类融合期（2020s-）</strong></p>
+<ul>
+<li>代表作：《DeadLock》（2024）</li>
+<li>核心特征：射击与MOBA的深度融合、立体化关卡设计、原子能力射击化改造</li>
+<li>设计重点：跨品类的系统设计、操作压力与信息压力的平衡</li>
+</ul>
+<h2 id="本文章的分析框架">本文章的分析框架</h2>
+<p>本文将从以下五个维度全面剖析DeadLock的设计理念：</p>
+<ol>
+<li><strong>品类定位</strong>：理解DeadLock在射击游戏谱系中的位置</li>
+<li><strong>破局之道</strong>：分析DL如何解决传统3D MOBA的根本问题</li>
+<li><strong>设计细节</strong>：深入探讨武器设计、关卡设计、英雄能力设计的具体方法</li>
+<li><strong>现实困境</strong>：剖析DL面临的核心挑战</li>
+<li><strong>未来展望</strong>：思考MOSA品类的发展可能性</li>
+</ol>
+<hr />
+<h2 id="第一章品类定位如何理解deadlock">第一章：品类定位——如何理解DeadLock</h2>
+<h2 id="11-deadlock的定义与定位">1.1 DeadLock的定义与定位</h2>
+<h3 id="111-核心定义">1.1.1 核心定义</h3>
+<p>如果要为DeadLock下一个准确的定义：</p>
+<blockquote>
+<p><strong>DeadLock是一个基于MOBA框架制作的TPP英雄射击游戏，或者更准确地说，是一个融合了大量射击品类设计思路的3D MOBA游戏。</strong></p>
+</blockquote>
+<p>提取关键词后，我们得到的核心要素是：<strong>TPS + MOBA</strong></p>
+<h3 id="112-品类演进的历史背景">1.1.2 品类演进的历史背景</h3>
+<p>你不得不开始回想一些游戏：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>游戏名称</th>
+<th>发布年份</th>
+<th>核心设计</th>
+<th>市场表现</th>
+<th>失败原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>《神之浩劫》</td>
+<td>2014</td>
+<td>真正的3D MOBA，第三人称视角</td>
+<td>关服</td>
+<td>缺乏射击深度，平A机制不适合3D环境</td>
+</tr>
+<tr>
+<td>《Paragon》</td>
+<td>2016</td>
+<td>虚幻引擎制作，瞄准射击+技能</td>
+<td>关服</td>
+<td>平A循环卡手，关卡设计单调，距离判断困难</td>
+</tr>
+</tbody>
+</table></div><p>这些游戏的共性非常一致：<strong>他们都死了</strong></p>
+<p>这也是为什么对DeadLock的思考是一件很有趣的事——我们都知道过往的3D MOBA表现都不好，存在显著的缺陷，但DeadLock用射击品类的设计思路去弥补了这些缺陷。</p>
+<h3 id="113-为什么是v社做出了突破">1.1.3 为什么是V社做出了突破</h3>
+<p>这么想，也确实只有同时做了CS和DOTA的V社能够率先做出这个品类的尝试。</p>
+<ul>
+<li><strong>CS的经验</strong>：V社在射击游戏领域有着深厚的积累，对枪械手感、关卡设计、射击节奏有深刻理解</li>
+<li><strong>DOTA的经验</strong>：V社拥有MOBA品类的完整设计框架，理解英雄设计、经济系统、推进节奏</li>
+<li><strong>跨品类的整合能力</strong>：能够识别两个品类的核心乐趣，并进行有机融合</li>
+</ul>
+<p>（拳头：你好</p>
+<h2 id="12-传统3d-moba失败的根本原因">1.2 传统3D MOBA失败的根本原因</h2>
+<h3 id="121-平a机制与3d环境的根本冲突">1.2.1 平A机制与3D环境的根本冲突</h3>
+<p><strong>问题一：测距问题</strong></p>
+<p>3D动作游戏中，测距是玩家需要掌握的重点技巧，这个技巧涉及到：</p>
+<ul>
+<li>每次普通攻击的距离</li>
+<li>敌我移速的考量</li>
+<li>3D视角下的距离判断</li>
+</ul>
+<p>但是，<strong>3D视角下的测距，对于绝大多数玩家而言都很难</strong>。</p>
+<p>这也是为什么我们看到魔兽/剑网三这类MMORPG会有插件来告诉你敌我距离，或者技能一按住地面就出指示器。</p>
+<blockquote>
+<p><strong>案例：天刀手游的距离判断困境</strong></p>
+<p>天刀手游刚上的时候沉浸过一段时间，又能充又能打，一路打进了剑荡八荒。当时太白内战就比谁突进能控住人，比的就是谁估这个25M的距离估的准。</p>
+<p>虽然给了一个指示器，但是3D视角下还是很难精确的看清楚位置，加上大家都在疯狂走位去骗这个突进，很难确认距离。这还是一个很后置/很高的镜头，标准过肩镜头会更难。</p>
+</blockquote>
+<p><strong>问题二：固定频率平A vs 主动开火</strong></p>
+<p>对比传统3D MOBA的平A机制和射击游戏的开火机制：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>维度</th>
+<th>传统3D MOBA平A</th>
+<th>射击游戏开火</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>操作模式</td>
+<td>固定频率自动攻击</td>
+<td>主动点击开火</td>
+</tr>
+<tr>
+<td>操作频率</td>
+<td>0.8s~1.2s的固定间隔</td>
+<td>0.1s~0.4s的可控间隔</td>
+</tr>
+<tr>
+<td>镜头控制</td>
+<td>长时间固定镜头</td>
+<td>动态镜头控制</td>
+</tr>
+<tr>
+<td>操作带宽</td>
+<td>占用大量操作带宽，需要持续关注</td>
+<td>即时操作，不占用持续注意力</td>
+</tr>
+<tr>
+<td>玩家感受</td>
+<td>类固定镜头参与游戏，非常折磨</td>
+<td>自主掌控节奏，灵活应对</td>
+</tr>
+</tbody>
+</table></div><p><strong>缺少主动权的代价</strong>：固定且偏长的时间窗口（0.8s~1.2s）做出控制镜头朝向这件事，占用大量的玩家操作带宽。它也许不占用太多精力，但需要持续保持关注。</p>
+<p>俯视角的鼠标移动不会影响信息输入，镜头和鼠标移动可以分离操作。但是3D视角下这两个行为是绑定的，玩家需要长时间以一种频率较低的类固定镜头参与游戏，非常的折磨人。</p>
+<p><strong>问题三：平A缺少可玩性</strong></p>
+<ul>
+<li><strong>缺少掌控感</strong>：玩家的瞄准技巧并不能在战斗中获取对应的收益，至少在补兵阶段，开火瞄准成为了一个循环往复的无趣劳动</li>
+<li><strong>违背交互原则</strong>：武器的射程被牢牢限制，违背射击固有的指哪打哪体验</li>
+</ul>
+<p><img src="media/a3a23c80188d555b9da7.webp" width="1331" height="750" loading="lazy" decoding="async" alt="文章配图"></p>
+<blockquote>
+<p><strong>Paragon的教训</strong></p>
+<p>Paragon也有用瞄准射击的射手英雄，但其设计存在显著问题：</p>
+<ul>
+<li>射程被牢牢限制，违背射击固有的指哪打哪体验</li>
+<li>可以回想下由于无法确认实际距离，比波普的激光在对线期点人有多痛苦（好用是好用在射速够快补球方便，算是一种补偿机制）</li>
+<li>虽然paragon做了相对清晰的指示器，但优化交互体验并不能解决违背交互原则的问题</li>
+</ul>
+</blockquote>
+<h3 id="122-关卡设计与3d战斗的不匹配">1.2.2 关卡设计与3D战斗的不匹配</h3>
+<p><strong>俯视角MOBA的关卡特征</strong></p>
+<p>俯视角MOBA一般不投放Z轴相关的能力，从战斗设计层面上，就不需要做高低差：</p>
+<ul>
+<li><strong>大的平原和缓坡</strong>：能够最大限度的提供通透视野，匹配MOBA的范围技能释放</li>
+<li><strong>避免地形穿插</strong>：给范围技能提供充足空间，同时指向性技能和非指向性能的弹道也能清楚展现轨迹</li>
+<li><strong>视野与战争迷雾</strong>：利用大的掩体（树林/草丛/河道高低差）做区域视野遮蔽，单个掩体（石块/单独草丛）做定点视野遮蔽</li>
+</ul>
+<p><strong>传统3D MOBA的错误继承</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>游戏</th>
+<th>关卡特征</th>
+<th>问题分析</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Paragon</td>
+<td>1~2层的、有限的高低差设计，仍然以大平原/大直道/缓坡为主</td>
+<td>缺少关卡设计导致游戏变成了平地对枪，由于敌方目标低机动性/缺少掩体或对抗手段，加上武器本身的严格射程限制，考验的技巧变成了玩家去判断敌我玩家之间的距离。而这种在3D视角下的平坦地形的距离判断既缺乏乐趣，又无法学习</td>
+</tr>
+<tr>
+<td>神之浩劫</td>
+<td>几乎等同于一眼望穿</td>
+<td>更是极端的案例</td>
+</tr>
+</tbody>
+</table></div><p><img src="media/cadbc8dece13f0b4c1b0.webp" width="1335" height="748" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>最直观的问题：无聊</strong></p>
+<p>Paragon给到的解决方案是准心射线常驻，瞄准目标会变红，减轻距离判断的压力，但不解决距离判断没有乐趣的问题，治标不治本。</p>
+<h3 id="123-卡手问题的深层原因">1.2.3 卡手问题的深层原因</h3>
+<p>关于卡手这个问题，为什么2.5D镜头下，平A+技能的战斗循环不会觉得无聊或是卡手，但是在3D场景下，对线期间的整个战斗显得无聊？</p>
+<p>这里跟做了很多年MOBA的朋友聊过，原因很关键：</p>
+<blockquote>
+<p><strong>俯视角下的核心操作是位移判断</strong></p>
+<p>俯视角下，玩家最高频的操作是位移。对线期间不断接收到敌我的信息，做对应的距离判断，进而影响下一步的走位以及决策。</p>
+<p>平A补兵或者是点人，这是在距离判断获取优势的前提下，给到的奖励。</p>
+<p>但是在3D场景下，距离判断不存在了：</p>
+<ol>
+<li>距离判断在3D关卡下难度太大</li>
+<li>3D MOBA并没有去强调距离判断在对局中的重要程度（射程距离衰减/关卡配合）</li>
+</ol>
+<p>你也没法根据精细的敌我距离，去做进一步战术战略判断，所以玩家并不会去做大量的位移操作，而是保证安全的情况下就站在原地不动。</p>
+<p><strong>当平A从距离判断获得优势时奖励给玩家的清口小菜，变成了对线期桌子上的唯一的一道菜，这个时候风味就显得不足。</strong></p>
+</blockquote>
+<hr />
+<h2 id="第二章破局之道dl做对了什么">第二章：破局之道——DL做对了什么</h2>
+<h2 id="21-核心设计哲学基于射击的思路来做顶层思考">2.1 核心设计哲学：基于射击的思路来做顶层思考</h2>
+<h3 id="211-武器开火作为基础操作单位">2.1.1 武器开火作为基础操作单位</h3>
+<p><strong>核心创新：将射击作为能力投放的基础</strong></p>
+<p>在玩家使用频率最高的攻击方式上，实现了大幅的操作门槛下降：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>设计维度</th>
+<th>传统3D MOBA</th>
+<th>DeadLock</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>基础操作</td>
+<td>固定频率平A</td>
+<td>主动开火换弹</td>
+</tr>
+<tr>
+<td>距离判断</td>
+<td>需要精确测距</td>
+<td>射程限制和衰减自动控制</td>
+</tr>
+<tr>
+<td>操作节奏</td>
+<td>被动等待攻击间隔</td>
+<td>主动掌控开火时机</td>
+</tr>
+<tr>
+<td>空枪惩罚</td>
+<td>较大（攻击间隔长）</td>
+<td>较小（单发修正时间短）</td>
+</tr>
+</tbody>
+</table></div><p><strong>射击不需要考虑测距问题</strong></p>
+<p>射击通过射程限制和衰减完成对于对局强度的控制，同时避免了反直觉的&quot;看得见打不着&quot;：</p>
+<ul>
+<li><strong>射程限制</strong>：武器有明确的射程上限，超出射程无法命中</li>
+<li><strong>距离衰减</strong>：在不同距离有不同的伤害效率，自然引导交战距离</li>
+<li><strong>视觉反馈</strong>：玩家可以直观地看到射程范围（准心变化、伤害数字）</li>
+</ul>
+<h3 id="212-不卡手与强度限制的平衡">2.1.2 不卡手与强度限制的平衡</h3>
+<p><strong>能力投放的多维度设计</strong></p>
+<p><img src="media/d0faed2ccbe5896e8a12.webp" width="1017" height="856" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>DeadLock在能力投放上实现了更多操作维度和合理频次，解决了卡手问题：</p>
+<p><strong>技能A分析</strong>：之前自己简单看过一轮，绝大多数英雄都有技能CD在30秒以内，或是多段充能的技能用于对线期poke。22个正式英雄里，16个英雄拥有低CD技能。</p>
+<blockquote>
+<p><strong>设计原则：维度的平衡</strong></p>
+<p>有足够多的维度，同时对使用频次有清晰的规划，保证了在任何一个时间窗口，玩家都不会出现除开位移外无法进行其他操作的情况。</p>
+<p>同时在绝大多数时刻玩家也不会手忙脚乱，他默认的知道低频能力的强度会高于高频能力。</p>
+</blockquote>
+<p><img src="media/53d205788e7c9ee763a6.webp" width="976" height="838" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>比较快速的结论是Paragon因为提供的维度有限，会稍显卡手。</p>
+<p><strong>细节设计：用更细的颗粒度去优化体验</strong></p>
+<p>我们认真来看具体的每一项能力纬度的设计，都能看出DL在解决卡手上下了很大的努力：</p>
+<p><strong>时间维度优化</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>机制</th>
+<th>设计细节</th>
+<th>解决的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>开火</strong></td>
+<td>全系列武器均为全自动开火，绝大多数武器开火间隔位于0.2~0.4之间，极限值0.1/0.6</td>
+<td>单发修正的时间更短，空枪的成本更低</td>
+</tr>
+<tr>
+<td><strong>换弹</strong></td>
+<td>蓄力近战补充武器换弹空隙，同时前摇+生效期间武器换弹持续读条，滑铲/技能等行为不打断换弹只是暂停换弹</td>
+<td>多个行为可以在同一时间轴并行，偷出来了许多时间</td>
+</tr>
+</tbody>
+</table></div><blockquote>
+<p><strong>射击游戏换弹机制的演进</strong></p>
+<p>其实射击游戏这些年搞些战术换弹/空仓换弹，以及后面做的多段换弹/换弹继承，就是在搞这个事——让换弹不再是单纯的等待，而是可以与其他行为并行的战术动作。</p>
+</blockquote>
+<p><strong>空间维度优化</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>机制</th>
+<th>设计细节</th>
+<th>解决的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>位移</strong></td>
+<td>提供了翻滚和翻滚延伸的dash+跳，dash+滑铲等身法，去填充换弹的剩余空余间隙</td>
+<td>同时去应对了射击关卡下关于距离相关的挑战，覆盖了相当大的距离，去填充更无趣的位移过程</td>
+</tr>
+</tbody>
+</table></div><p><strong>强度限制：使用距离控制来做整体战斗能力的排布</strong></p>
+<p><img src="media/b338b7ecc13d09c3cfea.webp" width="1104" height="855" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>DeadLock在能力限制的思路上与传统MOBA有明显的差异：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>能力类型</th>
+<th>距离控制方式</th>
+<th>设计目的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>中低频使用的技能</strong></td>
+<td>模糊的/大致的距离控制，半径/射程随等级装备成长，明确的技能指示器设计</td>
+<td>对比其他英雄射击游戏明显更大的覆盖范围，基本不考验玩家的精确距离掌控能力</td>
+</tr>
+<tr>
+<td><strong>高频使用的武器</strong></td>
+<td>严格的距离限制（仅有一件装备增加射程），显著的武器衰减</td>
+<td>把预期交战距离牢牢控制在预期范围内</td>
+</tr>
+</tbody>
+</table></div><blockquote>
+<p><strong>从硬性限制到策略选择</strong></p>
+<ul>
+<li>传统MOBA使用CD来做限制玩家能力，但是3D场景下，缺少了位移作为填充，用CD控制的代价就是卡手</li>
+<li>对比起直接搬用规则的3D MOBA，DL通过关卡设计和距离限制，不影响玩家的操作循环，只影响玩家的能力效率</li>
+<li><strong>从硬性限制，变成了策略选择和能力进阶的一环</strong></li>
+</ul>
+</blockquote>
+<h2 id="22-服务于瞄准挑战和技能释放的射击关卡">2.2 服务于瞄准挑战和技能释放的射击关卡</h2>
+<h3 id="221-射击关卡的设计框架">2.2.1 射击关卡的设计框架</h3>
+<p>DL呈现了一个切割显著的/多层的关卡结构，这和常见的MOBA关卡设计思路是相违背的。</p>
+<p><strong>射击游戏的关卡设计方法论</strong></p>
+<p>用做爆破图的思路，框架和草图出完之后，我们往往会将关卡抽象为一张拓扑图，在此基础上将区域划分为：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>区域类型</th>
+<th>定义</th>
+<th>设计目的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>安全区</strong></td>
+<td>玩家可以安全活动、获取信息的区域</td>
+<td>提供喘息空间、补给点</td>
+</tr>
+<tr>
+<td><strong>准安全区</strong></td>
+<td>有一定风险但可以快速撤退的区域</td>
+<td>提供战术缓冲</td>
+</tr>
+<tr>
+<td><strong>风险路径</strong></td>
+<td>连接不同区域的关键通道</td>
+<td>控制玩家动线，制造对抗点</td>
+</tr>
+<tr>
+<td><strong>阶段控制区</strong></td>
+<td>关键的战略要点</td>
+<td>制造局部优势/劣势，控制节奏</td>
+</tr>
+<tr>
+<td><strong>死区</strong></td>
+<td>高风险、复杂地形、信息不明确的区域</td>
+<td>考验玩家技巧，制造意外</td>
+</tr>
+</tbody>
+</table></div><p>简单来说，是将一整张关卡，拆分成了多个封闭区域和区域链接点。</p>
+<p>DL在开放区域当中，利用掩体/塔/兵线/极大的武器伤害衰减，构建了同样的体验。</p>
+<h3 id="222-开放场景下的分区与战斗联动">2.2.2 开放场景下的分区与战斗联动</h3>
+<p><strong>静态区域划分</strong></p>
+<p><img src="media/7235fc54190bf9c90a59.webp" width="1337" height="747" loading="lazy" decoding="async" alt="文章配图"></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>区域类型</th>
+<th>位置特征</th>
+<th>威胁等级</th>
+<th>战斗体验</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>安全区（绿色）</strong></td>
+<td>塔近战攻击区域</td>
+<td>敌方高威胁</td>
+<td>交火距离足够远，敌方玩家在阶梯点射击己方玩家时衰减显著，上到平地上来点玩家会吃塔的伤害，但小兵走得近，己方玩家可以在可接受的射程衰减内补掉敌方小兵</td>
+</tr>
+<tr>
+<td><strong>准安全区（蓝色）</strong></td>
+<td>塔远程攻击区域</td>
+<td>敌方中威胁</td>
+<td>区域内战斗敌方会吃塔的伤害，己方站在这个位置会有天然的高打低优势</td>
+</tr>
+<tr>
+<td><strong>风险区（黄色）</strong></td>
+<td>塔攻击范围外</td>
+<td>双方均势</td>
+<td>敌我gank路径，缺乏掩体，同时在这个距离产生交火，基本在射程衰减距离（22M内），敌我双方不存在显著优劣势，但如果已经在这个地方交火了，防守方这个位置会被敌方小兵偷背身</td>
+</tr>
+</tbody>
+</table></div><p><img src="media/50f9aec1184b7fade4c3.webp" width="1340" height="745" loading="lazy" decoding="async" alt="文章配图"></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>区域类型</th>
+<th>位置特征</th>
+<th>战斗体验</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>阶段控制区（白色）</strong></td>
+<td>敌我双方常用的交战距离</td>
+<td>无论进攻防守方，占据之后都有对应的掩体和枪线优势，双方对线期间常用的距离，双方在各自白色区域位置交火，基本都位于武器衰减距离内（22m内），相对公平的战斗场景，在这里校验玩家的瞄准射击和位移能力，技巧更高的玩家能够向前推进，另一方丢失这个位置就需要退到死区或是准安全区去</td>
+</tr>
+<tr>
+<td><strong>死区（红色）</strong></td>
+<td>地形复杂、掩体密集的区域</td>
+<td>风险相对偏高，掩体或者说障碍太多，既是是玩家位移能力的一种考验（dash撞墙或者位移卡身位导致移动效率下降），又考验玩家复杂环境下的信息接收能力，同时为部分技能创造了空间，一个需要快速通过的区域，地形复杂敌我位置不明确，在这个区域被先手开到劣势很大</td>
+</tr>
+</tbody>
+</table></div><blockquote>
+<p><strong>中路高台的特殊性</strong></p>
+<p>中路高台到底算不算死区，分情况来看：</p>
+<ul>
+<li>对于技能poke型英雄，例如lady、灰爪、paradox，由于技能伤害没有衰减，这是一个极具优势的点位，可以长时间待着做有效压制</li>
+<li>但是对于其他英雄，站高台的收益一般，安全性和杀伤效率不如继续往前推进</li>
+</ul>
+</blockquote>
+<p><strong>总结</strong>：</p>
+<p>通过对开放区域用掩体做切割，同时给到显著的射程衰减，玩家在不同的区域交火，体验是完全不一致的。随着交火点的变化，对抗体验在实时刷新，这是之前的3D MOBA完全没有做到的。</p>
+<blockquote>
+<p><strong>设计理念的演进</strong></p>
+<p>写到这突然想起有一次跟CFM的兄弟聊，他们当时提了一个&quot;交火面&quot;的概念。因为CF体系下的武器散发和玩家3C状态没有关系，他们的地图设计会从单纯的狭窄枪线上延伸出来，是一个更广的区域的概念。</p>
+<p>自己之前在做MP局内战斗的时候，也跟当时的关卡哥们聊过，我做一些武器的优势射程是12M，能不能给我在开放场景下整点掩体正好符合这个优势距离，让这把枪的优势更显著一些（让枪卖的好一点</p>
+<p>从传统射击游戏的枪线、choke point，到CFM提到的交火面，到后续我们做的一点点开放区域的掩体/枪线配合尝试，再到DL这里更繁复、战斗体验刷新更频繁的开放区域分区设计，能够清楚的感受到策划模块也是在持续发展、持续进步的。只不过对比TA/性能这些模块，更封闭更隐晦，策划经常换方向换职能导致难以复用罢了。</p>
+</blockquote>
+<h3 id="223-区域内的掩体设计与动线引导">2.2.3 区域内的掩体设计与动线引导</h3>
+<p><strong>动态的战斗体验</strong></p>
+<p>单个区域（死区/阶段控制区...）内的掩体，承担起了切割兵线和引导动线的功能。</p>
+<p><img src="media/1a010b35348f016cca4f.webp" width="1332" height="750" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/9fa7485d2d8b0f7f2f65.webp" width="1333" height="750" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>兵线分布的设计巧思</strong></p>
+<p>现在我们将整个对线区视为一个整体，来观察兵线间的差异：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>游戏</th>
+<th>兵线分布</th>
+<th>设计意图</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Paragon</td>
+<td>兵线成集群</td>
+<td>玩家可以在同一位置处理所有小兵，缺少位移需求</td>
+</tr>
+<tr>
+<td>DeadLock</td>
+<td>兵线较分散</td>
+<td>玩家需要位移才能处理所有小兵，增加对抗机会</td>
+</tr>
+</tbody>
+</table></div><p>DL利用图中绿框的四个掩体，巧妙的将兵线横铺在高台两侧，且由于高台桥墩的存在，玩家没办法在同一个位置处理掉所有的小兵。</p>
+<p><strong>设计效果</strong>：</p>
+<p>促成了清线过程中的：</p>
+<ul>
+<li>位移 → 身位暴露 → 交火/技能互换</li>
+</ul>
+<p>带来了对线过程中冲突产生，鼓励玩家交火。</p>
+<p><img src="media/888c5d5d463d94b7a5a2.webp" width="1330" height="751" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>固定动线的价值</strong></p>
+<p>玩家天然会在对战过程中找寻掩体，玩家路径从混乱变成了可预期：</p>
+<ul>
+<li>在前期体力条有限的情况下，交战双方的大致位移路线是可以判断的</li>
+<li>节奏相对也会可控</li>
+<li>固定了玩家的动线，就可以去基于掩体和掩体周围的地形做细致的战斗调整</li>
+</ul>
+<p><img src="media/b0246cd3365ac40e9a24.webp" width="1335" height="748" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>半身掩体的设计哲学</strong></p>
+<p>举一个半身掩体的例子，射击游戏品类中优势最大的地形：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>设计维度</th>
+<th>DeadLock的处理</th>
+<th>设计目的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>数量</strong></td>
+<td>DL当中数量极少，应该只有这一类（地铁口上方算半个）</td>
+<td>避免过强的静态优势</td>
+</tr>
+<tr>
+<td><strong>视野限制</strong></td>
+<td>对半身掩体看出去的视野做了极大限制，桥梁的遮挡使战斗过程中点人和补兵都不顺手</td>
+<td>鼓励玩家要么继续向前推进，要么往后退去更安全的位置</td>
+</tr>
+<tr>
+<td><strong>射程控制</strong></td>
+<td>如果把地铁口上方的位置也算作半身掩体，这里给到的限制更多是射程上的控制</td>
+<td>点不到塔/打人不疼/吃兵被反补</td>
+</tr>
+</tbody>
+</table></div><blockquote>
+<p><strong>TPS与半身掩体的关系</strong></p>
+<p>当然半身掩体少也有可能跟TPS有关系，全身掩体也能实现拿信息的效果，半身掩体这类单纯的对枪优势地形就可以适度减少。</p>
+<p>这里只聊动线可控后战斗体验可控，至于DL现在这些半身掩体投的有没有道理，不做延伸讨论，毕竟你五段体力的时候面前已经没有掩体和障碍可言了。</p>
+</blockquote>
+<h3 id="224-多层关卡结构的设计意图">2.2.4 多层关卡结构的设计意图</h3>
+<p><img src="media/e566feeceaff4a31d7e1.webp" width="1337" height="747" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>聊DL一定会聊到这个问题，为什么关卡要做这么多层？</p>
+<p>站在我的角度，我觉得有两个原因：</p>
+<p><strong>原因一：更清晰的视野和信息输入</strong></p>
+<p>多层的关卡设计创造了一个立体空间，提供更清晰的视野：</p>
+<ul>
+<li>给到更多的战场信息输入（带了点2.5D视角的感觉了）</li>
+<li>高打低的视角下，技能的落点更清晰更精准</li>
+<li>平面视角下对于落点的判断很模糊</li>
+</ul>
+<p><img src="media/f744bbc75643cdeeb851.webp" width="1335" height="748" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/6dec4b232e1770299b6b.webp" width="1336" height="748" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>原因二：更有趣的立体战斗体验</strong></p>
+<p>更复杂更立体的空间，和角色偏强的3C能力是相互呼应的：</p>
+<ul>
+<li>在不增加玩家操作压力的情况下，也是更有趣的</li>
+<li>各个模块也去做了对应的设计</li>
+</ul>
+<p><strong>配套的系统设计</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>系统模块</th>
+<th>调整内容</th>
+<th>设计目的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>武器操控</strong></td>
+<td>全面下调武器的操控难度，尽可能避免因为武器的操作压力去占用玩家的操作带宽</td>
+<td>将玩家的操作冗余空间投放到3C控制上</td>
+</tr>
+<tr>
+<td><strong>关卡交互</strong></td>
+<td>给了更多的3C验证场景，增加了交互的物件和操作衍生可能</td>
+<td>例如滑索/鼓风机等</td>
+</tr>
+</tbody>
+</table></div><p><strong>高机动性带来的问题</strong>：</p>
+<p>当然最终的实现并不是完美的，高机动性不仅带来操作压力（虽然操作压力可以通过其他模块做简化来排解），也会带来信息压力：</p>
+<blockquote>
+<p><strong>信息模糊的问题</strong></p>
+<p>所有的通过性考验都需要玩家的体力条，但是交战双方是不知道对手的体力条使用情况的。</p>
+<p>对于人能不能走，怎么走的信息判断非常模糊，他不像守望先锋我知道某些英雄有能力过这个位置，这一点战斗中带来了相当大的困惑。</p>
+</blockquote>
+<h2 id="23-moba原子能力的射击化改造">2.3 MOBA原子能力的射击化改造</h2>
+<p>再提一下，这篇稿子是10月中~11月初写的，有部分内容在当前版本可能版本可能已经迭代掉了，这个见谅。</p>
+<h3 id="231-什么是原子能力">2.3.1 什么是原子能力</h3>
+<p>以硬控为例，可能包括：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>能力类型</th>
+<th>具体例子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>原地禁锢</strong></td>
+<td>定身、束缚</td>
+</tr>
+<tr>
+<td><strong>范围限制</strong></td>
+<td>减速、禁锢区域</td>
+</tr>
+<tr>
+<td><strong>睡眠</strong></td>
+<td>睡眠状态</td>
+</tr>
+<tr>
+<td><strong>眩晕</strong></td>
+<td>完全失去控制权</td>
+</tr>
+<tr>
+<td><strong>击飞</strong></td>
+<td>Z轴方向的强制位移</td>
+</tr>
+<tr>
+<td><strong>击退</strong></td>
+<td>水平方向的强制位移</td>
+</tr>
+<tr>
+<td><strong>拉拽吸附</strong></td>
+<td>类似谜团黑洞的效果</td>
+</tr>
+<tr>
+<td><strong>恐惧</strong></td>
+<td>强制移动</td>
+</tr>
+</tbody>
+</table></div><p>这些单个的机制，我个人把他称之为原子能力。从俯视角MOBA到3D射击，能力投放一定有差异。</p>
+<p>所以我们会想去关注，从DL实际呈现的结果来看，哪类能力增加了，哪类能力减少了。</p>
+<h3 id="232-两个凡是的中心思想">2.3.2 &quot;两个凡是&quot;的中心思想</h3>
+<p>最后总结出来，DeadLock遵循&quot;两个凡是&quot;的中心思想：</p>
+<blockquote>
+<p><strong>两个凡是</strong></p>
+<ul>
+<li><strong>凡是与【射击命中挑战】相冲突的能力将被调整或直接删除</strong></li>
+<li><strong>凡是与【射击命中挑战】相兼容的能力大胆引入/发扬</strong></li>
+</ul>
+</blockquote>
+<p>后续会举一些具体的案例来说明。</p>
+<h3 id="233-遭到调整的原子能力">2.3.3 遭到调整的原子能力</h3>
+<p><strong>信息相关能力</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>能力类型</th>
+<th>调整情况</th>
+<th>调整原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>标记显形</strong></td>
+<td>作为英雄技能投放非常少，甚至感觉是实验性投放（仅一个英雄的一个技能中有）</td>
+<td>与射击命中挑战相冲突</td>
+</tr>
+<tr>
+<td><strong>通用标记</strong></td>
+<td>反倒是，中键标记，或者小地图点头像标记，哪怕敌方头像从小地图上消失，其位置也会在小地图上持续标记以显示其去向</td>
+<td>更像是这个能力普适性地作为一个通用机制给到了所有人</td>
+</tr>
+<tr>
+<td><strong>信息探查</strong></td>
+<td>类似半藏扫描箭、眼位布控反倒是没有</td>
+<td>剖除已经出现经济碾压/完全实力碾压的情况，DL的实际击杀往往需要绕后或者绕侧形成。且即便给了视野布控，意味着会更加增强看小地图的负担（其实看小地图本身就已经是和把注意力放在准心附近以应对【射击命中挑战】一定程度上相冲突的，而且2D小地图在3D环境里真的很难所见即所得）</td>
+</tr>
+<tr>
+<td><strong>视野遮蔽</strong></td>
+<td>传统的类似闪光弹的效果或者烟雾弹的效果</td>
+<td>传统的烟闪雷可能在短TTK的CQB中大放异彩，但炮台妹的墙怎么不算一种视野遮蔽呢？在具体的&quot;视野遮蔽&quot;能力投放形式和效果上，Apex应该能起到很好的参考作用</td>
+</tr>
+</tbody>
+</table></div><p><strong>控制能力</strong></p>
+<p>几乎都伴随一个动静巨大，延迟巨大的接近过程/前摇，往往音效也拉满，生怕你被控住。</p>
+<p>其实传统MOBA也是类似的思路，但是DL中将其进一步的夸张和放大。</p>
+<h3 id="234-几乎删除的原子能力">2.3.4 几乎删除的原子能力</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>能力类型</th>
+<th>删除原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>闪现突进</strong></td>
+<td>轻则要求瞬间拉枪，重则毫无预期地完全脱出视野</td>
+</tr>
+<tr>
+<td><strong>无视碰撞</strong></td>
+<td>DL高速位移状态下没有单位跟单位之间的碰撞（防御塔有）</td>
+</tr>
+<tr>
+<td><strong>射程成长</strong></td>
+<td>射击游戏所见即所得，用伤害衰减控制</td>
+</tr>
+</tbody>
+</table></div><h3 id="235-发扬拓宽的原子能力">2.3.5 发扬拓宽的原子能力</h3>
+<p>从俯视角到真3D，维度拓宽之后，能力也得到了相应的放大：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>能力类型</th>
+<th>具体例子</th>
+<th>发扬原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>操控类</strong></td>
+<td>持续照射/蓄力</td>
+<td>与&quot;跟枪&quot;相性符合</td>
+</tr>
+<tr>
+<td><strong>维度相关机制类</strong></td>
+<td>Z轴位移能力/状态，强制位移，路径创建等</td>
+<td>可以理解位移相关的能力都被拓宽了</td>
+</tr>
+</tbody>
+</table></div><h3 id="236-全新引入的原子能力">2.3.6 全新引入的原子能力</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>能力类型</th>
+<th>引入原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>弹量控制</strong></td>
+<td>扩容/刷新，弹量本身是射击游戏原生的战斗节奏调控中重要的一环</td>
+</tr>
+<tr>
+<td><strong>身法相关</strong></td>
+<td>枪法/身法/关卡 三角关系中的一环</td>
+</tr>
+<tr>
+<td><strong>声音相关</strong></td>
+<td>这里其实也能引申一下，还是那个观点：3D环境看2D小地图，看出花都看不明白。声音成了弥补信息很关键的一环，当然也可以说是本身声音就在射击游戏中起到极其关键的信息提供作用。从这个角度来想，一套好的声音提示系统，其作用是不是一定意义上就相当于时时刻刻提供了周围的&quot;视野布控&quot;？</td>
+</tr>
+</tbody>
+</table></div><h3 id="237-英雄原子能力的射击化表达">2.3.7 英雄原子能力的射击化表达</h3>
+<p>原子能力是一个完整技能的重要组成部分，但他们的表现或者说是实现方式可以不同。</p>
+<p>例如同样是谜团的大招：</p>
+<ul>
+<li><strong>OW毛妹的阿贡</strong>：发射一个引力球</li>
+<li><strong>DL博士</strong>：走到敌人脸上开大</li>
+</ul>
+<p>DL的实现和传统MOBA/3D MOBA差异点在哪里，也是我们希望关注的点。</p>
+<p><strong>不可避免的距离挑战</strong></p>
+<p>不可避免的，技能的释放仍然需要在3D空间中完成距离挑战，这个是一个仍然让人痛苦的事情。</p>
+<p><strong>DL实际的解决方法</strong>：</p>
+<p>给到更大冗余的同时，一定程度上技能的释放，甚至会选择还原部分2.5D的体验：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>解决方案</th>
+<th>具体实现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>更大的范围</strong></td>
+<td>更多的技能做成非指向性范围生效，同时技能给到更大的范围</td>
+</tr>
+<tr>
+<td><strong>多层关卡设计</strong></td>
+<td>如同上文提到的，关卡多层设计，尤其是频繁技能交换的对线区。当然本身这些结构的设计就能够承载掩体射击的乐趣，高打低打傻逼的铁律还在生效；与此同时，高处扔技能也解决了技能指示器在同一平面难以判断落点的问题</td>
+</tr>
+</tbody>
+</table></div><h3 id="238-英雄能力与职业定位">2.3.8 英雄能力与职业定位</h3>
+<p>DL在当前的版本，至少官方没有去鼓励玩家做职业定位。</p>
+<p>原因可能是：</p>
+<ul>
+<li>玩法仍在迭代他们自己都不清楚该怎么分</li>
+<li>不愿意教玩家玩游戏</li>
+<li>固定分路会限制对局乐趣等等</li>
+</ul>
+<p>但无论是站在玩家思考对局最优解的角度，还是站在策划去思考怎么去致敬的角度，这都是绕不开的一个话题。</p>
+<h4 id="2381-为什么需要职业定位">2.3.8.1 为什么需要职业定位</h4>
+<p>思考一个问题，为什么要做职业定位？</p>
+<p><strong>定位的本质</strong>：</p>
+<p>定位本身是一个人为塑造的&quot;概念&quot;，概念服务于信息的传达。说人话就是：</p>
+<blockquote>
+<p><strong>职业分类帮助玩家快速理解每个英雄的角色和功能。</strong></p>
+<p>例如，坦克、输出、辅助等分类使玩家能够清楚地知道某个英雄在团队中的定位和主要职责，依据所选英雄的定位决定本场游戏的节奏（对的节奏往往意味着相对更好的游戏体验）。</p>
+</blockquote>
+<p>再收益拓宽讲就有很多了：</p>
+<ul>
+<li>新手友好</li>
+<li>新英雄友好</li>
+<li>……</li>
+</ul>
+<p><strong>团队协作的价值</strong>：</p>
+<p>在MOBA游戏中，团队的成功往往依赖于良好的角色组合。通过职业分类，玩家可以更容易地选择和搭配英雄，以确保团队在输出、控制、保护等方面的平衡。</p>
+<p>说白了就是：<strong>什么叫阵容合理？降低这个命题的理解成本，玩家视角缺肉补肉，缺输出补输出。</strong></p>
+<p>而剑走偏锋的阵容组合要么是瞎几把玩要么是基于基础理解的再创造。（各司其职也方便分锅……</p>
+<p><strong>设计侧的&quot;软按头&quot;</strong>：</p>
+<p>定位算是设计侧的一种&quot;软按头&quot;，目的是创造可控和更稳定的体验。但是这种稳定是下限，基于这些的理解，玩家侧的自发创造，即是精进空间，又是英雄理解、阵容理解的魅力所承担的乐趣上限。</p>
+<p><strong>分路与定位的关系</strong>：</p>
+<p>至于&quot;分路&quot;一定程度上像是为了达成&quot;高效发育/比对面更能发育&quot;这个最终目的的结果。不能因果倒置。且这个东西很受版本改动的影响，具体包括数值投放类型、加成类型的影响。</p>
+<blockquote>
+<p><strong>案例：LOL的换线战术</strong></p>
+<p>举个最近的例子，LOL最近几个版本包括世界赛版本出现&quot;换线&quot;战术，是受经验相关改动影响。</p>
+</blockquote>
+<p><img src="media/521bc56bfe8821302a01.webp" width="1540" height="440" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>举例来说，为什么中路一般是法师或者刺客？</p>
+<p>中单需要有更好的地图辐射能力，以便达成无论哪里需要，我马上就到你家门口的结果。另一方面，在前中期就能具备相对较强战斗能力的英雄（需要结合相关装备、天赋及英雄自身成长曲线设计），也能在其游走或帮忙中发挥关键作用。</p>
+<p><strong>核心结论</strong>：</p>
+<p>能力一定程度上决定分路，但底层原因是：<strong>我的这个能力在这条分路能够获得更好的发育，落脚点是发育效率。</strong></p>
+<h4 id="2382-deadlock的职业定位应该怎么做">2.3.8.2 DeadLock的职业定位应该怎么做</h4>
+<p>回答这个问题前，先看DL各条路需要什么，从一个倒推的角度来做归类：</p>
+<blockquote>
+<p><strong>分析框架：分路特征 → 英雄能力 → 职业定位</strong></p>
+</blockquote>
+<p>如果我们仍然带着2.5D视角，从原始的MOBA的角度来看：</p>
+<p><strong>位置上</strong>：DL中间两条线需要承担更多的游走gank，野区辐射的作用。这也一定程度上导致中间两条线会放置两名英雄：</p>
+<ul>
+<li>一方面翻倍兵线处理能力</li>
+<li>另一方面提供包括但不限于：一人游走，一人继续处理兵线；两人快速清理野区；两人支援边线形成压倒性三打一等多种选择</li>
+</ul>
+<p><strong>如果引入地图的设计细节</strong>：</p>
+<p>事实上DL的线并不是全镜像的；且线上两方的结构存在显著差异，导致了优势线/劣势线的诞生。</p>
+<p><img src="media/128410fa3694493729ae.webp" width="450" height="417" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>强势方的优势</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>优势维度</th>
+<th>具体表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>单人线更短</strong></td>
+<td>强势方单人线更短，离防御塔更近。这会大大增加对方推线的风险，一旦对方推线太深自己要跑的路就长</td>
+</tr>
+<tr>
+<td><strong>Gank距离更近</strong></td>
+<td>强势方的双人线前往单人线Gank的距离路径多并且更近，并且是优先占领Gank路径区域的一方</td>
+</tr>
+<tr>
+<td><strong>野外资源更多</strong></td>
+<td>强势方的野外资源更多</td>
+</tr>
+</tbody>
+</table></div><p><img src="media/0fb3def4772d61c709a2.webp" width="1540" height="873" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>右单人边线的特殊性</strong>：</p>
+<p>这里特别说一下右单人边线，整体看这里的对线是劣势线（桥与己方防御塔之间的空间更大，兵线交汇位置离自己更远），往往不得不选择塔下被动抗压。</p>
+<p>但有己方防御塔附近一个不容易被对方洞察到的通道口，可以进入地下隧道（地下隧道入口处故意设计了非常陡峭的下坡，增加移动效率），快速从中右线敌方桥后位置出现，与线上己方队友形成前后包夹。</p>
+<p>而小兵有更长的路程才会进塔，意味着gank结束回来能吃到的线可能会更多。所以这条线的英雄不仅需要能有塔下罚站闻兵线的生存能力，而且也要有一定的gank或者控制干扰能力（这一点也在该路英雄能在自己塔下看到罐子的获取和投递点，需要能给予一些干扰或者防守）。</p>
+<p><strong>站在一个对局策略最优的角度下思考</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>分路</th>
+<th>需要的能力</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>左路</strong></td>
+<td>推线能力、后期大核</td>
+</tr>
+<tr>
+<td><strong>中左路</strong></td>
+<td>gank能力（跑图和控制）、越塔能力（生存和控制）</td>
+</tr>
+<tr>
+<td><strong>中右路</strong></td>
+<td>推线能力、反gank能力（生存/回复）</td>
+</tr>
+<tr>
+<td><strong>右路</strong></td>
+<td>反gank能力（控制、干扰）、少量gank能力补充（控制）</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h2 id="第三章现实困境压在dl身上的两座大山">第三章：现实困境——压在DL身上的两座大山</h2>
+<p><img src="media/f769652ad894a126f149.webp" width="1446" height="906" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这篇文章的脑图是在10月写完的，落地成文是在12月，两个月的时间DL的活跃人数再一次腰斩。</p>
+<p>DL似乎跟我们期待的射击3.0的目标渐行渐远了。</p>
+<p>我自己的看法比较乐观，一旦DL证明了射击+MOBA存在独有乐趣，那一定存在一个尽可能保留核心乐趣，减少负面体验的最终解决方案。</p>
+<p>举个不恰当的例子，BR这个玩法也是在经历过DAYZ/PUBG/FN/APEX/WZ一代代产品持续迭代的（虽然硬要深究，BR只是个规则不涉及具体的战斗体验，DAYZ也没有经历过活跃腰斩。</p>
+<p>对于怎么抓这根救命稻草，受限于一些原因，我不能贴方案，想了想干脆致敬三体，在这里讲两个故事，可以感受一下看能不能同频到（什么游戏开发海龟汤。</p>
+<h2 id="31-不要温和地走进那轻量化陷阱">3.1 不要温和地走进那轻量化陷阱</h2>
+<h3 id="311-轻量化的诱惑">3.1.1 轻量化的诱惑</h3>
+<p>其实任何一个射击或者MOBA品类的游戏策划，只要上手了DL都会觉得好玩，但是游戏太难。可能难在：</p>
+<ul>
+<li>操作纬度太多</li>
+<li>信息压力太大</li>
+</ul>
+<p>于是部分人可能带着一种发现金矿的冲动，第一时间拿出一个轻量化方案。</p>
+<p><strong>典型的轻量化方案</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>轻量化方向</th>
+<th>具体内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>减少英雄技能数量</td>
+<td>降低操作维度</td>
+</tr>
+<tr>
+<td>减少地形层高</td>
+<td>简化关卡结构</td>
+</tr>
+<tr>
+<td>去掉近战或格挡</td>
+<td>减少战斗维度</td>
+</tr>
+<tr>
+<td>去掉蹬墙跳</td>
+<td>简化身法系统</td>
+</tr>
+<tr>
+<td>四线改三线</td>
+<td>简化地图结构</td>
+</tr>
+<tr>
+<td>手游化改造</td>
+<td>进一步降低门槛</td>
+</tr>
+</tbody>
+</table></div><h3 id="312-轻量化的陷阱">3.1.2 轻量化的陷阱</h3>
+<p>但这里有个巨大的陷阱是，需要一定数量对局后才能感受到：</p>
+<blockquote>
+<p><strong>这个游戏的乐趣和其机制的复杂程度是绑定的。</strong></p>
+</blockquote>
+<p><strong>举一个近战相关的例子</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>删除内容</th>
+<th>连锁影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>删格挡</strong></td>
+<td>近战缺乏对抗手段</td>
+</tr>
+<tr>
+<td><strong>删轻重击</strong></td>
+<td>近战沦为纯粹的补兵手段，乐趣显著降低，对应的英雄设计也无从谈起</td>
+</tr>
+<tr>
+<td><strong>删近战</strong></td>
+<td>战斗循环缺失一部分，要么去缩换弹的时间加射击的比重，要么去加3C的比重，要么去减技能CD加技能的比重</td>
+</tr>
+</tbody>
+</table></div><blockquote>
+<p><strong>并不是不能删</strong></p>
+<p>当然并不是不能删，例如直接删掉近战：</p>
+<ul>
+<li><strong>加大射击的比重</strong>：参考飞天小女警现在的对线体验</li>
+<li><strong>加大技能的比重</strong>：参考lady3级1技能之后的无限制清兵</li>
+<li><strong>加大3C的比重</strong>：例如调整野怪的数值和经济的投放，需要反复在兵线和野怪之间拉扯才能有完整的发育</li>
+</ul>
+<p>但这个删除或是调整需要建立在对游戏有充分理解之上，否则就是为了丢石榴籽同时丢了石榴肉。</p>
+</blockquote>
+<h3 id="313-dl的困境">3.1.3 DL的困境</h3>
+<p>这个游戏的问题大家有目共睹：</p>
+<blockquote>
+<p><strong>DL瞄准了射击和MOBA盘子重合用户中最追求技巧挑战的一批，而这个盘子注定是不大的。</strong></p>
+<p>同时这些用户也是MOBA或者射击的核心用户，转变他们也是最困难的。</p>
+</blockquote>
+<p><strong>关键问题</strong>：</p>
+<p>是的，DL需要调整才能扩盘，但怎么样的调整是修剪枝丫，怎么样的调整是把树砍断，需要认真的研判和审慎思考的。</p>
+<h2 id="32-关于操作压力">3.2 关于操作压力</h2>
+<h3 id="321-操作压力的来源">3.2.1 操作压力的来源</h3>
+<p><strong>故事时间</strong>：</p>
+<p>小明去国外学西餐，学成归来在老家开了一家西餐厅。</p>
+<p>餐厅按照正统的西餐礼仪，在桌子上摆了餐刀、汤匙、生菜叉、餐叉、点心叉、点心匙等等餐具，上菜的顺序也是遵循传统。</p>
+<p>餐厅很快就遇到了困难，客流量大幅下降，门可罗雀，回头客只有那几个死装的假留子。</p>
+<p>他发现大多数客人们吃饭的时候并不享受，反而透露出了一种紧张的神情：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>客人类型</th>
+<th>具体表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>选择困难型</strong></td>
+<td>有的客人品菜之前，手在几个餐叉间反复游走，不知道用哪一个</td>
+</tr>
+<tr>
+<td><strong>技巧不足型</strong></td>
+<td>有的客人用餐刀把盘子划得滋啦作响，仍然切不开这块肉</td>
+</tr>
+<tr>
+<td><strong>放弃治疗型</strong></td>
+<td>有的客人急的面红耳赤，叫来服务员拿了双筷子</td>
+</tr>
+</tbody>
+</table></div><p>他仔细做好记录。</p>
+<h3 id="322-操作压力的解决方案">3.2.2 操作压力的解决方案</h3>
+<p>翌日：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>调整内容</th>
+<th>具体措施</th>
+<th>效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>提供替代方案</strong></td>
+<td>餐厅桌子中央多了几双筷子，供只会用筷子的玩家使用</td>
+<td>降低了入门门槛</td>
+</tr>
+<tr>
+<td><strong>优化工具</strong></td>
+<td>更换了更好用的餐刀，客人切起食物来更为上手</td>
+<td>降低了操作难度</td>
+</tr>
+<tr>
+<td><strong>清晰区分</strong></td>
+<td>去掉了这些大小差不多的叉子，甜品匙也换成了和汤匙完全不一样的颜色，桌子上一眼望去就是餐刀/大叉子/小叉子/大勺子/小勺子</td>
+<td>降低了认知负担</td>
+</tr>
+<tr>
+<td><strong>保留本质</strong></td>
+<td>保留了西餐礼仪的餐具摆盘</td>
+<td>保留了核心体验</td>
+</tr>
+</tbody>
+</table></div><p><strong>餐厅活了</strong>。</p>
+<h3 id="323-操作压力设计的启示">3.2.3 操作压力设计的启示</h3>
+<p>这个故事给我们的启示：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>原则</th>
+<th>具体含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>提供替代方案</strong></td>
+<td>不要求所有玩家都掌握高难度操作，提供更简单的替代方案</td>
+</tr>
+<tr>
+<td><strong>优化操作反馈</strong></td>
+<td>让操作的反馈更清晰、更及时</td>
+</tr>
+<tr>
+<td><strong>清晰区分功能</strong></td>
+<td>让不同操作的功能和用途更清晰，减少混淆</td>
+</tr>
+<tr>
+<td><strong>保留核心体验</strong></td>
+<td>在降低门槛的同时，不要丢失游戏的核心乐趣</td>
+</tr>
+</tbody>
+</table></div><h2 id="33-关于信息压力">3.3 关于信息压力</h2>
+<h3 id="331-信息压力的来源">3.3.1 信息压力的来源</h3>
+<p><strong>故事时间</strong>：</p>
+<p>小明用西餐厅赚的钱，开了个鬼屋。</p>
+<p>他招了几个哥们来扮演NPC，说&quot;你们看着出去吓一下游客就行&quot;。</p>
+<p>不出意外的，鬼屋也要垮了。</p>
+<p>小明又开始观察，他发现这几个NPC出动的时机非常随机：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>问题类型</th>
+<th>具体表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>时机随机</strong></td>
+<td>有时客人刚进大门在过道里就来一下，有时候客人走在中间突然被不同的NPC来好几下</td>
+</tr>
+<tr>
+<td><strong>质量参差不齐</strong></td>
+<td>有的NPC只是在过道里哇哇乱叫，有的NPC会藏在房间里配合房间音效和布置来一下</td>
+</tr>
+</tbody>
+</table></div><p><strong>客人的反馈</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>客人类型</th>
+<th>具体表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>胆小型</strong></td>
+<td>有的胆小的客人在过道里就被吓晕了，出来一问啥都不知道</td>
+</tr>
+<tr>
+<td><strong>胆大型</strong></td>
+<td>有的胆大的客人全程走完面无表情，出来一问完全没有记忆点，又臭又长</td>
+</tr>
+</tbody>
+</table></div><h3 id="332-信息压力的解决方案">3.3.2 信息压力的解决方案</h3>
+<p>小明把这些NPC拉在一起开了个会，开始重新布置吓人的时间和地点：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>NPC</th>
+<th>任务安排</th>
+<th>设计目的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>小A</strong></td>
+<td>你去过道后面藏着，玩家过了就追，等玩家进了手术室就不追</td>
+<td>引导玩家前往下一个场景，不在开始时过度惊吓</td>
+</tr>
+<tr>
+<td><strong>小B</strong></td>
+<td>等玩家在手术室喘过气了再从管道出来开始追，如果玩家没来手术室，就从药房大门出去追</td>
+<td>根据玩家行为动态调整，给喘息时间</td>
+</tr>
+<tr>
+<td><strong>小C和小D</strong></td>
+<td>等玩家被小B追完进到了停尸房，仔细找线索的时候，等BGM起了再出来表演</td>
+<td>制造节奏起伏，在放松时突然刺激</td>
+</tr>
+</tbody>
+</table></div><p><strong>效果</strong>：</p>
+<p>一番布置下，再没有胆小的客人被突然跳脸吓晕，也再没有胆大的客人出来说没有记忆点，玩的打瞌睡。</p>
+<p><strong>鬼屋活了</strong>。</p>
+<h3 id="333-信息压力设计的启示">3.3.3 信息压力设计的启示</h3>
+<p>这个故事给我们的启示：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>原则</th>
+<th>具体含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>控制信息节奏</strong></td>
+<td>不要让信息量忽高忽低，要有节奏的控制</td>
+</tr>
+<tr>
+<td><strong>预期管理</strong></td>
+<td>让玩家对即将发生的事情有一定预期</td>
+</tr>
+<tr>
+<td><strong>分层投放</strong></td>
+<td>根据玩家的状态和能力，分层投放信息</td>
+</tr>
+<tr>
+<td><strong>动态调整</strong></td>
+<td>根据玩家的行为动态调整信息的投放</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h2 id="第四章后记射击游戏的未来">第四章：后记——射击游戏的未来</h2>
+<h2 id="41-射击品类的困境">4.1 射击品类的困境</h2>
+<p>又到了我最喜欢的后记部分。</p>
+<p>最近几年对于做射击游戏的哥们来说不算什么好日子（反正我自己没过什么好日子，焦虑大概是我的性格底色。</p>
+<p><strong>市场环境的变化</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>变化维度</th>
+<th>具体表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>PC大盘萎缩</strong></td>
+<td>经济不太行导致许多人被动的拥有整块时间，于是主打碎片的时间的手机游戏不得劲了，现在要做就是做PC做Console，然后某天突然看到一份PC射击游戏大盘月活数量，已经从8000W降到5000W了（忘了是不是国内的了，就瞟了一眼），再等你做出来是不是就3000W了</td>
+</tr>
+<tr>
+<td><strong>用户习惯固化</strong></td>
+<td>用户习惯上，调研给到的结论是玩家会越来越懒，去新产品尝鲜后，会有更大的概率回到自己的舒适区，可能从COD21打到COD77，从CSGO打到小黑盒和网易buff</td>
+</tr>
+<tr>
+<td><strong>先发优势壁垒</strong></td>
+<td>许多老板期待的针对某个竞品去定向挖用户这个事情，压根就不成立，先发优势带来的玩家惯性/社交关系/游戏资产壁垒会变得越来越大，那些基于成功产品的微创新/体验优化的项目可能PV都发不出来就可以宣告死亡了，不够差异化就是没有差异，玩家见过就是不如回去继续玩XXX</td>
+</tr>
+</tbody>
+</table></div><p><strong>红海突围已成往事，还是得找蓝海</strong>。</p>
+<blockquote>
+<p><strong>《三角洲》的蓝海策略</strong></p>
+<p>你说《三角洲》？我三角洲登录wegame/steam免费畅玩，品质过硬更新快，国内渠道线上线下双管齐推横扫PC大盘，大战场赛道除了BF没有任何一家叫得上名字，这就是一拳把BF锤烂然后蓝海畅游。</p>
+</blockquote>
+<p><strong>个人困境</strong>：</p>
+<p>以前做预研项目，做着做着换换方向，现在还得换换平台，那会不会再过两年，得换换行业。很悲观的，悲观到我一度在思考：</p>
+<ul>
+<li>看有没有大哥带队在做《黑枪战吴京》去沉淀几年</li>
+<li>还是事业上没有进步干脆研究下生活，学学日语润去日本参与下某位经济学家说的40年财富代际分配</li>
+</ul>
+<h2 id="42-玩法创新的希望">4.2 玩法创新的希望</h2>
+<p>从BR热度褪去之后，有很长一段时间都没有出现足够亮眼的玩法去提振这个品类的信心（塔科夫真不算，我标准撤离夺金黑子，我即便做搜打撤的时候都是黑子。</p>
+<p><strong>DeadLock的意义</strong>：</p>
+<p>DEADLOCK固然有很多问题，但足够有趣足够差异化：</p>
+<ul>
+<li>不仅仅把我拉回了16年的暑假组排守望先锋的时光（现在赶到战场的是，漫威争锋！）</li>
+<li>同时也把我拉回了14年，那段认认真真苦练技术研究理解在LOL上分的日子</li>
+</ul>
+<p><strong>我对一个游戏的判断非常的主观</strong>：</p>
+<p>我觉得他足够好玩，下了班回家会偷偷开着玩，会呼朋唤友的拉人一起玩，那这就是好游戏，就是一个能成的品类，一条优秀的赛道，一份能打的工（整一份精致美观的PPT，头头是道的理性分析这个方向为什么能成，我真做不到）。</p>
+<h2 id="43-游戏设计的本质">4.3 游戏设计的本质</h2>
+<blockquote>
+<p><strong>游戏，是一门理性流程驱动下的感性艺术，你可以复刻理性的流程，但永远得不到感性的火花，这正是每一个游戏人的价值所在。</strong></p>
+</blockquote>
+<p>这句话道出了游戏设计的本质：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>设计层面</th>
+<th>特征</th>
+<th>可复制性</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>理性流程</strong></td>
+<td>方法论、框架、流程、标准</td>
+<td>可以学习、复制、传承</td>
+</tr>
+<tr>
+<td><strong>感性艺术</strong></td>
+<td>灵感、创意、直觉、洞察</td>
+<td>难以复制，是设计师的核心竞争力</td>
+</tr>
+</tbody>
+</table></div><p><strong>DeadLock的价值</strong>：</p>
+<p>DEADLOCK这个产品，可能真的会死，但是他带来的这些开创性的解决方案，一定能牵引大量的产品前赴后继。</p>
+<h2 id="44-mosa品类的未来">4.4 MOSA品类的未来</h2>
+<p>射击+MOBA的这个新品类，<strong>Multiplayer Online Shooting Arena，MOSA可能真的离我们不远了</strong>。</p>
+<p><strong>品类发展的可能性</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>发展方向</th>
+<th>具体内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>DL自身的迭代</strong></td>
+<td>通过优化操作压力和信息压力，保留核心乐趣，扩大玩家盘子</td>
+</tr>
+<tr>
+<td><strong>竞品的入场</strong></td>
+<td>其他厂商基于DL的开创性工作，推出自己的MOSA产品</td>
+</tr>
+<tr>
+<td><strong>品类的细分</strong></td>
+<td>在MOSA品类下，出现不同细分方向（更偏射击、更偏MOBA、更偏团队协作等）</td>
+</tr>
+<tr>
+<td><strong>跨平台的发展</strong></td>
+<td>MOSA品类向主机、移动端的延伸</td>
+</tr>
+</tbody>
+</table></div><p><strong>关键成功要素</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>要素</th>
+<th>具体含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>保留核心乐趣</strong></td>
+<td>射击+MOBA的独特体验，跨品类的融合乐趣</td>
+</tr>
+<tr>
+<td><strong>降低负面体验</strong></td>
+<td>操作压力、信息压力的合理控制</td>
+</tr>
+<tr>
+<td><strong>清晰的新手引导</strong></td>
+<td>帮助玩家理解跨品类的复杂系统</td>
+</tr>
+<tr>
+<td><strong>持续的运营</strong></td>
+<td>通过英雄更新、地图更新、玩法更新维持玩家兴趣</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h2 id="结语射击30时代的开启">结语：射击3.0时代的开启</h2>
+<h2 id="核心内容回顾">核心内容回顾</h2>
+<p>本文从五个维度全面剖析了DeadLock的设计理念：</p>
+<p><strong>1. 品类定位</strong>：</p>
+<ul>
+<li>DeadLock是基于MOBA框架制作的TPP英雄射击游戏</li>
+<li>传统3D MOBA（神之浩劫、Paragon）失败的根本原因是平A机制与3D环境的冲突、关卡设计的不匹配</li>
+</ul>
+<p><strong>2. 破局之道</strong>：</p>
+<ul>
+<li>以武器开火为基础操作单位，解决测距问题，提供主动掌控感</li>
+<li>多维度的能力投放，解决卡手问题</li>
+<li>射击化的关卡设计，通过区域划分和掩体设计创造动态战斗体验</li>
+<li>MOBA原子能力的射击化改造，遵循&quot;两个凡是&quot;原则</li>
+</ul>
+<p><strong>3. 设计细节</strong>：</p>
+<ul>
+<li>时间维度和空间维度的优化</li>
+<li>多层关卡结构的设计意图</li>
+<li>英雄能力与职业定位的思考</li>
+</ul>
+<p><strong>4. 现实困境</strong>：</p>
+<ul>
+<li>操作压力和信息压力的双双超载</li>
+<li>轻量化的陷阱：乐趣与复杂程度的绑定</li>
+<li>需要在保留核心乐趣和降低门槛之间找到平衡</li>
+</ul>
+<p><strong>5. 未来展望</strong>：</p>
+<ul>
+<li>MOSA品类的诞生</li>
+<li>射击游戏发展的可能性</li>
+</ul>
+<h2 id="关键设计理念总结">关键设计理念总结</h2>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>设计理念</th>
+<th>核心思想</th>
+<th>具体应用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>射击优先</strong></td>
+<td>以射击游戏的设计思路来解决MOBA的问题</td>
+<td>武器开火、射程衰减、关卡分区</td>
+</tr>
+<tr>
+<td><strong>玩家自主</strong></td>
+<td>让玩家掌控节奏，而不是被动等待</td>
+<td>主动开火、可控间隔、并行操作</td>
+</tr>
+<tr>
+<td><strong>动态战斗</strong></td>
+<td>让战斗体验随位置、时间动态变化</td>
+<td>区域划分、掩体设计、兵线分散</td>
+</tr>
+<tr>
+<td><strong>兼容原则</strong></td>
+<td>保留与射击兼容的能力，删除冲突的能力</td>
+<td>&quot;两个凡是&quot;原则</td>
+</tr>
+<tr>
+<td><strong>乐趣绑定</strong></td>
+<td>复杂度是乐趣的一部分，不能简单删除</td>
+<td>近战系统、身法系统、多层关卡</td>
+</tr>
+</tbody>
+</table></div><h2 id="对游戏设计的启示">对游戏设计的启示</h2>
+<p>DeadLock给游戏设计带来的启示：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>启示维度</th>
+<th>具体内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>跨品类融合</strong></td>
+<td>不仅仅是元素的叠加，而是深入理解两个品类的核心乐趣，进行有机融合</td>
+</tr>
+<tr>
+<td><strong>问题导向</strong></td>
+<td>不回避问题，而是深入分析问题的根本原因，找到本质解决方案</td>
+</tr>
+<tr>
+<td><strong>系统思维</strong></td>
+<td>不是头痛医头、脚痛医脚，而是从系统层面进行设计，让各个模块相互配合</td>
+</tr>
+<tr>
+<td><strong>玩家视角</strong></td>
+<td>始终从玩家的体验出发，而不是从设计者的便利出发</td>
+</tr>
+<tr>
+<td><strong>迭代思维</strong></td>
+<td>承认设计不是一蹴而就的，需要持续的迭代和优化</td>
+</tr>
+</tbody>
+</table></div><h2 id="写在最后">写在最后</h2>
+<p>DEADLOCK可能真的会死，但它已经完成了自己的历史使命：</p>
+<ol>
+<li><strong>证明了可能性</strong>：证明了射击+MOBA的融合可以产生独特的乐趣</li>
+<li><strong>提供了解决方案</strong>：提供了大量的开创性设计，可以供后来的产品学习借鉴</li>
+<li><strong>开启了新品类</strong>：MOSA品类的诞生，为射击游戏的发展开辟了新的方向</li>
+</ol>
+<p>无论DL最终成败如何，它都已经成为了射击游戏发展史上的一个重要里程碑。</p>
+<p><strong>射击3.0时代，可能真的已经来临。</strong></p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#前言为什么需要重新审视射击游戏的设计边界">前言：为什么需要重新审视射击游戏的设计边界</a></li>
+<li><a href="#射击游戏的发展历程">射击游戏的发展历程</a></li>
+<li><a href="#本文章的分析框架">本文章的分析框架</a></li>
+<li><a href="#第一章品类定位如何理解deadlock">第一章：品类定位——如何理解DeadLock</a></li>
+<li><a href="#11-deadlock的定义与定位">1.1 DeadLock的定义与定位</a></li>
+<li><a href="#12-传统3d-moba失败的根本原因">1.2 传统3D MOBA失败的根本原因</a></li>
+<li><a href="#第二章破局之道dl做对了什么">第二章：破局之道——DL做对了什么</a></li>
+<li><a href="#21-核心设计哲学基于射击的思路来做顶层思考">2.1 核心设计哲学：基于射击的思路来做顶层思考</a></li>
+<li><a href="#22-服务于瞄准挑战和技能释放的射击关卡">2.2 服务于瞄准挑战和技能释放的射击关卡</a></li>
+<li><a href="#23-moba原子能力的射击化改造">2.3 MOBA原子能力的射击化改造</a></li>
+<li><a href="#第三章现实困境压在dl身上的两座大山">第三章：现实困境——压在DL身上的两座大山</a></li>
+<li><a href="#31-不要温和地走进那轻量化陷阱">3.1 不要温和地走进那轻量化陷阱</a></li>
+<li><a href="#32-关于操作压力">3.2 关于操作压力</a></li>
+<li><a href="#33-关于信息压力">3.3 关于信息压力</a></li>
+<li><a href="#第四章后记射击游戏的未来">第四章：后记——射击游戏的未来</a></li>
+<li><a href="#41-射击品类的困境">4.1 射击品类的困境</a></li>
+<li><a href="#42-玩法创新的希望">4.2 玩法创新的希望</a></li>
+<li><a href="#43-游戏设计的本质">4.3 游戏设计的本质</a></li>
+<li><a href="#44-mosa品类的未来">4.4 MOSA品类的未来</a></li>
+<li><a href="#结语射击30时代的开启">结语：射击3.0时代的开启</a></li>
+<li><a href="#核心内容回顾">核心内容回顾</a></li>
+<li><a href="#关键设计理念总结">关键设计理念总结</a></li>
+<li><a href="#对游戏设计的启示">对游戏设计的启示</a></li>
+<li><a href="#写在最后">写在最后</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

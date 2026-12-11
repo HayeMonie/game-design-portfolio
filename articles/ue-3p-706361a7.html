@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE移动同步分析：3P角色的平滑 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE移动同步分析：3P角色的平滑</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="认识3p角色的平滑">认识3P角色的平滑</h2>
+<p>在多人联网游戏中，如何在不同客户端之间维持一个一致且流畅的游戏世界，始终是开发的核心挑战之一。其中，状态同步是实现这一目标的关键技术方案。而在状态同步框架下，角色的移动同步又是直接影响玩家体验的重要环节。与以往分析移动同步框架的文章有所不同的是，本文将聚焦于一个具体而微妙的议题：**在移动同步框架中，如何实现非本地玩家操控的3P角色的平滑移动表现。**我们将深入探讨其背后的同步逻辑以及一系列行之有效的平滑插值与补偿策略。</p>
+<p>如果您对本地操控角色（1P角色）的移动同步实现，特别是其中的预测与回滚机制更感兴趣，欢迎阅读我的另一篇文章<a href="ue-23430e45.html" data-localized>UE移动同步分析：预测与回滚</a></p>
+<h2 id="分析主线">分析主线</h2>
+<p>UE常用的多人游戏框架是<strong>Client/DedicatedServer</strong>，该模式有一个专门的服务器，连接服务器的玩家称为客户端。玩家控制的角色存在于三个地方：本地客户端、服务器、其他客户端，相应的，角色的网络类型分别为Autonomous(主控)，Authority(权威)和Simulate(模拟)。</p>
+<p><img src="media/ee64d10d55a904f62ee3.webp" width="1540" height="786" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>本文将深入探讨<strong>UE移动同步框架中客户端模拟角色的移动同步核心实现机制</strong>。其底层基础是UE网络同步框架所提供的<strong>属性同步</strong>能力，角色的位置、旋转等状态正是依赖这一机制在客户端与服务端间进行同步。</p>
+<p>具体而言，在Actor层级，移动同步框架基于属性同步实现了<strong>客户端模拟角色的基础位置同步功能</strong>。而Character层则在此之上做了重要扩展，它依托属性同步，进一步为<strong>客户端模拟角色集成了移动平滑与预测能力</strong>。具体实现上，平滑处理主要依赖于对DS发来的权威角色位置进行插值计算，以实现视觉上的流畅过渡；而预测功能则基于权威角色速度向量的外推运算，旨在追赶已经落后的游戏状态进度。</p>
+<p>需要说明的是，本文的内容将聚焦于平滑与预测机制，<strong>不会涉及以下方面：</strong></p>
+<ol>
+<li><strong>网络同步框架的全局概述</strong></li>
+<li><strong>具体的移动控制逻辑（如角色移动组件的工作机制）</strong></li>
+<li><strong>根运动的处理方式。</strong></li>
+</ol>
+<h2 id="actor层位置同步框架">Actor层位置同步框架</h2>
+<p>在Actor层级，移动同步框架基于属性同步机制实现了<strong>客户端模拟角色的基础位置同步</strong>功能。这一过程清晰地遵循着“服务端收集，客户端分发”的协作模式。</p>
+<p><img src="media/e67d772bdf0b169c5c3a.webp" width="1432" height="1125" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>具体而言，在Actor基类中定义了两类用于描述空间状态的可复制属性：<code>RepAttachment</code>（附着属性复制）和<code>RepMovement</code>（移动属性赋值）。</p>
+<p><img src="media/a9c103b84f6560dea7ba.webp" width="1333" height="1003" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>服务端的权威角色在属性同步数据写入阶段执行“收集”，它会根据角色当前的附着状态（例如，是否附着于另一个Actor）来决定填充哪一组数据。如果角色正附着于其他对象，则填充<code>RepAttachment</code>信息；反之，则填充包含位置、旋转、速度等信息的<code>RepMovement</code>。</p>
+<p><img src="media/5215eebff469836f8015.webp" width="689" height="759" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>当这些被可复制属性通过网络同步分发到客户端后，客户端的模拟角色会触发相应的回调函数。在回调中，客户端会根据接收到的数据包判断当前的附着状态，并据此选择执行附着逻辑（基于<code>RepAttachment</code>）或直接更新角色的世界空间变换（基于<code>RepMovement</code>），从而完成一次基础的位置同步。</p>
+<p><img src="media/c93578393cb3e8dce2f3.webp" width="1540" height="931" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这套机制确保了客户端模拟角色在Actor层能够大致追随服务端权威角色的移动轨迹，为Character层更高级的平滑与预测功能奠定了基础。</p>
+<h2 id="character层移动平滑与预测框架">Character层移动平滑与预测框架</h2>
+<p>在Pawn层提供的基础位置同步之上，Character类构建了一套更为完善的移动平滑与预测框架。</p>
+<p><img src="media/3cd506d7a3b637295304.webp" width="1231" height="938" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>除了从Actor基类继承的<code>RepAttachment</code>（附着属性复制）和<code>RepMovement</code>（移动属性复制）外，Character层额外引入了<code>BasedMovementInfo</code>（地基移动信息复制）和<code>ReplicatedMovementMode</code>（移动模式复制）等关键数据。</p>
+<p><img src="media/36d3776b4f07859b1f8d.webp" width="1156" height="1172" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>在服务端的属性收集阶段，权威角色在完成Actor层基础位置数据的填充后，会继续收集并填充这些新增信息，特别是用于处理角色站在”地基“(可能是动态移动平台)上的<code>BasedMovementInfo</code>（地基移动信息）。</p>
+<p><img src="media/8e05af5578ac16087ea5.webp" width="901" height="1169" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>客户端模拟角色在接收到这些复制数据后的分发处理逻辑更为精细。在分发回调的最后，Character会进行一次关键的状态判断：若角色当前处于附着状态，则处理逻辑相对简单，主要执行基础的位置更新。然而，​<strong>​当角色处于非附着状态（即自由移动）时，平滑与预测的核心逻辑才真正展开​</strong>​。此时，客户端会进一步检查是否存在有效的<code>BasedMovementInfo</code>：如果存在，则意味着角色正站在一个可能移动的平台上，因此需要执行​<strong>​基于地基移动信息的平滑​</strong>​；如果不存在，则将使用<code>RepMovement</code>中的信息，执行​<strong>​基于移动复制信息的平滑​</strong>​。</p>
+<p><img src="media/476c9d153529bf934f41.webp" width="1540" height="1365" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这套条件分支逻辑确保了Character在各种移动场景下都能做出恰当且平滑的响应。</p>
+<h2 id="内插平滑">内插平滑</h2>
+<p>移动平滑处理是提升3P角色移动表现的核心环节。其必要性源于网络传输的波动以及服务端的有限频率（如每秒30次），若客户端直接“硬塞”这些从服务端同步过来的离散位置，会导致视觉上的剧烈抖动。因此，必须在客户端对接收到的位置进行插值，以达成客户端帧率（如每秒60帧或更高）下的平滑运动。</p>
+<p>Character层的平滑策略采用了​<strong>​Capsule（胶囊体）与Mesh（骨骼网格体）分离​</strong>​的设计。胶囊体严格追随最新同步位置，负责物理和碰撞判定；而骨骼网格体则作为视觉表现，其位置由平滑系统驱动，允许略微滞后于碰撞体以消除抖动。</p>
+<p>这套平滑机制主要包含​<strong>​线性​</strong>​ 和​<strong>​指数​</strong>​ 两种模式，它们对应了不同的插值算法，并决定了Capsule与Mesh的位置和朝向刷新策略。线性模式提供恒定速度的插值，而指数模式则能实现先快后慢的平滑过渡，更接近自然运动。</p>
+<p><img src="media/a7d2606cbe73423a3e7d.webp" width="709" height="1000" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>Character的​<strong>​移动组件内部维护着一个网络预测数据结构，这个结构为平滑功能提供了关键的数据支持​</strong>​。整个平滑逻辑的最终目的就是为了动态​<strong>​维护该网络预测数据结构中的两个关键值：<code>MeshTranslationOffset</code>（网格体偏移修正差量）和 <code>MeshRotationOffset</code>（网格体旋转修正差量）​</strong>​。移动平滑处理实质上是在持续计算、插值并应用这两个偏移量，从而让Mesh能够相对于Capsule产生正确的视觉偏移，最终实现平滑的追赶效果。</p>
+<p>从实现框架上看，平滑机制由三个核心模块协同工作：修正模块、插值模块和表现刷新模块</p>
+<h2 id="修正模块">修正模块</h2>
+<p>作为起点，由属性同步的更新通知触发。当接收到服务端新的权威位置数据时，此模块会计算出需要平滑的“目标位置”与“当前位置”之间的差值。
+<a class="long-media" href="media/b5a28dad22d2cace993a.webp" target="_blank" rel="noopener"><img src="media/b5a28dad22d2cace993a.webp" width="1000" height="2375" loading="lazy" decoding="async" alt="文章配图"><span>查看完整长图 ↗</span></a>
+线性修正会更新Capsule位置，朝向不动。且会维护平滑时间戳，用于后续的线性计算；指数修正会直接更新Capsule位置和朝向。</p>
+<h2 id="插值模块"><strong>插值模块</strong></h2>
+<p>由每帧的Tick驱动。它根据设定的平滑模式（线性/指数），基于上一模块计算出的差值，逐步插值计算出一个新的、过渡中的理想位置。
+<img src="media/29967ab7a84d0a2fa1c5.webp" width="1024" height="1500" loading="lazy" decoding="async" alt="文章配图">
+线性插值会基于平滑时间戳以及目标总偏移输出Offset，指数插值则是基于客户端本地帧间隔时间对Offset做Lerp计算。​</p>
+<h2 id="表现刷新模块"><strong>表现刷新模块</strong></h2>
+<p>同样由Tick驱动，位于处理链的末端。它负责将插值模块计算出的新位置和旋转实际应用（“刷新”）到角色的骨骼网格体上，最终完成平滑的视觉表现。</p>
+<p><img src="media/819eeebfd20a274d9518.webp" width="1024" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="linear平滑模式与exponential平滑模式">Linear平滑模式与Exponential平滑模式</h2>
+<p><img src="media/5feef4816b4e34f7dbe5.webp" width="1119" height="630" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>线性平滑：胶囊体位置即时刷新；胶囊体朝向与网格体位置以及朝向线性过渡；</p>
+<p><img src="media/30793e69f1313f95a3e7.webp" width="1119" height="630" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>指数平滑：胶囊体位置与朝向即时刷新；网格体位置以及朝向先快后慢过渡；</p>
+<h2 id="外插预测">外插预测</h2>
+<p>移动预测处理旨在解决非主控的3P角色在客户端​<strong>​状态滞后​</strong>​于服务器权威状态的问题。由于网络延迟，当客户端收到服务器同步来的角色新状态（如位置、速度）时，角色在过去的服务器时刻已经移动了<strong>半个RTT周期</strong>的距离。如果仅仅将角色平滑到最新位置，那么又落后了一个平滑周期的时间，总共落后了<strong>半个RTT+一个平滑周期</strong>的时间。</p>
+<p>因此为了使客户端模拟角色更接近游戏实时状态，该角色会进行本地预测移动。通过这一机制来让角色自然地“追赶”上其应有的状态。</p>
+<p>这种预测基于服务器同步过来的权威数据，主要是​<strong>​移动模式​</strong>​和​<strong>​速度向量​</strong>​。客户端模拟角色会在移动Tick中执行<strong>作用于Capsule的、轻量的客户端模拟移动​</strong>​。这个模拟的目标是利用接收到的服务器速度向量，在本地“预测”并重现角色从上次已知位置到当前最新位置之间的移动过程，使其视觉上平滑地追赶服务器状态。</p>
+<p><img src="media/820a63f4b4bd91f94276.webp" width="1015" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>在此轻量移动控制逻辑中，为了保证模拟的合理性与一致性，其功能是受限的。例如，对于地面移动，它​<strong>​仅支持 <code>MoveAlongFloor</code>（沿地面移动）机制​</strong>​，以确保角色能贴合地面。对于下落移动，则​<strong>​仅支持基于速度与帧间隔时间的简单位移计算​</strong>​。</p>
+<h2 id="总结未来的我与过去的你">总结：未来的我与过去的你</h2>
+<p>结合本文与作者上一篇移动同步分析文章，我们可以大致了解UE是如何处理两种截然不同的客户端同步场景。</p>
+<p>​<strong>​1P角色（自主代理）的同步核心是先行。​</strong>​ 其机制建立在客户端预测执行之上：角色根据本地输入立即移动，并预测一个未来的服务端状态。当预测与服务端的权威状态不一致时，则通过回滚到正确状态来解决问题。这是一种 ​<strong>​“先执行，后验证”​</strong>​ 的模型，核心目标是实现极致的操作响应。</p>
+<p>​<strong>​3P角色（模拟代理）的同步核心则是追随。​</strong>​ 其机制完全依赖于接收到的服务端权威历史状态。客户端不进行任何前瞻预测，而是通过插值计算，让角色的视觉表现平滑地追赶服务器已确认的过去状态。这是一种 ​<strong>​“先接收，后追赶”​</strong>​ 的模型，核心目标是消除视觉抖动并正确复现其他角色的运动。</p>
+<p>一个向前预测，一个向后插值——但二者在架构层面实现了统一。它们共同构建了UE移动同步框架的完整性，分别优化了“自主操控”与“观察他者”这两种基本交互体验。</p>
+<h2 id="参考资料">参考资料</h2>
+<p><a href="https://zhuanlan.zhihu.com/p/114341957">UE4移动的网络同步 - 知乎</a></p>
+<p><a href="https://www.zhihu.com/question/29076648">FPS游戏中，在玩家的延时都不一样的情况下是如何做到游戏的同步性的？ - 知乎</a></p>
+<p><a href="https://www.youtube.com/watch?v=h47zZrqjgLc">I Shot You First: Networking the Gameplay of Halo: Reach</a></p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#认识3p角色的平滑">认识3P角色的平滑</a></li>
+<li><a href="#分析主线">分析主线</a></li>
+<li><a href="#actor层位置同步框架">Actor层位置同步框架</a></li>
+<li><a href="#character层移动平滑与预测框架">Character层移动平滑与预测框架</a></li>
+<li><a href="#内插平滑">内插平滑</a></li>
+<li><a href="#修正模块">修正模块</a></li>
+<li><a href="#插值模块">插值模块</a></li>
+<li><a href="#表现刷新模块">表现刷新模块</a></li>
+<li><a href="#linear平滑模式与exponential平滑模式">Linear平滑模式与Exponential平滑模式</a></li>
+<li><a href="#外插预测">外插预测</a></li>
+<li><a href="#总结未来的我与过去的你">总结：未来的我与过去的你</a></li>
+<li><a href="#参考资料">参考资料</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5+Typescript（puerts）UI框架之自动更新ListView · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5+Typescript（puerts）UI框架之自动更新ListView</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="自动更新listview技术分享">自动更新ListView技术分享</h2>
+<hr />
+<h2 id="使用示例">使用示例</h2>
+<h3 id="1-定义-viewmodel">1. 定义 ViewModel</h3>
+<pre><code class="language-typescript">// MonsterGroupInfoViewModel.ts
+import { ViewModel } from &quot;../../core/ViewModel&quot;;
+import { Property } from &quot;../../core/ViewModelDecorators&quot;;
+import { BattleGroupModel } from &quot;../model/BattleGroupModel&quot;;
+
+export class MonsterGroupInfoViewModel extends ViewModel {
+  @Property()
+  battleGroup: BattleGroupModel; // 包含 victoryRewards 数组属性
+
+  public updateData(data: BattleGroupModel): void {
+    this.battleGroup = data;
+  }
+}
+</code></pre>
+<h3 id="2-定义主视图">2. 定义主视图</h3>
+<pre><code class="language-typescript">// MonsterGroupInfoView.ts
+import { BindViewModel, BindListView, UEProperty } from &quot;../../core/ViewDecorators&quot;;
+import { ViewName } from &quot;../../core/ViewTypes&quot;;
+import * as UE from &quot;ue&quot;;
+
+@BindViewModel(MonsterGroupInfoViewModel)
+export default class MonsterGroupInfoView extends ViewBase {
+  @BindListView(&quot;battleGroup.victoryRewards&quot;, ViewName.VictoryRewardItem)
+  @UEProperty(&quot;UE.ListView&quot;)
+  private ListViewVictoryRewards: UE.ListView;
+}
+</code></pre>
+<h3 id="3-定义列表项视图">3. 定义列表项视图</h3>
+<pre><code class="language-typescript">// LootVictoryRewardItemView.ts
+import { BindViewModel, BindImagePath, BindText, BindViewModelProperty } from &quot;../../core/ViewDecorators&quot;;
+import * as UE from &quot;ue&quot;;
+import { LootVictoryRewardItemViewModel } from &quot;./LootVictoryRewardItemViewModel&quot;;
+
+@BindViewModel(LootVictoryRewardItemViewModel)
+export default class LootVictoryRewardItemView extends ViewBase {
+  @BindImagePath(&quot;lootableRewardItem.rewardItem.iconPath&quot;)
+  @UEProperty(&quot;UE.Image&quot;)
+  private ImageIcon: UE.Image;
+
+  @BindText(&quot;lootableRewardItem.lootCount&quot;)
+  @UEProperty(&quot;UE.TextBlock&quot;)
+  private TextBlockCount: UE.TextBlock;
+
+  @BindViewModelProperty(&quot;lootableRewardItem.lootProgress&quot;)
+  private lootProgress: number = 0;
+}
+</code></pre>
+<h3 id="4-定义列表项-viewmodel">4. 定义列表项 ViewModel</h3>
+<pre><code class="language-typescript">// LootVictoryRewardItemViewModel.ts
+import { ViewModel } from &quot;../../core/ViewModel&quot;;
+import { Property } from &quot;../../core/ViewModelDecorators&quot;;
+import { LootableRewardModel } from &quot;../model/LootableRewardModel&quot;;
+
+export class LootVictoryRewardItemViewModel extends ViewModel {
+  @Property()
+  lootableRewardItem: LootableRewardModel;
+
+  public updateData(data: LootableRewardModel): void {
+    this.lootableRewardItem = data;
+  }
+}
+</code></pre>
+<h3 id="5-使用示例">5. 使用示例</h3>
+<pre><code class="language-typescript">// 在业务逻辑中更新数据
+const viewModel = view.viewModel as MonsterGroupInfoViewModel;
+
+// 方式1: 直接替换整个数组（推荐）
+viewModel.battleGroup.victoryRewards = newRewards;
+
+// 方式2: 修改数组元素（自动触发更新）
+viewModel.battleGroup.victoryRewards.push(newReward);
+
+// 方式3: 修改数组元素属性（自动触发更新）
+viewModel.battleGroup.victoryRewards[0].lootCount = 100;
+</code></pre>
+<hr />
+<h2 id="系统概述">系统概述</h2>
+<p>ListView 自动更新系统是一个基于 MVVM 模式的响应式列表管理框架，实现了从 ViewModel 数据变化到 UI 列表自动同步更新的完整链路。系统通过装饰器模式、代理模式和委托机制，实现了高效、可维护的列表数据绑定。</p>
+<h3 id="核心特性">核心特性</h3>
+<ul>
+<li>
+<p>✅ <strong>自动同步</strong>：ViewModel 数据变化自动触发 UI 更新</p>
+</li>
+<li>
+<p>✅ <strong>增量更新</strong>：智能对比新旧数据，只更新变化的项</p>
+</li>
+<li>
+<p>✅ <strong>异步处理</strong>：支持 UE 引擎的异步 ListView 项创建</p>
+</li>
+<li>
+<p>✅ <strong>类型安全</strong>：完整的 TypeScript 类型支持</p>
+</li>
+<li>
+<p>✅ <strong>零侵入</strong>：通过装饰器实现，代码简洁优雅</p>
+</li>
+</ul>
+<hr />
+<h2 id="架构设计">架构设计</h2>
+<h3 id="整体架构图">整体架构图</h3>
+<p><img src="media/cbaef2e68bafe7efafbf.webp" width="1710" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="组件关系图">组件关系图</h3>
+<p><a class="long-media" href="media/a77d16a9185cf9690a2b.webp" target="_blank" rel="noopener"><img src="media/a77d16a9185cf9690a2b.webp" width="551" height="1778" loading="lazy" decoding="async" alt="文章配图"><span>查看完整长图 ↗</span></a></p>
+<hr />
+<h2 id="核心组件">核心组件</h2>
+<h3 id="1-viewbindingmanager视图绑定管理器">1. ViewBindingManager（视图绑定管理器）</h3>
+<p><strong>职责</strong>：</p>
+<ul>
+<li>
+<p>管理 View 与 ViewModel 之间的属性绑定关系</p>
+</li>
+<li>
+<p>监听 ViewModel 属性变化并触发 UI 更新</p>
+</li>
+<li>
+<p>协调 ListViewUpdater 执行列表更新操作</p>
+</li>
+</ul>
+<p><strong>关键方法</strong>：</p>
+<pre><code class="language-typescript">// 注册 ListView 绑定
+public static registerListViewBinding(
+    className: string, 
+    uePropertyKey: string, 
+    listProperty: string, 
+    itemViewName: ViewName
+): void
+
+// 更新 ListView 渲染
+private updateListViewRender(
+    uePropertyKey: string, 
+    newValue: any[], 
+    itemViewName: ViewName, 
+    listProperty: string
+): void
+</code></pre>
+<h3 id="2-listviewupdater列表更新器">2. ListViewUpdater（列表更新器）</h3>
+<p><strong>职责</strong>：</p>
+<ul>
+<li>
+<p>管理列表项的数据缓存</p>
+</li>
+<li>
+<p>执行列表项的增删改操作</p>
+</li>
+<li>
+<p>处理 UE 引擎的异步 ListView 项创建</p>
+</li>
+</ul>
+<p><strong>核心数据结构</strong>：</p>
+<pre><code class="language-typescript">interface ListViewCacheItem {
+    itemdata: any;        // 列表项数据
+    index: number;        // 索引位置
+    itemViewName: ViewName; // 子视图名称
+    listProperty: string;  // 列表属性名
+    uePropertyKey: string; // UE 控件属性名
+    viewId: string;       // 视图ID
+}
+</code></pre>
+<p><strong>关键方法</strong>：</p>
+<pre><code class="language-typescript">// 更新整个列表
+public updateListView(
+    uePropertyKey: string, 
+    listProperty: string, 
+    itemDatas: any[], 
+    itemViewName: ViewName
+): void
+
+// 添加列表项
+public addListViewItem(
+    uePropertyKey: string,
+    listProperty: string,
+    index: number,
+    itemViewName: ViewName,
+    viewId: string
+): { itemIndex: number; viewId: string }
+
+// 更新列表项
+public updateListViewItem(
+    listProperty: string, 
+    index: number, 
+    itemData: any, 
+    itemViewName: ViewName
+): void
+</code></pre>
+<h3 id="3-viewdecorators装饰器">3. ViewDecorators（装饰器）</h3>
+<p><strong>职责</strong>：</p>
+<ul>
+<li>
+<p>提供声明式的绑定配置</p>
+</li>
+<li>
+<p>在类加载时注册绑定关系</p>
+</li>
+</ul>
+<p><strong>核心装饰器</strong>：</p>
+<pre><code class="language-typescript">@BindListView(listProperty: string, itemViewName: ViewName, IsBindViewModel?: boolean, twoWay?: boolean)
+</code></pre>
+<hr />
+<h2 id="工作流程">工作流程</h2>
+<h3 id="完整数据流图">完整数据流图</h3>
+<p><img src="media/3cb21846b399c589eef9.webp" width="1629" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="增量更新算法流程">增量更新算法流程</h3>
+<p><a class="long-media" href="media/523eb951d321cb462f9c.webp" target="_blank" rel="noopener"><img src="media/523eb951d321cb462f9c.webp" width="490" height="1864" loading="lazy" decoding="async" alt="文章配图"><span>查看完整长图 ↗</span></a></p>
+<h3 id="异步项创建流程">异步项创建流程</h3>
+<p><img src="media/81444bb38f2a86beb5b9.webp" width="1760" height="1046" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h2 id="技术亮点">技术亮点</h2>
+<h3 id="1-装饰器模式实现声明式绑定">1. 装饰器模式实现声明式绑定</h3>
+<p>通过 <code>@BindListView</code> 装饰器，开发者只需一行代码即可完成列表绑定配置，代码简洁且易于维护。</p>
+<pre><code class="language-typescript">@BindListView(&quot;battleGroup.victoryRewards&quot;, ViewName.VictoryRewardItem)
+@UEProperty(&quot;UE.ListView&quot;)
+private ListViewVictoryRewards: UE.ListView;
+</code></pre>
+<h3 id="2-代理模式实现响应式数据">2. 代理模式实现响应式数据</h3>
+<p>使用 Proxy 监听数组变化，实现数据变化自动触发 UI 更新。</p>
+<pre><code class="language-typescript">// ViewModelBindingManager 中
+const proxy = createArrayProxy(value, () =&gt; {
+    self.changeProperty(propertyKey, [...value]);
+});
+</code></pre>
+<h3 id="3-增量更新算法">3. 增量更新算法</h3>
+<p>智能对比新旧数据，只更新变化的项，避免不必要的 UI 重建，提升性能。</p>
+<pre><code class="language-typescript">// 只更新变化的数据
+for (let i = 0; i &lt; minLength; i++) {
+    if (!this.isDataEqual(itemData, oldCacheItem, i)) {
+        this.updateListViewItem(listProperty, i, itemData, itemViewName);
+    }
+}
+</code></pre>
+<h3 id="4-异步委托机制">4. 异步委托机制</h3>
+<p>通过 UE 引擎的 <code>OnListViewItemWidgetSet</code> 委托，优雅处理异步的 ListView 项创建。</p>
+<pre><code class="language-typescript">UE.UIManager.GetInstance().OnListViewItemWidgetSet.Add(
+    (widget, viewId, itemIndex, cacheKey) =&gt; {
+        // 处理异步创建的 Widget
+    }
+);
+</code></pre>
+<h3 id="5-数据缓存机制">5. 数据缓存机制</h3>
+<p>维护列表项数据缓存，支持异步创建时的数据关联。</p>
+<pre><code class="language-typescript">interface ListViewCacheItem {
+    itemdata: any;
+    index: number;
+    itemViewName: ViewName;
+    listProperty: string;
+    uePropertyKey: string;
+    viewId: string;
+}
+</code></pre>
+<h3 id="6-类型安全">6. 类型安全</h3>
+<p>完整的 TypeScript 类型支持，编译时即可发现类型错误。</p>
+<hr />
+<h2 id="性能优化">性能优化</h2>
+<h3 id="1-数据对比优化">1. 数据对比优化</h3>
+<ul>
+<li>
+<p>使用引用相等性检查快速判断数据是否变化</p>
+</li>
+<li>
+<p>只对比需要更新的项，避免全量遍历</p>
+</li>
+</ul>
+<h3 id="2-视图复用">2. 视图复用</h3>
+<ul>
+<li>
+<p>已存在的视图直接更新数据，不重新创建</p>
+</li>
+<li>
+<p>减少内存分配和垃圾回收压力</p>
+</li>
+</ul>
+<h3 id="3-批量更新">3. 批量更新</h3>
+<ul>
+<li>
+<p>在一次属性变化中批量处理多个列表项更新</p>
+</li>
+<li>
+<p>减少 UI 重绘次数</p>
+</li>
+</ul>
+<hr />
+<h2 id="总结">总结</h2>
+<p>ListView 自动更新系统通过装饰器、代理、委托等设计模式，实现了从数据到 UI 的自动同步。系统具有以下优势：</p>
+<ol>
+<li>
+<p><strong>开发效率高</strong>：声明式配置，代码简洁</p>
+</li>
+<li>
+<p><strong>性能优秀</strong>：增量更新，智能对比</p>
+</li>
+<li>
+<p><strong>易于维护</strong>：职责清晰，结构合理</p>
+</li>
+<li>
+<p><strong>类型安全</strong>：完整的 TypeScript 支持</p>
+</li>
+<li>
+<p><strong>扩展性强</strong>：支持自定义列表项视图和 ViewModel</p>
+</li>
+</ol>
+<p>该系统为游戏 UI 开发提供了强大的列表管理能力，大大简化了列表相关的开发工作。</p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#自动更新listview技术分享">自动更新ListView技术分享</a></li>
+<li><a href="#使用示例">使用示例</a></li>
+<li><a href="#系统概述">系统概述</a></li>
+<li><a href="#架构设计">架构设计</a></li>
+<li><a href="#核心组件">核心组件</a></li>
+<li><a href="#工作流程">工作流程</a></li>
+<li><a href="#技术亮点">技术亮点</a></li>
+<li><a href="#性能优化">性能优化</a></li>
+<li><a href="#总结">总结</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

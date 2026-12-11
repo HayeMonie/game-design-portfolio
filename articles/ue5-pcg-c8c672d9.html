@@ -1,0 +1,1965 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5 PCG基础教程 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5 PCG基础教程</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="ue5-pcg基础教程">UE5 PCG基础教程</h2>
+<h2 id="导语">导语</h2>
+<p>PCG（Procedural Content Generation，程序化内容生成）是UE5.2版本引入的革命性工具，它彻底改变了游戏内容创作的方式。传统的内容创作需要美术和设计师手动摆放每一个物件，耗时耗力且难以迭代。PCG基于节点的工作流，让创作者可以通过可视化编程的方式，快速生成大量高质量的内容，极大地提高了创作效率和迭代速度。</p>
+<p>本文将系统性地介绍PCG的基础知识和使用方法，包括：</p>
+<ul>
+<li><strong>核心概念</strong>：PCG的工作原理和数据流</li>
+<li><strong>基础操作</strong>：从零创建第一个PCG Graph</li>
+<li><strong>节点详解</strong>：常用节点的功能和使用场景</li>
+<li><strong>进阶技巧</strong>：参数传递、Subgraph、自定义节点等高级功能</li>
+<li><strong>实战应用</strong>：Level Instance、Data Table等实际应用案例</li>
+</ul>
+<p>通过本教程的学习，读者将能够：</p>
+<ul>
+<li>快速掌握PCG的基本使用方式</li>
+<li>理解PCG的核心设计理念</li>
+<li>具备独立开发复杂PCG系统的能力</li>
+<li>为学习PCG高级功能打下坚实基础</li>
+</ul>
+<hr />
+<h2 id="第一章-pcg整体概述">第一章 PCG整体概述</h2>
+<h3 id="11-什么是pcg">1.1 什么是PCG</h3>
+<p><strong>定义</strong>：PCG是UE5.2引入的程序化生成工具，基于节点的工作流，开发者可以通过可视化的编程方式快速创建复杂的场景内容。</p>
+<p><strong>核心特点</strong>：</p>
+<h4 id="111-快速迭代">1.1.1 快速迭代</h4>
+<p>传统流程：</p>
+<pre><code>手动摆放 → 发现问题 → 逐个调整 → 再次测试 → ...
+（可能需要数百次重复操作）
+</code></pre>
+<p>PCG流程：</p>
+<pre><code>调整参数 → 实时预览 → 确认效果
+（一次调整即可看到全局效果）
+</code></pre>
+<p><strong>实际案例</strong>：</p>
+<ul>
+<li>需要在整个地图上种植10000棵树</li>
+<li>传统方式：手动摆放10000个Mesh，调整10000次</li>
+<li>PCG方式：调整采样间隔参数，实时预览，一键生成</li>
+</ul>
+<h4 id="112-高效复用">1.1.2 高效复用</h4>
+<p><strong>Subgraph机制</strong>：</p>
+<pre><code>Subgraph概念：
+├── 将常用的生成逻辑封装为独立模块
+├── 在多个Graph中直接调用
+├── 修改一处，所有引用自动更新
+└── 支持参数化配置，适应不同场景
+</code></pre>
+<p><strong>复用示例</strong>：</p>
+<pre><code>场景1：森林场景，需要生成树木、草地、石头
+场景2：沙漠场景，需要生成仙人掌、枯木、沙石
+
+传统方式：需要为每个场景单独制作
+PCG方式：创建&quot;植被生成Subgraph&quot;、&quot;石头生成Subgraph&quot;
+         通过参数调整，适配不同场景
+</code></pre>
+<h4 id="113-性能高效">1.1.3 性能高效</h4>
+<p><strong>多线程生成</strong>：</p>
+<pre><code>PCG生成流程：
+主线程：协调任务
+    ├── 工作线程1：处理区域A的生成
+    ├── 工作线程2：处理区域B的生成
+    ├── 工作线程3：处理区域C的生成
+    └── ...
+    
+优势：
+- 充分利用多核CPU
+- 生成速度大幅提升
+- 主线程不卡顿，编辑器流畅
+</code></pre>
+<p><strong>HISM（Hierarchical Instanced Static Mesh）</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>特性</th>
+<th>传统Static Mesh</th>
+<th>HISM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>内存占用</td>
+<td>每个实例独立存储</td>
+<td>共享网格数据</td>
+</tr>
+<tr>
+<td>Draw Call</td>
+<td>每个实例一次Draw Call</td>
+<td>批量绘制</td>
+</tr>
+<tr>
+<td>运行时性能</td>
+<td>实例数多时性能下降</td>
+<td>实例数多时性能稳定</td>
+</tr>
+<tr>
+<td>碰撞检测</td>
+<td>支持复杂碰撞</td>
+<td>支持简单碰撞</td>
+</tr>
+</tbody>
+</table></div><h3 id="12-pcg的应用场景">1.2 PCG的应用场景</h3>
+<p><strong>适用场景</strong>：</p>
+<pre><code>自然场景：
+├── 森林（树木、灌木、草地）
+├── 山脉（岩石、植被）
+├── 河流（水草、石头）
+└── 沙漠（仙人掌、沙丘）
+
+城市环境：
+├── 建筑群（楼房、街道设施）
+├── 道路（路灯、标识牌）
+└── 基础设施（管道、电线）
+
+室内场景：
+├── 家具摆放
+├── 装饰品分布
+└── 杂物堆积
+</code></pre>
+<p><strong>不适用场景</strong>：</p>
+<pre><code>需要精确控制的内容：
+├── 关键剧情物品
+├── 玩家互动道具
+└── 特殊机关设置
+</code></pre>
+<h3 id="13-pcg与dcc工具的区别">1.3 PCG与DCC工具的区别</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>对比项</th>
+<th>DCC工具（如Houdini）</th>
+<th>UE5 PCG</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>学习曲线</td>
+<td>陡峭，需要专门学习</td>
+<td>平缓，基于UE节点系统</td>
+</tr>
+<tr>
+<td>集成度</td>
+<td>需要导入导出</td>
+<td>原生集成，实时预览</td>
+</tr>
+<tr>
+<td>迭代速度</td>
+<td>中等（需要重新导入）</td>
+<td>极快（实时更新）</td>
+</tr>
+<tr>
+<td>适用场景</td>
+<td>复杂几何体生成</td>
+<td>场景物件分布</td>
+</tr>
+<tr>
+<td>团队协作</td>
+<td>需要专业人才</td>
+<td>美术、设计师可直接使用</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h2 id="第二章-pcg快速入门">第二章 PCG快速入门</h2>
+<h3 id="21-创建第一个pcg-graph">2.1 创建第一个PCG Graph</h3>
+<h4 id="步骤一准备地图">步骤一：准备地图</h4>
+<p>首先，我们需要一个带有Landscape（地形）的地图，因为本示例的PCG需要采集Landscape数据来生成物件。</p>
+<p><img src="media/cb4f5eacaa88a335a56f.webp" width="901" height="769" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>为什么要用Landscape？</strong></p>
+<ul>
+<li>Landscape提供了地形高度数据</li>
+<li>PCG可以根据地形坡度、高度等信息智能生成物件</li>
+<li>避免物件悬浮或陷入地面</li>
+</ul>
+<p><strong>创建Landscape的步骤</strong>：</p>
+<ol>
+<li>模式面板选择&quot;Landscape&quot;</li>
+<li>创建新的Landscape</li>
+<li>使用雕刻工具调整地形</li>
+<li>简单的起伏即可用于测试</li>
+</ol>
+<h4 id="步骤二创建pcg-graph">步骤二：创建PCG Graph</h4>
+<p>在Content Browser中右键，搜索&quot;PCG&quot;，选择&quot;PCG Graph&quot;创建一个空白PCG Graph。</p>
+<p><img src="media/56ef04e2620adebeda44.webp" width="540" height="478" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>注意事项</strong>：</p>
+<p>如果搜索不到PCG选项，说明没有启用PCG插件：</p>
+<p><img src="media/7a8672ea87b319080df6.webp" width="1540" height="606" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>启用插件的步骤</strong>：</p>
+<ol>
+<li>菜单栏：Edit → Plugins</li>
+<li>搜索&quot;PCG&quot;</li>
+<li>勾选所有PCG相关插件（不同UE版本插件数量不同，UE版本越高插件越多）</li>
+<li>重启编辑器</li>
+<li>重复创建PCG Graph的步骤</li>
+</ol>
+<p><strong>插件说明</strong>：</p>
+<pre><code>常用PCG插件：
+├── Procedural Content Generation Framework（核心插件，必需）
+├── Procedural Content Generation Framework Core（核心功能）
+├── PCG External Data Interop（外部数据支持）
+└── PCG Geometry Script Interop（几何脚本支持）
+</code></pre>
+<h4 id="步骤三打开pcg-graph编辑器">步骤三：打开PCG Graph编辑器</h4>
+<p>打开新创建的PCG Graph后，可以看到类似材质编辑器的界面，支持通过右键菜单搜索和添加节点。</p>
+<p><img src="media/71634edef15b34f25785.webp" width="824" height="270" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>界面布局</strong>：</p>
+<pre><code>PCG Graph编辑器：
+├── 左侧：节点面板（可选）
+├── 中间：图表编辑区域
+├── 右侧：Details面板（选中节点时显示参数）
+└── 底部：输出日志（可选）
+</code></pre>
+<p><strong>操作方式</strong>：</p>
+<ul>
+<li>右键：打开节点搜索菜单</li>
+<li>左键拖拽：移动节点</li>
+<li>左键拖拽连接线：创建连接</li>
+<li>Delete/Backspace：删除选中节点或连接</li>
+</ul>
+<h4 id="步骤四创建基础节点网络">步骤四：创建基础节点网络</h4>
+<p>通过节点搜索功能，创建以下节点并连接：</p>
+<p><img src="media/b4c192f7371e6bec347c.webp" width="1540" height="325" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>各节点功能详解</strong>：</p>
+<p><strong>1. Get Landscape Data节点</strong></p>
+<pre><code>功能：获取Landscape数据
+输入：无（自动从场景中获取）
+输出：Landscape数据（包含高度、法线等信息）
+
+数据内容：
+├── 地形高度
+├── 地形法线
+├── 地形材质信息
+└── 地形Bounds
+</code></pre>
+<p><strong>2. Surface Sampler节点</strong></p>
+<pre><code>功能：对传入的表面数据进行采样
+输入：Surface数据（这里是Landscape数据）
+输出：点数据（包含位置、旋转、缩放、密度等）
+
+采样原理：
+├── 根据Sample Spacing参数确定采样间隔
+├── 在表面生成均匀分布的点
+├── 每个点继承表面的位置和法线
+└── 点的密度属性（Density）可用于后续过滤
+
+关键参数：
+├── Points Per Square Meter：每平方米生成的点数
+├── Seed：随机种子，用于随机化
+└── Keep Zero Density Points：是否保留密度为0的点
+</code></pre>
+<p><strong>3. Transform Points节点</strong></p>
+<pre><code>功能：对传入的点进行变换操作
+输入：点数据
+输出：变换后的点数据
+
+支持的操作：
+├── 平移（Translation）：整体移动点的位置
+├── 旋转（Rotation）：旋转点的朝向
+├── 缩放（Scale）：缩放点的大小
+└── 可以为每个轴向单独设置
+
+应用场景：
+├── 调整物体生成高度（Y轴平移）
+├── 随机旋转物体（随机Rotation）
+└── 随机缩放物体大小（随机Scale）
+</code></pre>
+<p><strong>4. Static Mesh Spawner节点</strong></p>
+<pre><code>功能：根据点的位置、旋转、缩放生成Static Mesh
+输入：点数据
+输出：生成的Actor信息（可选）
+
+生成原理：
+├── 为每个输入点生成一个Mesh实例
+├── 使用点的Position作为Mesh位置
+├── 使用点的Rotation作为Mesh旋转
+├── 使用点的Scale作为Mesh缩放
+└── 生成的Mesh自动合并为HISM
+
+关键参数：
+├── Mesh Selector：选择生成哪个Mesh
+├── Collision Enabled：是否启用碰撞
+└── Cast Shadow：是否投射阴影
+</code></pre>
+<p><strong>整体流程理解</strong>：</p>
+<pre><code>完整流程：
+Get Landscape Data → Surface Sampler → Transform Points → Static Mesh Spawner
+
+数据流向：
+Landscape数据 → 点数据（均匀分布） → 变换后的点数据 → 实际的Mesh实例
+
+可视化理解：
+地形表面 → 撒点 → 调整点 → 长出物体
+</code></pre>
+<h4 id="步骤五配置节点参数">步骤五：配置节点参数</h4>
+<p>创建节点后，需要配置各节点的参数才能看到效果。默认情况下，大多数节点不会执行任何操作。</p>
+<p><strong>Transform Points节点配置</strong>：</p>
+<p><img src="media/58459c47cf1f877b9338.webp" width="1113" height="1214" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>参数详解</strong>：</p>
+<pre><code>Translation（平移）：
+├── X：前后移动（正值向前，负值向后）
+├── Y：左右移动（正值向右，负值向左）
+└── Z：上下移动（正值向上，负值向下）
+
+Rotation（旋转）：
+├── Roll：绕X轴旋转
+├── Pitch：绕Y轴旋转
+└── Yaw：绕Z轴旋转（最常用，用于随机朝向）
+
+Scale（缩放）：
+├── Uniform Scale：统一缩放（XYZ等比例）
+└── Individual Axis Scale：单独缩放（XYZ可不同比例）
+</code></pre>
+<p><strong>Static Mesh Spawner节点配置</strong>：</p>
+<p><img src="media/ff99783dbce15be623b7.webp" width="1117" height="1206" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>Mesh Selector配置</strong>：</p>
+<pre><code>配置方式：
+├── Static Mesh：直接选择一个Mesh资产
+├── Weighted Meshes：配置多个Mesh，按权重随机选择
+└── By Attribute：通过属性动态选择Mesh
+</code></pre>
+<p><strong>动态参数的概念</strong>：</p>
+<p>很多参数右侧有&quot;眼睛&quot;图标或小箭头，表示这个参数可以暴露为输入端口，从而实现动态控制：</p>
+<pre><code>静态参数 vs 动态参数：
+
+静态参数：
+- 在Details面板中写死
+- 所有点使用相同值
+- 适合固定不变的设置
+
+动态参数：
+- 暴露为输入端口
+- 可以连接其他节点的输出
+- 适合需要变化的场景
+- 例如：随机缩放、根据高度调整等
+</code></pre>
+<h4 id="步骤六将pcg-graph放入场景">步骤六：将PCG Graph放入场景</h4>
+<p>完成节点配置后，将PCG Graph拖到地图中（需要放在地面上，否则Volume和地面没有交集则不会生成内容）。</p>
+<p><img src="media/324f6bf00edd98179cec.webp" width="1540" height="898" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>放置注意事项</strong>：</p>
+<pre><code>正确放置：
+├── PCG Volume与地形有交集
+├── Volume的Bounds包含要生成的区域
+└── Volume的底面贴近或略高于地面
+
+错误放置：
+├── Volume悬浮在空中
+├── Volume完全在地面以下
+└── Volume与地形无交集
+</code></pre>
+<p><strong>自动生成的Actor</strong>：</p>
+<p>将PCG Graph拖入场景时，Editor会自动创建一个PCG Volume Actor：</p>
+<pre><code>PCG Volume Actor组成：
+├── PCG Component：负责执行PCG逻辑
+├── Brush Component：定义生成区域（矩形Volume）
+└── 对PCG Graph的引用
+</code></pre>
+<h3 id="22-pcg-graph的基本流程总结">2.2 PCG Graph的基本流程总结</h3>
+<p>通过第一个示例，我们可以总结出PCG Graph的基本工作流程：</p>
+<pre><code>标准PCG工作流：
+
+阶段一：数据获取（Data Acquisition）
+├── Get Landscape Data：获取地形数据
+├── Get Spline Data：获取样条线数据
+├── Get Actor Data：获取Actor数据
+└── Load PCG Data Asset：加载预制数据
+
+阶段二：采样处理（Sampling）
+├── Surface Sampler：表面采样
+├── Spline Sampler：样条线采样
+├── Point Sampler：点采样
+└── 自定义采样逻辑
+
+阶段三：数据处理（Processing）
+├── Transform Points：变换点
+├── Filter Points：过滤点
+├── Modify Attributes：修改属性
+└── 自定义处理逻辑
+
+阶段四：内容生成（Generation）
+├── Static Mesh Spawner：生成Mesh
+├── Skeletal Mesh Spawner：生成骨骼网格体
+├── Actor Spawner：生成Actor
+└── 其他生成器
+</code></pre>
+<p><strong>流程的通用性</strong>：</p>
+<p>虽然具体的节点可能不同，但核心流程基本一致：</p>
+<pre><code>数据获取 → 采样处理 → 数据变换 → 内容生成
+
+不同点：
+├── 数据类型不同（Landscape、Spline、Volume等）
+├── 采样方式不同（均匀采样、随机采样、投影采样等）
+├── 变换方式不同（平移、旋转、缩放、过滤等）
+└── 生成内容不同（Mesh、Actor、Level Instance等）
+
+相同点：
+└── 都遵循&quot;数据 → 点 → 变换 → 实例&quot;的基本逻辑
+</code></pre>
+<hr />
+<h2 id="第三章-pcg节点详解">第三章 PCG节点详解</h2>
+<p>PCG官方提供了大量节点，涵盖了从数据获取到内容生成的完整工作流。本章将按照功能分类介绍常用节点。</p>
+<h3 id="31-spatial类节点空间数据获取">3.1 Spatial类节点（空间数据获取）</h3>
+<h4 id="311-get-landscape-data">3.1.1 Get Landscape Data</h4>
+<p><strong>功能</strong>：获取Landscape数据，供后续采样节点使用</p>
+<pre><code>输出数据包含：
+├── 地形高度图
+├── 地形法线信息
+├── 地形Bounds
+└── 材质层信息（可选）
+
+常用场景：
+├── 在地形上生成植被
+├── 根据地形坡度放置物体
+└── 根据高度调整生成内容
+</code></pre>
+<p><strong>参数详解</strong>：</p>
+<pre><code>Landscape:
+├── None：自动从场景中获取
+└── 指定Landscape Actor：精确控制
+
+Bounds Mode:
+├── Intersection：只获取与Volume交集部分
+├── Union：获取并集部分
+└── All：获取所有数据
+</code></pre>
+<h4 id="312-get-spline-data">3.1.2 Get Spline Data</h4>
+<p><strong>功能</strong>：获取Spline数据，供后续采样节点使用</p>
+<pre><code>输出数据包含：
+├── Spline的控制点位置
+├── Spline的切线信息
+├── Spline的Bounds
+└── Spline的Metadata（可选）
+
+常用场景：
+├── 沿道路生成路灯
+├── 在围栏区域生成植被
+└── 沿河流生成水草
+</code></pre>
+<p><strong>参数详解</strong>：</p>
+<pre><code>Actor Filter（Actor筛选）：
+├── Self：使用PCG Component所属Actor的Spline
+├── By Tag：通过Tag选择Actor
+├── By Class：通过Class选择Actor
+└── All World：获取所有Spline
+
+Component Selection（组件筛选）：
+├── All：使用所有Spline Component
+├── By Tag：通过Tag选择Component
+└── By Name：通过名称选择Component
+</code></pre>
+<h4 id="313-projection">3.1.3 Projection</h4>
+<p><strong>功能</strong>：将输入数据投影到表面</p>
+<pre><code>投影原理：
+├── 沿指定方向发射射线
+├── 检测与表面的交点
+├── 将点移动到交点位置
+└── 调整点的法线为表面法线
+
+常用场景：
+├── 将悬浮的点投影到地面
+├── 在不规则地形上生成物体
+└── 修正因地形起伏导致的问题
+</code></pre>
+<p><strong>参数详解</strong>：</p>
+<pre><code>Projection Type:
+├── Project On Surface：投影到表面
+└── Project On Landscape：专门投影到地形
+
+Project Directions:
+├── Use Input Normal：使用输入点的法线方向
+└── Custom Direction：自定义投影方向
+
+Maximum Distance：
+└── 最大投影距离，超过此距离的点将被丢弃
+</code></pre>
+<h3 id="32-sampler类节点采样处理">3.2 Sampler类节点（采样处理）</h3>
+<h4 id="321-surface-sampler">3.2.1 Surface Sampler</h4>
+<p><strong>功能</strong>：对表面数据进行采样，最常用于对Landscape Data采样</p>
+<pre><code>采样原理：
+├── 将表面划分为网格
+├── 根据密度参数在每个网格内生成点
+├── 点继承表面的位置和法线
+└── 可选的随机化处理
+
+输出数据：
+├── 点的位置（Position）
+├── 点的旋转（Rotation，基于法线）
+├── 点的缩放（Scale，默认为1,1,1）
+├── 点的密度（Density，0-1）
+└── 点的随机种子（Seed）
+</code></pre>
+<p><strong>参数详解</strong>：</p>
+<pre><code>Points Per Square Meter：
+└── 每平方米生成的平均点数
+
+Seed：
+└── 随机种子，用于随机化点位
+
+Keep Zero Density Points：
+├── True：保留密度为0的点
+└── False：丢弃密度为0的点
+
+Point Extents：
+└── 点的包围盒大小，用于Debug显示
+</code></pre>
+<h4 id="322-spline-sampler">3.2.2 Spline Sampler</h4>
+<p><strong>功能</strong>：对Spline数据进行采样</p>
+<pre><code>采样模式：
+├── On Spline：沿着Spline曲线采样
+└── On Interior：在Spline围成的区域内部采样
+
+On Spline模式：
+├── 沿Spline曲线生成点
+├── 点的朝向与Spline切线对齐
+└── 适合生成围栏、管道等线性物体
+
+On Interior模式：
+├── 在Spline围成的区域内生成点
+├── 点均匀分布或随机分布
+└── 适合在任意形状区域内生成物体
+</code></pre>
+<p><strong>参数详解</strong>：</p>
+<pre><code>Dimension：
+├── On Spline：沿曲线采样
+└── On Interior：在内部采样
+
+Interior Sample Spacing：
+└── 内部采样时的点间距
+
+Distance：
+└── 沿Spline采样时的距离间隔
+
+Unbounded：
+├── True：无边界限制
+└── False：受Bounds限制
+</code></pre>
+<h3 id="33-point-ops类节点点操作">3.3 Point Ops类节点（点操作）</h3>
+<h4 id="331-transform-points">3.3.1 Transform Points</h4>
+<p><strong>功能</strong>：对传入的点进行变换</p>
+<pre><code>支持的操作：
+├── Translation：平移
+├── Rotation：旋转
+├── Scale：缩放
+└── 可同时应用多个变换
+
+变换顺序：
+Translation → Rotation → Scale
+
+应用场景：
+├── 调整物体高度
+├── 随机旋转物体
+├── 随机缩放物体
+└── 添加噪声扰动
+</code></pre>
+<p><strong>参数详解</strong>：</p>
+<pre><code>Apply to Attribute：
+├── Position：应用到位置
+├── Rotation：应用到旋转
+├── Scale：应用到缩放
+└── All：应用到所有属性
+
+Absolute/Relative：
+├── Absolute：绝对值，覆盖原有值
+└── Relative：相对值，在原有值基础上叠加
+</code></pre>
+<h4 id="332-bounds-modifier">3.3.2 Bounds Modifier</h4>
+<p><strong>功能</strong>：调整传入的点的边界大小</p>
+<pre><code>用途：
+├── 调整点的包围盒
+├── 影响后续的过滤和碰撞检测
+└── 控制点的占用空间
+
+参数：
+├── Bounds Scale：边界缩放比例
+└── Bounds Pivot：边界中心点
+</code></pre>
+<h3 id="34-filter类节点过滤筛选">3.4 Filter类节点（过滤筛选）</h3>
+<h4 id="341-attribute-filter">3.4.1 Attribute Filter</h4>
+<p><strong>功能</strong>：根据数据的某个属性过滤满足条件的数据</p>
+<pre><code>过滤逻辑：
+├── 指定属性名称
+├── 设置过滤条件（大于、小于、等于等）
+├── 保留满足条件的点
+└── 丢弃不满足条件的点
+
+常用场景：
+├── 根据高度过滤（如只在高海拔生成雪）
+├── 根据坡度过滤（如在平缓区域生成建筑）
+└── 根据自定义属性过滤
+</code></pre>
+<h4 id="342-point-filter">3.4.2 Point Filter</h4>
+<p><strong>功能</strong>：根据点的某个属性过滤满足条件的点</p>
+<pre><code>与Attribute Filter的区别：
+├── Attribute Filter：操作任意属性
+└── Point Filter：专门操作点的固有属性
+
+点的固有属性：
+├── Position：位置
+├── Rotation：旋转
+├── Scale：缩放
+├── Density：密度
+├── Bounds：边界
+└── Seed：随机种子
+</code></pre>
+<h4 id="343-self-pruning">3.4.3 Self Pruning</h4>
+<p><strong>功能</strong>：对于空间上相互重叠的多个点，去除重叠的点，只保留一个</p>
+<pre><code>工作原理：
+├── 检测点之间的空间重叠
+├── 根据规则选择保留哪个点
+└── 丢弃其他重叠的点
+
+参数：
+├── Pruning Type：修剪类型
+│   ├── By Density：根据密度选择
+│   └── By Seed：根据种子选择
+└── Pruning Radius：修剪半径
+</code></pre>
+<h3 id="35-metadata-ops类节点元数据操作">3.5 Metadata Ops类节点（元数据操作）</h3>
+<h4 id="351-add-attribute">3.5.1 Add Attribute</h4>
+<p><strong>功能</strong>：为传入的数据增加一个属性</p>
+<pre><code>使用场景：
+├── 为点添加自定义属性
+├── 标记点的类型或类别
+└── 存储计算结果供后续使用
+
+参数：
+├── Attribute Name：属性名称
+├── Attribute Type：属性类型（Float、Integer、Vector等）
+└── Default Value：默认值
+</code></pre>
+<h4 id="352-create-attribute">3.5.2 Create Attribute</h4>
+<p><strong>功能</strong>：创建一个属性，一般作为其他节点的参数使用</p>
+<pre><code>与Add Attribute的区别：
+├── Add Attribute：为现有数据添加属性
+└── Create Attribute：创建独立的属性值
+
+用途：
+├── 创建参数传递给其他节点
+├── 创建随机值
+└── 创建计算结果
+</code></pre>
+<h4 id="353-attribute-noise">3.5.3 Attribute Noise</h4>
+<p><strong>功能</strong>：对传入的数据，把目标属性设置为一个随机值</p>
+<pre><code>噪声类型：
+├── Perlin Noise：柏林噪声
+├── Simplex Noise：单纯形噪声
+└── White Noise：白噪声
+
+参数：
+├── Attribute Name：目标属性名
+├── Noise Type：噪声类型
+├── Scale：噪声缩放
+└── Seed：随机种子
+</code></pre>
+<h4 id="354-attribute-partition">3.5.4 Attribute Partition</h4>
+<p><strong>功能</strong>：根据目标属性进行分组，属性值相同的为一组</p>
+<pre><code>工作原理：
+├── 收集所有唯一的属性值
+├── 将相同值的点分为一组
+└── 每组生成一个独立的点数据集
+
+用途：
+├── 按类型分组处理
+├── 为Loop准备数据
+└── 实现批量处理
+</code></pre>
+<hr />
+<h2 id="第四章-调试与优化">第四章 调试与优化</h2>
+<h3 id="41-debug工具">4.1 Debug工具</h3>
+<p>在PCG开发过程中，经常会遇到生成效果不符合预期的问题。PCG提供了强大的Debug工具帮助排查问题。</p>
+<h4 id="411-启用debug显示">4.1.1 启用Debug显示</h4>
+<p><strong>操作步骤</strong>：</p>
+<ol>
+<li>禁用Spawner节点（避免生成Mesh干扰调试）</li>
+<li>在需要调试的节点上打开Debug选项</li>
+<li>预览经过该节点后的生成效果</li>
+</ol>
+<p><img src="media/d615d8a5003967c56615.webp" width="775" height="354" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>Debug显示说明</strong>：</p>
+<p><img src="media/7ca5b5a63b73b8c2405a.webp" width="1216" height="389" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>立方体的含义：
+├── 每个立方体代表一个点
+├── 立方体的位置 = 点的位置
+├── 立方体的大小 = 点的Bounds
+└── 立方体的朝向 = 点的Rotation
+
+颜色含义：
+├── 黑色：Density = 0
+├── 白色：Density = 1
+├── 灰色：Density在0到1之间
+└── 其他颜色：根据属性值映射
+</code></pre>
+<p><strong>Density属性的重要性</strong>：</p>
+<pre><code>Density是点的核心属性：
+├── 用于控制点的有效性
+├── 值范围：0到1
+├── 0表示无效点，通常会被过滤
+├── 1表示完全有效
+└── 中间值可用于平滑过渡
+
+应用场景：
+├── 基于高度设置密度（高海拔密度降低）
+├── 基于坡度设置密度（陡峭处密度降低）
+└── 基于距离设置密度（边缘处密度降低）
+</code></pre>
+<h4 id="412-debug多节点对比">4.1.2 Debug多节点对比</h4>
+<p><img src="media/0ad89ee9a4fbca3768de.webp" width="1462" height="733" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>可以同时在多个节点启用Debug，对比不同阶段的效果：</p>
+<pre><code>对比调试技巧：
+├── 在Sampler节点Debug：查看原始采样效果
+├── 在Transform节点Debug：查看变换后的效果
+├── 在Filter节点Debug：查看过滤后的效果
+└── 对比找出问题发生的阶段
+</code></pre>
+<h3 id="42-inspect工具">4.2 Inspect工具</h3>
+<p>Inspect工具用于查看节点的详细数据，包括输入和输出的完整信息。</p>
+<h4 id="421-启用inspect">4.2.1 启用Inspect</h4>
+<p><img src="media/f30637b5a31a9f956571.webp" width="738" height="495" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>操作方式</strong>：</p>
+<ol>
+<li>在节点上右键</li>
+<li>选择&quot;Inspect&quot;</li>
+<li>查看节点的输入输出数据</li>
+</ol>
+<h4 id="422-inspect界面解析">4.2.2 Inspect界面解析</h4>
+<p><img src="media/5150cc66810ca7072ccd.webp" width="1540" height="388" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>Inspect面板内容：
+├── Input Pins：显示所有输入端口的数据
+├── Output Pins：显示所有输出端口的数据
+├── 点的数量（Point Count）
+├── 每个点的属性列表
+└── 属性值详情
+
+常用操作：
+├── 点击列标题排序
+├── 查看特定属性的最大最小值
+├── 检查属性值是否符合预期
+└── 导出数据（可选）
+</code></pre>
+<p><strong>常见问题排查</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>问题现象</th>
+<th>可能原因</th>
+<th>排查方法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>没有生成任何物体</td>
+<td>采样点数为0</td>
+<td>Inspect Sampler节点，检查Point Count</td>
+</tr>
+<tr>
+<td>物体位置错误</td>
+<td>Transform设置不当</td>
+<td>Debug Transform节点，查看点位置</td>
+</tr>
+<tr>
+<td>物体朝向错误</td>
+<td>Rotation未设置或错误</td>
+<td>Inspect查看Rotation属性</td>
+</tr>
+<tr>
+<td>部分物体缺失</td>
+<td>Filter过滤掉了</td>
+<td>Inspect Filter节点前后对比</td>
+</tr>
+</tbody>
+</table></div><h3 id="43-调试注意事项">4.3 调试注意事项</h3>
+<h4 id="431-选中正确的graph-instance">4.3.1 选中正确的Graph Instance</h4>
+<p><img src="media/2b56d51ff2f8f1f45f7f.webp" width="1540" height="1128" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>重要提示</strong>：</p>
+<pre><code>调试时必须在PCG Graph界面选中对应的Graph Instance：
+├── Level中可以有多个PCG Volume
+├── 每个Volume对应一个Graph Instance
+├── Debug只显示当前选中Instance的数据
+└── 选错Instance会导致看不到Debug效果
+
+操作步骤：
+1. 在PCG Graph编辑器中
+2. 在Graph Instance列表中选中目标Instance
+3. 启用Debug或Inspect
+</code></pre>
+<h4 id="432-强制刷新">4.3.2 强制刷新</h4>
+<p><strong>偶尔数据不刷新的解决方法</strong>：</p>
+<pre><code>Force Regen按钮：
+├── 位置：Graph Instance面板
+├── 作用：强制重新生成所有数据
+└── 使用场景：
+    ├── 修改参数后没有立即更新
+    ├── Debug显示与实际不符
+    └── 编辑器缓存问题
+
+Refresh选项：
+├── Refresh Graph：刷新Graph节点
+└── Refresh All：刷新所有相关数据
+</code></pre>
+<hr />
+<h2 id="第五章-pcg与actor绑定">第五章 PCG与Actor绑定</h2>
+<h3 id="51-理解pcg-volume的原理">5.1 理解PCG Volume的原理</h3>
+<p>在前面示例中，我们将PCG Graph直接拖入Level，Editor自动创建了PCG Volume Actor。这个过程背后的原理：</p>
+<pre><code>PCG Volume的组成：
+├── PCG Component
+│   ├── 引用PCG Graph资产
+│   ├── 控制生成时机
+│   └── 管理生成结果
+├── Brush Component
+│   ├── 定义矩形Volume区域
+│   └── 与场景中的物体交互
+└── Transform
+    ├── 位置
+    ├── 旋转
+    └── 缩放（控制Bounds大小）
+</code></pre>
+<h3 id="52-直接绑定到actor">5.2 直接绑定到Actor</h3>
+<p>我们可以将PCG Graph直接绑定到任意Actor，而不仅仅是PCG Volume。</p>
+<p><strong>操作步骤</strong>：</p>
+<p><img src="media/091f27e56ce3e77fb296.webp" width="1540" height="552" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>步骤：
+1. 为Actor添加PCG Component
+2. 在PCG Component中指定PCG Graph
+3. 配置生成时机
+4. 调整其他参数
+
+优势：
+├── PCG与Actor逻辑绑定
+├── 可以使用Actor的属性作为参数
+├── 更灵活的控制方式
+└── 适合复杂的交互场景
+</code></pre>
+<p><strong>生成时机配置</strong>：</p>
+<pre><code>Generate on Load：
+├── 含义：Actor Spawn时立即生成
+├── 优点：自动化，无需手动触发
+├── 缺点：无法动态设置参数
+└── 适用：静态场景、固定配置
+
+Generate on Demand：
+├── 含义：调用接口时才生成
+├── 优点：可以动态设置参数
+├── 缺点：需要手动调用
+└── 适用：动态配置、蓝图控制
+
+Generate at Runtime：
+├── 含义：游戏运行时生成
+├── 优点：可以根据运行时数据生成
+├── 缺点：运行时性能开销
+└── 适用：动态世界、程序化关卡
+</code></pre>
+<hr />
+<h2 id="第六章-指定区域生成">第六章 指定区域生成</h2>
+<p>PCG Volume只能定义矩形区域，但实际项目中常需要在任意形状区域内生成内容。本章介绍如何使用Spline实现任意形状区域的生成。</p>
+<h3 id="61-准备splinecomponent">6.1 准备SplineComponent</h3>
+<p><strong>步骤</strong>：</p>
+<p>在Actor中添加SplineComponent并设置形状：</p>
+<p><img src="media/b67688d5e16ce633ad17.webp" width="1540" height="574" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>SplineComponent的用途：
+├── 定义任意形状的区域边界
+├── 可视化编辑区域形状
+└── 支持运行时动态修改
+
+操作方式：
+├── 添加SplineComponent
+├── 在视口中编辑控制点
+├── 调整曲线形状
+└── 确保曲线闭合（用于On Interior模式）
+</code></pre>
+<h3 id="62-修改pcg-graph使用spline">6.2 修改PCG Graph使用Spline</h3>
+<p>修改PCG Graph，从获取Landscape数据改为获取Spline数据：</p>
+<p><img src="media/d1677d2933ff40048951.webp" width="1540" height="290" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>修改后的流程：
+Get Spline Data → Spline Sampler → Static Mesh Spawner
+
+与Landscape流程的对比：
+Landscape流程：Get Landscape Data → Surface Sampler → ...
+Spline流程：Get Spline Data → Spline Sampler → ...
+</code></pre>
+<h3 id="63-配置get-spline-data节点">6.3 配置Get Spline Data节点</h3>
+<p><strong>同Actor内的Spline配置</strong>：</p>
+<p><img src="media/db383a521b0efb1b12cf.webp" width="985" height="515" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>Actor Filter选项：
+├── Self：使用PCG Component所属Actor的Spline
+└── 适用于SplineComponent和PCG Component在同一Actor的情况
+
+Component Selection选项：
+├── All：使用所有Spline Component
+├── By Tag：通过Tag筛选
+│   └── 需要在Spline Component上添加对应的Tag
+└── By Name：通过名称筛选
+</code></pre>
+<p><strong>跨Actor的Spline配置</strong>：</p>
+<p><img src="media/5173c3ae20e6667fe51a.webp" width="1034" height="595" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>当SplineComponent和PCG Component不在同一Actor时：
+├── Actor Filter选择By Tag
+├── Actor Selection Tag填写目标Actor的Tag
+└── 确保目标Actor有对应的Tag
+</code></pre>
+<h3 id="64-配置spline-sampler节点">6.4 配置Spline Sampler节点</h3>
+<p><img src="media/db41abe18824a65c1984.webp" width="1078" height="768" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>Dimension参数详解</strong>：</p>
+<pre><code>On Interior模式：
+├── 在Spline围成的区域内部采样
+├── 点均匀分布在整个区域
+├── Interior Sample Spacing控制点间距
+└── 适合：植被、草地、建筑装饰
+
+On Spline模式：
+├── 沿着Spline曲线采样
+├── 点排列在曲线轨迹上
+├── Distance控制点间距
+└── 适合：围栏、管道、路灯
+</code></pre>
+<p><strong>Unbounded参数的重要性</strong>：</p>
+<pre><code>Unbounded = false：
+├── 受Spline的Bounds限制
+├── 可能在某些情况下只生成几个点
+└── 原因：Bounds计算不准确
+
+Unbounded = true：
+├── 不受Bounds限制
+├── 生成所有应该生成的点
+└── 推荐：大多数情况下勾选此选项
+</code></pre>
+<h3 id="65-生成效果对比">6.5 生成效果对比</h3>
+<p><strong>内部采样效果</strong>：</p>
+<p><img src="media/d4813100a5d1637993eb.webp" width="1182" height="626" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>特点：
+├── 点均匀分布在整个区域
+├── 区域形状与Spline一致
+└── 适合填充大面积区域
+</code></pre>
+<p><strong>沿Spline采样效果</strong>：</p>
+<p><img src="media/31eae76b600b41b9958b.webp" width="1182" height="807" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>特点：
+├── 点沿着曲线排列
+├── 可控制间距
+└── 适合线性排列的物体
+</code></pre>
+<h3 id="66-处理地形起伏问题">6.6 处理地形起伏问题</h3>
+<p><strong>问题描述</strong>：</p>
+<p>当Actor放置在有起伏的地面时，部分生成的物体会被地形遮挡：</p>
+<p><img src="media/7e3167f8e615d027a3d2.webp" width="1306" height="878" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>问题原因：
+├── Spline圈出的是一个平面区域
+├── 采样点都在同一平面
+├── 地面有起伏时，部分点在地面以下
+└── 这些点生成的物体被地面遮挡
+</code></pre>
+<p><strong>解决方案：使用Projection节点</strong></p>
+<p><img src="media/a2f88339c44d752b529f.webp" width="1540" height="326" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>Projection节点的作用：
+├── 将点投影到地形表面
+├── 调整点的位置为地面位置
+├── 调整点的法线为地面法线
+└── 避免物体被地形遮挡
+</code></pre>
+<p><strong>修改后的PCG Graph</strong>：</p>
+<p><img src="media/4ac34473339b617acc6d.webp" width="1086" height="588" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>新增流程：
+Spline Sampler → Projection → Static Mesh Spawner
+
+Projection配置：
+├── Projection Type：Project On Landscape
+├── Project Direction：向下（0, 0, -1）
+└── Maximum Distance：足够大的值
+</code></pre>
+<hr />
+<h2 id="第七章-参数传递">第七章 参数传递</h2>
+<p>PCG Graph的内容默认是静态的，但实际项目往往需要动态调整参数。本章介绍PCG的两种参数传递方式。</p>
+<h3 id="71-pcg-parameters方式">7.1 PCG Parameters方式</h3>
+<h4 id="711-添加参数">7.1.1 添加参数</h4>
+<p><strong>UE5.6以下版本</strong>：</p>
+<p><img src="media/f575d952bbbba9e3bd75.webp" width="1540" height="736" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>在Graph Settings中添加参数：
+├── 打开PCG Graph
+├── 在Graph Settings面板
+├── 添加新参数
+└── 配置参数类型和默认值
+</code></pre>
+<p><strong>UE5.6及以上版本</strong>：</p>
+<pre><code>参数独立管理：
+├── PCG Parameter从Graph Settings中独立
+├── 使用方式相同
+└── 界面更清晰
+</code></pre>
+<h4 id="712-使用参数">7.1.2 使用参数</h4>
+<p><img src="media/e7925013f7c11700b9e1.webp" width="1540" height="1139" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>使用流程：
+1. 添加参数（如SampleInterval）
+2. 通过&quot;Get [参数名]&quot;节点获取参数
+3. 连接到目标节点的输入端口
+4. 实现动态控制
+</code></pre>
+<h4 id="713-修改参数的方式">7.1.3 修改参数的方式</h4>
+<p><strong>方式一：编辑器中直接修改</strong></p>
+<p><img src="media/89005ba56964145f9c02.webp" width="1540" height="733" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>操作步骤：
+├── 选中Level中的PCG Volume或Actor
+├── 在Details面板找到PCG Component
+├── 展开Parameters列表
+└── 修改参数值
+</code></pre>
+<p><strong>方式二：蓝图中动态设置</strong></p>
+<p><img src="media/2626cb993b26b17a91f7.webp" width="1540" height="512" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>蓝图设置的优势：
+├── 运行时动态修改
+├── 基于游戏逻辑调整
+└── 实现程序化变化
+
+使用场景：
+├── 根据游戏进度调整生成密度
+├── 根据玩家位置动态生成
+└── 响应游戏事件重新生成
+</code></pre>
+<h4 id="714-配合generate-on-demand">7.1.4 配合Generate on Demand</h4>
+<p><img src="media/6cad431140f3c51d6ee6.webp" width="1540" height="601" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>推荐配置：
+├── PCG Component生成时机设为Generate on Demand
+├── 实现蓝图函数设置参数并触发生成
+└── 完全控制生成时机和参数
+
+蓝图函数示例：
+void GenerateWithParameters(float Interval) {
+    // 1. 设置参数
+    PCGComponent-&gt;SetParameter(&quot;SampleInterval&quot;, Interval);
+    
+    // 2. 触发生成
+    PCGComponent-&gt;Generate();
+}
+</code></pre>
+<h3 id="72-actor-property方式">7.2 Actor Property方式</h3>
+<h4 id="721-方式介绍">7.2.1 方式介绍</h4>
+<p><img src="media/160313cc8d346bbad40b.webp" width="1540" height="960" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>Actor Property方式的特点：
+├── 直接获取Actor的属性值
+├── 无需额外定义PCG Parameter
+├── 支持更广泛的数据类型
+└── 属性必须公开（Blueprint Read Write）
+</code></pre>
+<h4 id="722-配置步骤">7.2.2 配置步骤</h4>
+<p><img src="media/070e412f723992affb03.webp" width="1540" height="514" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>步骤：
+1. 在Actor蓝图中创建公开属性（如Interval）
+   └── C++中：UPROPERTY(VisibleAnywhere)
+   └── 蓝图中：打开属性后的眼睛图标
+
+2. 在PCG Graph中使用Get Actor Property节点
+   └── PropertyName填写属性名（支持多级，如&quot;s.f&quot;）
+
+3. 连接到目标节点
+
+优势：
+├── 配置更简洁
+├── 属性可视化编辑
+└── 自动同步更新
+</code></pre>
+<p><strong>多级属性访问</strong>：</p>
+<pre><code>支持访问结构体和对象的嵌套属性：
+├── 单级属性：Interval
+├── 多级属性：MyStruct.SubField
+├── 对象属性：MyObject.SomeProperty
+└── 深度嵌套：MyStruct.SubStruct.Field
+</code></pre>
+<h3 id="73-两种方式对比">7.3 两种方式对比</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>对比项</th>
+<th>PCG Parameters</th>
+<th>Actor Property</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>定义位置</td>
+<td>PCG Graph中</td>
+<td>Actor蓝图中</td>
+</tr>
+<tr>
+<td>数据类型</td>
+<td>基础类型</td>
+<td>所有类型</td>
+</tr>
+<tr>
+<td>可视化</td>
+<td>需在Graph中查看</td>
+<td>可在Actor Details查看</td>
+</tr>
+<tr>
+<td>跨Actor使用</td>
+<td>容易</td>
+<td>需要Actor引用</td>
+</tr>
+<tr>
+<td>动态修改</td>
+<td>需蓝图支持</td>
+<td>直接修改属性即可</td>
+</tr>
+<tr>
+<td>适用场景</td>
+<td>通用参数</td>
+<td>Actor相关参数</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h2 id="第八章-named-reroute优化">第八章 Named Reroute优化</h2>
+<h3 id="81-问题引入">8.1 问题引入</h3>
+<p>随着PCG Graph逻辑越来越复杂，节点的输出可能会被多个地方引用，导致连线混乱，影响可读性。</p>
+<p><strong>混乱的连线示例</strong>：</p>
+<pre><code>问题：
+├── 一条数据连接到多个下游节点
+├── 连线交叉、重叠
+├── 难以追踪数据流向
+└── 维护困难
+</code></pre>
+<h3 id="82-named-reroute解决方案">8.2 Named Reroute解决方案</h3>
+<p><img src="media/134320571e3e8daf0819.webp" width="1205" height="979" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>使用方法</strong>：</p>
+<pre><code>步骤：
+1. 右键要引用的数据输出端口
+2. 选择&quot;Add Named Reroute&quot;
+3. 命名Reroute节点（如&quot;Spline Interior Points&quot;）
+4. 在其他地方右键 → 搜索该名称
+5. 直接使用，无需连线
+
+效果：
+├── 消除混乱连线
+├── 提高可读性
+├── 方便维护
+└── 支持多处引用
+</code></pre>
+<p><strong>最佳实践</strong>：</p>
+<pre><code>命名建议：
+├── 使用描述性名称
+├── 包含数据类型或用途
+├── 例如：&quot;Filtered Points&quot;、&quot;High Altitude Points&quot;
+└── 避免使用简单编号
+
+使用时机：
+├── 一个输出被3个以上节点引用
+├── 数据流向跨越较远距离
+├── 需要强调关键数据
+└── 构建复杂逻辑结构
+</code></pre>
+<hr />
+<h2 id="第九章-level-instance应用">第九章 Level Instance应用</h2>
+<h3 id="91-level-instance的概念">9.1 Level Instance的概念</h3>
+<p><strong>定义</strong>：Level Instance是一种预制的场景模板，可以像单个Actor一样重复使用，同时保持内部物件的独立性。</p>
+<p><strong>与普通Prefab的区别</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>特性</th>
+<th>普通Prefab</th>
+<th>Level Instance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>内部结构</td>
+<td>合并为单个物体</td>
+<td>保持独立物件</td>
+</tr>
+<tr>
+<td>可编辑性</td>
+<td>需要解包</td>
+<td>直接编辑</td>
+</tr>
+<tr>
+<td>性能优化</td>
+<td>一般</td>
+<td>支持HISM</td>
+</tr>
+<tr>
+<td>PCG支持</td>
+<td>有限</td>
+<td>完全支持</td>
+</tr>
+</tbody>
+</table></div><h3 id="92-level-instance制作">9.2 Level Instance制作</h3>
+<h4 id="921-手动制作模板">9.2.1 手动制作模板</h4>
+<p><img src="media/5f351ff85760ecb90dec.webp" width="1422" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>制作步骤：
+1. 在Level中手动摆放物件
+   └── 组合多个Static Mesh
+   └── 调整位置、旋转、缩放
+   └── 添加细节和装饰
+
+2. 选中所有物件
+3. 右键 → Create Level Instance
+4. 设置Pivot Type：
+   └── Center Min Z：底部中心（最常用）
+   └── Center：几何中心
+   └── Origin：原点
+5. 保存为独立的资产
+</code></pre>
+<h4 id="922-pivot-type的选择">9.2.2 Pivot Type的选择</h4>
+<p><img src="media/02ed4f03a8fc4262bc4f.webp" width="792" height="391" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>Pivot Type对生成的影响：
+
+Center Min Z（推荐）：
+├── Pivot在底部中心
+├── 放置时自动贴合地面
+└── 适合：建筑、植被、道具
+
+Center：
+├── Pivot在几何中心
+├── 需要手动调整高度
+└── 适合：悬挂物、浮空物
+
+Origin：
+├── Pivot在世界原点
+├── 需要精确计算位置
+└── 适合：特殊需求的物件
+</code></pre>
+<h3 id="93-在pcg中使用level-instance">9.3 在PCG中使用Level Instance</h3>
+<h4 id="931-转换为pcg-data-asset">9.3.1 转换为PCG Data Asset</h4>
+<p><img src="media/d62cffc3bc9d3fde1a11.webp" width="1156" height="1359" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>为什么需要转换：
+├── PCG不能直接使用Level Instance
+├── 需要转换为PCG可识别的数据格式
+└── PCG Data Asset包含点数据和属性
+
+转换步骤：
+1. 右键Level Instance资产
+2. 选择&quot;Create PCG Data Asset&quot;
+3. 保存生成的资产
+</code></pre>
+<h4 id="932-更新pcg-data-asset">9.3.2 更新PCG Data Asset</h4>
+<p><img src="media/c62739c7e5094a1d786b.webp" width="1285" height="1257" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>Level Instance修改后的更新流程：
+1. 修改Level Instance
+2. 右键对应的PCG Data Asset
+3. 选择&quot;Refresh from Source&quot;
+4. 确认更新
+</code></pre>
+<h4 id="933-pcg-graph配置">9.3.3 PCG Graph配置</h4>
+<p><img src="media/02b0ff52236b52899ce9.webp" width="1540" height="920" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>节点流程：
+Load PCG Data Asset → Copy Points → Static Mesh Spawner
+
+各节点作用：
+Load PCG Data Asset：
+├── 加载Level Instance的数据
+├── 输出点数据（每行对应一个Mesh）
+└── 包含Mesh引用、Transform等属性
+
+Copy Points：
+├── 将模板点复制到采样点位置
+├── 保持相对Transform
+└── 支持属性传递
+
+Static Mesh Spawner：
+├── 根据点数据生成Mesh
+└── 需配置Mesh Selector
+</code></pre>
+<h4 id="934-mesh-selector配置">9.3.4 Mesh Selector配置</h4>
+<p><img src="media/201d4be5b21ff7a66460.webp" width="1540" height="734" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>Mesh Selector配置：
+类型：PCGMeshSelectorByAttribute
+Attribute Name：$Mesh
+
+说明：
+├── $Mesh是点的内置属性
+├── 存储了Mesh引用
+├── Spawner会根据这个属性选择Mesh
+└── 每个点可以有不同的Mesh
+</code></pre>
+<h3 id="94-实现多样化生成">9.4 实现多样化生成</h3>
+<h4 id="941-问题分析">9.4.1 问题分析</h4>
+<pre><code>默认生成的Level Instance：
+├── 每次生成完全相同
+├── 缺乏变化
+└── 重复感强
+
+期望效果：
+├── 主要物件有变化（如树木大小随机）
+├── 装饰物件保持不变（如花草）
+└── 既保证质量又增加多样性
+</code></pre>
+<h4 id="942-使用tag区分物件">9.4.2 使用Tag区分物件</h4>
+<p><img src="media/9a14c0b048de8d597ed5.webp" width="1540" height="810" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>步骤：
+1. 打开Level Instance
+2. 选中需要变化的物件（如树木）
+3. 在Details面板添加Tag（如&quot;Tree&quot;）
+4. 保存Level Instance
+5. 更新PCG Data Asset
+</code></pre>
+<h4 id="943-inspect查看tag结果">9.4.3 Inspect查看Tag结果</h4>
+<p><img src="media/af6b72b84f755c3051ed.webp" width="1189" height="354" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>Inspect Load PCG Data Asset输出：
+├── 新增&quot;Tree&quot;列（布尔类型）
+├── 标记为Tree的行：Tree = true
+├── 未标记的行：Tree = false
+└── 可以据此过滤不同类型的物件
+</code></pre>
+<h4 id="944-分离处理不同物件">9.4.4 分离处理不同物件</h4>
+<p><img src="media/ba1e8793705a8fb8a48c.webp" width="1540" height="486" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>分离流程：
+Load PCG Data Asset
+    ├── Point Filter (Tree = true)
+    │   ├── Transform Points（随机缩放、旋转）
+    │   └── Static Mesh Spawner
+    └── Point Filter (Tree = false)
+        └── Static Mesh Spawner（保持原样）
+</code></pre>
+<h4 id="945-最终效果">9.4.5 最终效果</h4>
+<p><img src="media/282e8c21b134f975d346.webp" width="1540" height="674" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>效果对比：
+原始：所有树木大小相同，旋转一致
+优化后：
+├── 树木大小随机变化（0.8-1.2倍）
+├── 树木旋转随机（-15°到15°）
+├── 花草保持不变
+└── 整体效果更加自然
+</code></pre>
+<hr />
+<h2 id="第十章-data-table集成">第十章 Data Table集成</h2>
+<h3 id="101-data-table的优势">10.1 Data Table的优势</h3>
+<p><strong>使用场景</strong>：</p>
+<pre><code>适合使用Data Table的情况：
+├── 需要大量配置数据
+├── 数据有结构化特征
+├── 需要非程序人员编辑
+├── 需要版本管理和协作
+└── 需要运行时加载不同配置
+</code></pre>
+<h3 id="102-创建data-table">10.2 创建Data Table</h3>
+<h4 id="1021-定义struct">10.2.1 定义Struct</h4>
+<p><img src="media/e14dc4ed4f02e25fbe9b.webp" width="1307" height="564" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>Struct定义示例：
+USTRUCT(BlueprintType)
+struct FVegetationConfig {
+    GENERATED_BODY()
+    
+    UPROPERTY(EditAnywhere)
+    FString Name;  // 名称
+    
+    UPROPERTY(EditAnywhere)
+    UStaticMesh* Mesh;  // Mesh引用
+    
+    UPROPERTY(EditAnywhere)
+    float Density;  // 密度
+    
+    UPROPERTY(EditAnywhere)
+    FVector Scale;  // 缩放
+};
+</code></pre>
+<h4 id="1022-创建data-table资产">10.2.2 创建Data Table资产</h4>
+<p><img src="media/0daa6f66ee3cdca6be10.webp" width="1540" height="252" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>创建步骤：
+1. Content Browser右键
+2. Miscellaneous → Data Table
+3. 选择刚才定义的Struct
+4. 命名并保存
+5. 添加行数据
+</code></pre>
+<h4 id="1023-编辑data-table">10.2.3 编辑Data Table</h4>
+<p><img src="media/8e1384b923583298c904.webp" width="1540" height="885" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>Data Table编辑：
+├── 每行代表一个配置项
+├── 可以添加、删除、重排行
+├── 支持导入CSV
+└── 支持导出为CSV
+</code></pre>
+<h3 id="103-在pcg中使用data-table">10.3 在PCG中使用Data Table</h3>
+<h4 id="1031-load-data-table节点">10.3.1 Load Data Table节点</h4>
+<pre><code>节点输出类型选择：
+├── Points：将每行转换为一个点
+│   └── 包含Position、Rotation、Scale等属性
+└── Attribute Set：将数据作为属性集合
+    └── 更灵活，不强制包含空间属性
+
+选择建议：
+├── 需要直接生成位置：选择Points
+└── 只需要配置数据：选择Attribute Set
+</code></pre>
+<h4 id="1032-points-vs-attribute-set">10.3.2 Points vs Attribute Set</h4>
+<pre><code>Points数据结构：
+├── 必须包含：
+│   ├── Position：位置
+│   ├── Rotation：旋转
+│   ├── Scale：缩放
+│   └── Seed：随机种子
+├── 可选包含：
+│   ├── Density：密度
+│   └── 自定义属性
+└── 用于：空间位置相关的内容生成
+
+Attribute Set数据结构：
+├── 纯键值对集合
+├── 不强制包含空间属性
+├── 可以是任意结构化数据
+└── 用于：配置参数、属性映射
+</code></pre>
+<h4 id="1033-实际应用示例">10.3.3 实际应用示例</h4>
+<pre><code>应用场景：根据Data Table生成多种植被
+
+流程：
+Load Data Table (Output as Points)
+    → For Each Loop
+        → Spawn Static Mesh (using Mesh attribute)
+
+Data Table配置：
+Row 1: Name=&quot;Tree&quot;, Mesh=TreeMesh, Density=0.1, Scale=(1,1,1)
+Row 2: Name=&quot;Bush&quot;, Mesh=BushMesh, Density=0.3, Scale=(0.5,0.5,0.5)
+Row 3: Name=&quot;Grass&quot;, Mesh=GrassMesh, Density=0.5, Scale=(0.3,0.3,0.3)
+</code></pre>
+<hr />
+<h2 id="第十一章-subgraph模块化">第十一章 Subgraph模块化</h2>
+<h3 id="111-subgraph的概念">11.1 Subgraph的概念</h3>
+<p><strong>定义</strong>：Subgraph是被其他PCG Graph调用的子图，用于模块化、复用生成逻辑。</p>
+<p><strong>从资产角度</strong>：</p>
+<pre><code>PCG Graph和Subgraph的区别：
+├── 资产类型：都是PCG Graph资产
+├── 创建方式：没有专门的Subgraph创建选项
+└── 区别在于使用方式：
+    ├── PCG Graph：直接放入Level
+    └── Subgraph：被其他Graph调用
+</code></pre>
+<p><strong>对比表格</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>对比项</th>
+<th>Graph</th>
+<th>Subgraph</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本质</td>
+<td>独立的PCG生成流程</td>
+<td>嵌入到其他Graph中的子流程</td>
+</tr>
+<tr>
+<td>运行方式</td>
+<td>可直接在关卡中运行</td>
+<td>需要被主Graph调用</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>定义完整的生成逻辑</td>
+<td>模块化、复用、简化主Graph</td>
+</tr>
+<tr>
+<td>输入输出</td>
+<td>顶层输入输出</td>
+<td>通过Subgraph Node与主Graph交互</td>
+</tr>
+<tr>
+<td>复用性</td>
+<td>一般用于单个场景或关卡</td>
+<td>可在多个Graph中复用</td>
+</tr>
+</tbody>
+</table></div><h3 id="112-创建subgraph">11.2 创建Subgraph</h3>
+<h4 id="1121-设置输入参数">11.2.1 设置输入参数</h4>
+<p><img src="media/dc42efdb5a8f6dc79bcb.webp" width="1540" height="431" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>输入节点配置：
+├── 参数名称（Label）：调用时传递的参数名
+├── 使用方式（Usage）：
+│   ├── Normal：普通参数，一次性传递
+│   ├── Loop：循环参数，每个元素分别传递
+│   └── Optional：可选参数
+├── 数据类型（Allowed Types）：
+│   ├── Point：点数据
+│   ├── Spatial：空间数据
+│   ├── Attribute Set：属性集
+│   └── Composite：复合类型
+├── 允许多连接（Allow Multiple）：
+│   ├── True：可以连接多个数据源
+│   └── False：只能连接一个数据源
+└── 可选/必填（Optional）：
+    ├── True：可以不传递
+    └── False：必须传递
+</code></pre>
+<h4 id="1122-设置输出参数">11.2.2 设置输出参数</h4>
+<p><img src="media/3b96822f93ba13ffd8c4.webp" width="1200" height="972" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>输出节点配置：
+├── 参数名称（Label）：输出的参数名
+├── 数据类型（Allowed Types）
+└── 输出描述（Description）
+</code></pre>
+<h4 id="1123-subgraph逻辑示例">11.2.3 Subgraph逻辑示例</h4>
+<p><img src="media/ace8683b29b34be7a9da.webp" width="1055" height="492" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>示例Subgraph功能：
+├── 输入：点数据（InputPoints）
+├── 输入：缩放范围（ScaleRange）
+├── 处理：对点进行随机缩放和旋转
+└── 输出：变换后的点数据（OutputPoints）
+
+内部逻辑：
+InputPoints → Transform Points → OutputPoints
+                ↑
+            ScaleRange
+</code></pre>
+<h3 id="113-调用subgraph">11.3 调用Subgraph</h3>
+<h4 id="1131-subgraph节点">11.3.1 Subgraph节点</h4>
+<p><img src="media/60ebcf7c99540a113e84.webp" width="1500" height="521" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>调用步骤：
+1. 在PCG Graph中右键
+2. 搜索&quot;Subgraph&quot;
+3. 创建Subgraph节点
+4. 在Details面板选择要调用的Subgraph资产
+5. 连接输入参数
+6. 使用输出结果
+</code></pre>
+<h4 id="1132-参数映射">11.3.2 参数映射</h4>
+<pre><code>参数匹配规则：
+├── 根据Label自动匹配
+├── 数据类型必须兼容
+├── 可选参数可以不连接
+└── 必填参数必须连接
+</code></pre>
+<h3 id="114-subgraph的优势">11.4 Subgraph的优势</h3>
+<pre><code>模块化：
+├── 将复杂逻辑拆分为多个Subgraph
+├── 每个Subgraph专注于单一功能
+└── 主Graph结构清晰简洁
+
+复用性：
+├── 一次创建，多处使用
+├── 修改一处，所有引用自动更新
+└── 减少重复工作
+
+协作友好：
+├── 不同人员负责不同Subgraph
+├── 接口清晰，职责明确
+└── 易于测试和调试
+</code></pre>
+<hr />
+<h2 id="第十二章-loop循环处理">第十二章 Loop循环处理</h2>
+<h3 id="121-loop的概念">12.1 Loop的概念</h3>
+<p><strong>定义</strong>：Loop是一种特殊的Subgraph，可以对输入数据的每个元素执行一次处理逻辑。</p>
+<p><strong>与普通Subgraph的区别</strong>：</p>
+<pre><code>普通Subgraph：
+├── 接收完整的输入数据
+├── 一次性处理所有数据
+└── 输出处理结果
+
+Loop Subgraph：
+├── 接收输入数据数组
+├── 为每个数组元素执行一次
+├── 当前元素通过特殊输入端口访问
+└── 输出所有迭代的结果集合
+</code></pre>
+<h3 id="122-创建loop-subgraph">12.2 创建Loop Subgraph</h3>
+<h4 id="1221-设置loop参数">12.2.1 设置Loop参数</h4>
+<p><img src="media/eb786e5402ea599967c4.webp" width="1540" height="688" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>关键配置：
+参数Usage必须设置为Loop：
+├── 表示这个参数是循环迭代参数
+├── 输入数据会被拆分为多个元素
+└── 每个元素独立执行一次Subgraph
+
+其他配置：
+├── Allowed Types：通常为Point
+├── Label：参数名称（如&quot;Points&quot;）
+└── Optional：通常为False（必须输入）
+</code></pre>
+<h4 id="1222-使用get-loop-index">12.2.2 使用Get Loop Index</h4>
+<pre><code>Get Loop Index节点：
+功能：获取当前循环的索引（从0开始）
+用途：
+├── 根据索引执行不同逻辑
+├── 创建递进效果
+└── 控制变化幅度
+
+示例：
+Loop Index = 0：Scale = 1.0
+Loop Index = 1：Scale = 1.1
+Loop Index = 2：Scale = 1.2
+...
+</code></pre>
+<h4 id="1223-loop-subgraph示例">12.2.3 Loop Subgraph示例</h4>
+<pre><code>示例功能：阶梯效果
+输入：点数据（多个点）
+逻辑：每个点在Z轴上平移，距离与索引成正比
+输出：阶梯排列的点
+
+实现：
+Points（Loop） → Transform Points
+                    ↑
+                Get Loop Index → Multiply（Index * 100）
+</code></pre>
+<h3 id="123-调用loop">12.3 调用Loop</h3>
+<h4 id="1231-loop节点配置">12.3.1 Loop节点配置</h4>
+<p><img src="media/39309fa55d114e6f0e8a.webp" width="1540" height="544" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>调用方式：
+1. 创建Loop节点
+2. 选择Loop Subgraph资产
+3. 连接输入数据
+4. 使用输出结果
+</code></pre>
+<h4 id="1232-生成效果">12.3.2 生成效果</h4>
+<p><img src="media/c2145f54f2f55fbfea5a.webp" width="1178" height="1187" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>效果说明：
+├── 每个点的Z坐标递增
+├── 形成阶梯状排列
+├── 递增值 = Index * 固定步长
+└── 展示了Loop的基本用法
+</code></pre>
+<h3 id="124-attribute-partition的重要性">12.4 Attribute Partition的重要性</h3>
+<h4 id="1241-问题分析">12.4.1 问题分析</h4>
+<p><img src="media/254d69bfe9a49241ec56.webp" width="1540" height="853" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>问题现象：
+直接将多个点传入Loop，只执行一次循环
+
+原因分析：
+├── Loop的循环次数 = 输入参数的元素个数
+├── 多个点可能属于同一个PCGPoint Data
+└── 此时元素个数 = 1，所以只循环一次
+</code></pre>
+<h4 id="1242-inspect查看数据结构">12.4.2 Inspect查看数据结构</h4>
+<p><img src="media/5b1f8bc87a19a7ad5b5e.webp" width="1420" height="1062" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>Inspect结果：
+├── 输入：1个PCGPoint Data
+├── 包含：多个点数据（多行）
+├── 但：PCGPoint Data个数 = 1
+└── 结果：Loop只执行一次
+</code></pre>
+<h4 id="1243-使用attribute-partition解决">12.4.3 使用Attribute Partition解决</h4>
+<pre><code>Attribute Partition的作用：
+├── 根据属性值分组
+├── 相同属性值的点分为一组
+├── 每组生成一个独立的PCGPoint Data
+└── 增加PCGPoint Data的数量
+
+使用Index属性分组：
+├── 每个点的Index不同
+├── 分组后每个点独立
+├── PCGPoint Data数量 = 点的数量
+└── Loop执行次数 = 点的数量
+</code></pre>
+<p><strong>完整流程</strong>：</p>
+<pre><code>Surface Sampler 
+    → Attribute Partition (按Index)
+        → Loop
+            → 循环处理每个点
+</code></pre>
+<hr />
+<h2 id="第十三章-自定义节点开发">第十三章 自定义节点开发</h2>
+<h3 id="131-为什么需要自定义节点">13.1 为什么需要自定义节点</h3>
+<pre><code>官方节点的局限：
+├── 无法满足所有特殊需求
+├── 复杂逻辑难以用节点组合实现
+└── 性能关键部分需要优化
+
+自定义节点的优势：
+├── 完全控制处理逻辑
+├── 可以访问UE的完整API
+├── 性能优化空间大
+└── 支持复杂的数据结构
+</code></pre>
+<h3 id="132-创建自定义节点类">13.2 创建自定义节点类</h3>
+<h4 id="1321-创建蓝图类">13.2.1 创建蓝图类</h4>
+<p><img src="media/a0098c6aaaa3ab4a10d6.webp" width="1072" height="886" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>步骤：
+1. Content Browser右键
+2. Blueprint Class
+3. 选择父类：PCGBlueprintElement
+4. 命名并保存
+</code></pre>
+<h4 id="1322-设置输入输出">13.2.2 设置输入输出</h4>
+<p><img src="media/e42f389c55ac88c13ed8.webp" width="1540" height="1026" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>在Class Default中配置：
+Input Pins：
+├── Label：参数名称
+├── Allowed Types：数据类型
+├── Allow Multiple：允许多连接
+└── Optional：是否可选
+
+Output Pins：
+├── Label：输出名称
+├── Allowed Types：数据类型
+└── Description：描述
+</code></pre>
+<h3 id="133-重写execute函数">13.3 重写Execute函数</h3>
+<h4 id="1331-选择重写的函数">13.3.1 选择重写的函数</h4>
+<p><img src="media/28372d5a98b8525179a5.webp" width="1540" height="553" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>可重写的函数：
+├── ExecuteWithContext：最常用
+│   └── 执行主要逻辑
+├── Execute：基础执行函数
+│   └── 不带上下文信息
+├── CanExecute：判断是否可以执行
+│   └── 用于条件检查
+└── GetAdditionalCrcData：提供额外的CRC数据
+    └── 用于缓存验证
+</code></pre>
+<h4 id="1332-获取输入参数">13.3.2 获取输入参数</h4>
+<p><img src="media/b321e834103e699a30d0.webp" width="1540" height="242" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>标准流程：
+1. 获取输入参数名称列表
+   └── Custom Input Labels节点
+   └── 返回配置的所有Input Pin Label
+
+2. 根据名称获取输入数据
+   └── Get Inputs By Pin节点
+   └── In Pin Label：参数名称
+   └── 返回：PCGTaggedData数组
+
+3. 处理每个数据元素
+   └── 遍历PCGTaggedData数组
+   └── 从中提取Data
+   └── 转换为实际类型（如PCGPointData）
+</code></pre>
+<p><strong>数据类型转换</strong>：</p>
+<pre><code>常用数据类型：
+├── UPCGPointData：点数据
+├── UPCGSpatialData：空间数据
+├── UPCGAttributeSet：属性集
+└── UPCGCompositeData：复合数据
+
+转换示例：
+PCGTaggedData → Get Data → Cast to PCGPointData
+</code></pre>
+<h3 id="134-暴露变量方式">13.4 暴露变量方式</h3>
+<h4 id="1341-简单参数传递">13.4.1 简单参数传递</h4>
+<p><img src="media/91bf8980b7eadfab3714.webp" width="883" height="561" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>暴露变量的方式：
+├── 在蓝图中创建变量
+├── 设置为Instance Editable（眼睛图标）
+├── 在调用节点时直接设置值
+└── 不需要通过Input Pin传递
+
+限制：
+├── 只能传递简单类型
+│   ├── Bool、Float、Integer
+│   ├── Vector、Rotator
+│   ├── String、Name
+│   └── Struct
+├── 不能传递复杂类型
+│   ├── Array、Map、Set
+│   └── Object引用
+└── 只适用于可选参数
+</code></pre>
+<h3 id="135-返回结果">13.5 返回结果</h3>
+<p><img src="media/3c34cf1a8c62142d8055.webp" width="765" height="971" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>返回数据的封装流程：
+1. 创建输出数据
+   └── 如：创建新的PCGPointData
+
+2. 封装为PCGTaggedData
+   └── Data字段：设置输出数据
+   └── Pin字段：输出端口名称（多输出时必需）
+
+3. 封装为数组
+   └── 创建TArray&lt;FPCGTaggedData&gt;
+   └── 添加所有输出数据
+
+4. 封装为PCGDataCollection
+   └── TaggedData字段：设置数组
+
+5. 返回PCGDataCollection
+</code></pre>
+<h3 id="136-调用自定义节点">13.6 调用自定义节点</h3>
+<h4 id="1361-execute-blueprint节点">13.6.1 Execute Blueprint节点</h4>
+<p><img src="media/005002ef6f25a47da12c.webp" width="1269" height="563" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code>调用步骤：
+1. 在PCG Graph中右键
+2. 搜索&quot;Execute Blueprint&quot;
+3. 创建Execute Blueprint节点
+4. 在Blueprint Element中选择自定义节点类
+5. 连接输入参数
+6. 设置暴露变量（如果有）
+7. 使用输出结果
+</code></pre>
+<h4 id="1362-参数传递对比">13.6.2 参数传递对比</h4>
+<pre><code>两种参数传递方式：
+
+Input Pin方式：
+├── 优点：
+│   ├── 支持复杂数据类型
+│   ├── 可以连接其他节点的输出
+│   └── 数据流清晰
+├── 缺点：
+│   └── 配置相对复杂
+└── 适用：
+    ├── 必需参数
+    └── 复杂数据类型
+
+暴露变量方式：
+├── 优点：
+│   ├── 配置简单
+│   ├── 直接在Details面板设置
+│   └── 不需要额外节点
+├── 缺点：
+│   ├── 只支持简单类型
+│   └── 不能动态变化
+└── 适用：
+    └── 可选参数
+    └── 固定配置
+</code></pre>
+<hr />
+<h2 id="第十四章-性能优化建议">第十四章 性能优化建议</h2>
+<h3 id="141-生成时机选择">14.1 生成时机选择</h3>
+<pre><code>编辑器模式：
+├── Generate on Load：开发阶段便于实时预览
+└── Generate on Demand：生产环境减少不必要的生成
+
+运行时模式：
+├── 避免频繁重新生成
+├── 使用Generate on Demand控制时机
+└── 考虑预生成 + 运行时组合的策略
+</code></pre>
+<h3 id="142-节点优化">14.2 节点优化</h3>
+<pre><code>减少节点数量：
+├── 合并相似操作
+├── 使用Subgraph封装复杂逻辑
+└── 删除不必要的中间节点
+
+优化采样密度：
+├── 根据实际需求调整采样间隔
+├── 远处降低密度
+└── 使用LOD系统分级生成
+
+合理使用Filter：
+├── 尽早过滤不需要的点
+├── 减少后续节点处理的数据量
+└── 使用Density属性而非额外属性
+</code></pre>
+<h3 id="143-内存管理">14.3 内存管理</h3>
+<pre><code>HISM优势利用：
+├── 相同Mesh自动合并为HISM
+├── 减少Draw Call
+└── 提高运行时性能
+
+资产引用：
+├── 避免加载过多不同Mesh
+├── 使用Weighted Meshes控制多样性
+└── 考虑运行时加载大型资产
+</code></pre>
+<hr />
+<h2 id="第十五章-总结与进阶学习">第十五章 总结与进阶学习</h2>
+<h3 id="151-核心知识点回顾">15.1 核心知识点回顾</h3>
+<p><strong>PCG基础流程</strong>：</p>
+<pre><code>数据获取 → 采样处理 → 数据变换 → 内容生成
+</code></pre>
+<p><strong>关键概念</strong>：</p>
+<pre><code>数据类型：
+├── Point：点数据（位置、旋转、缩放、密度）
+├── Spatial：空间数据（表面、体积）
+├── Attribute Set：属性集
+└── Composite：复合数据
+
+节点分类：
+├── Spatial：数据获取
+├── Sampler：采样处理
+├── Point Ops：点操作
+├── Filter：过滤筛选
+└── Metadata Ops：元数据操作
+
+高级功能：
+├── Subgraph：模块化复用
+├── Loop：循环处理
+├── Level Instance：模板生成
+├── Data Table：数据驱动
+└── 自定义节点：扩展功能
+</code></pre>
+<h3 id="152-学习路径建议">15.2 学习路径建议</h3>
+<p><strong>入门阶段</strong>：</p>
+<pre><code>1. 熟悉基本节点
+   └── Surface Sampler、Transform Points、Static Mesh Spawner
+
+2. 掌握调试工具
+   └── Debug、Inspect
+
+3. 理解数据流
+   └── 点数据的传递和变换
+</code></pre>
+<p><strong>进阶阶段</strong>：</p>
+<pre><code>1. 学习参数传递
+   └── PCG Parameters、Actor Property
+
+2. 掌握Subgraph
+   └── 模块化、复用
+
+3. 实践Level Instance
+   └── 模板生成、多样化处理
+</code></pre>
+<p><strong>高级阶段</strong>：</p>
+<pre><code>1. 深入自定义节点
+   └── C++、Blueprint实现
+
+2. 性能优化
+   └── HISM、LOD、分级生成
+
+3. 集成其他系统
+   └── 与Gameplay系统集成
+</code></pre>
+<h3 id="153-实践建议">15.3 实践建议</h3>
+<pre><code>多做试验：
+├── 每个节点都尝试使用
+├── 观察不同参数的效果
+└── 建立自己的节点知识库
+
+从简单到复杂：
+├── 先实现基础功能
+├── 逐步添加细节和变化
+└── 避免一开始就追求复杂效果
+
+性能意识：
+├── 关注生成时间
+├── 监控内存占用
+└── 使用Profile工具分析
+</code></pre>
+<h3 id="154-参考资源">15.4 参考资源</h3>
+<p><strong>官方文档</strong>：</p>
+<pre><code>UE官方文档 - Procedural Content Generation Framework Node Reference
+https://dev.epicgames.com/documentation/en-us/unreal-engine/procedural-content-generation-framework-node-reference-in-unreal-engine
+</code></pre>
+<p><strong>学习建议</strong>：</p>
+<pre><code>├── 阅读官方示例
+├── 参与社区讨论
+├── 观看视频教程
+└── 实践实际项目
+</code></pre>
+<hr />
+<p>本文系统性地介绍了PCG的基础知识和核心功能，读者按照文中内容实践，相信能够快速入门。PCG内容非常丰富，本文仅涵盖了基础部分，剩余内容需要读者通过不断的试验和实践来掌握。随着经验的积累，您将能够开发出复杂而高效的程序化生成系统，大幅提升游戏内容创作效率。</p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#ue5-pcg基础教程">UE5 PCG基础教程</a></li>
+<li><a href="#导语">导语</a></li>
+<li><a href="#第一章-pcg整体概述">第一章 PCG整体概述</a></li>
+<li><a href="#第二章-pcg快速入门">第二章 PCG快速入门</a></li>
+<li><a href="#第三章-pcg节点详解">第三章 PCG节点详解</a></li>
+<li><a href="#第四章-调试与优化">第四章 调试与优化</a></li>
+<li><a href="#第五章-pcg与actor绑定">第五章 PCG与Actor绑定</a></li>
+<li><a href="#第六章-指定区域生成">第六章 指定区域生成</a></li>
+<li><a href="#第七章-参数传递">第七章 参数传递</a></li>
+<li><a href="#第八章-named-reroute优化">第八章 Named Reroute优化</a></li>
+<li><a href="#第九章-level-instance应用">第九章 Level Instance应用</a></li>
+<li><a href="#第十章-data-table集成">第十章 Data Table集成</a></li>
+<li><a href="#第十一章-subgraph模块化">第十一章 Subgraph模块化</a></li>
+<li><a href="#第十二章-loop循环处理">第十二章 Loop循环处理</a></li>
+<li><a href="#第十三章-自定义节点开发">第十三章 自定义节点开发</a></li>
+<li><a href="#第十四章-性能优化建议">第十四章 性能优化建议</a></li>
+<li><a href="#第十五章-总结与进阶学习">第十五章 总结与进阶学习</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

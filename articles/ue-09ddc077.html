@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE移动同步分析：根运动 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE移动同步分析：根运动</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="认识根运动同步">认识根运动同步</h2>
+<p>在该系列首篇文章《UE移动同步分析：预测与回滚》中，我们重点探讨了第一人称角色（1P角色）预测与回滚机制下的移动同步原理。<a href="ue-23430e45.html" data-localized>UE移动同步分析：预测与回滚</a></p>
+<p>随后，在系列的第二篇《UE移动同步分析：3P角色的平滑》中，我们转向第三人称角色（3P角色），详细分析了内插平滑、外插预测等技术如何实现平滑移动表现。<a href="ue-3p-706361a7.html" data-localized>UE移动同步分析：3P角色的平滑</a></p>
+<p>至此，我们已经初步搭建起对Unreal Engine移动同步框架的理解，然而在实际的同步逻辑中，还存在一类特殊的位移形式——根运动（Root Motion），其核心机制在于<strong>在特定周期内直接向移动组件提供位移速度，完全绕过基于输入与物理的速度模拟过程</strong>。基于该机制，根运动的同步逻辑与常规的基于输入与物理的速度模拟存在结构性差异：</p>
+<ol>
+<li><strong>驱动方式本质不同</strong>：根运动直接提供速度，而非通过输入与物理模拟计算得出。同步机制必须准确捕获并传递这些外部生成的速度序列。</li>
+<li><strong>时序与状态强耦合</strong>：根运动通常与动画状态或技能逻辑绑定，其生效周期、速度曲线都需要在客户端与服务器之间严格同步，否则会导致动画或技能表现与位移脱节。</li>
+<li><strong>1P修正重播与3P复制预测面临特殊挑战</strong>：客户端收到服务器状态后对速度序列的偏差进行整体性重校准，而非简单覆盖当前速度值。这要求同步系统能追溯并重建速度序列的完整时间线，而不仅是同步离散的时间点状态。</li>
+</ol>
+<p>本文将作为系列第三篇，聚焦于<strong>根运动作同步</strong>这一主题，系统分析UE移动同步框架中根运动的产生、提交与同步机制。我们将深入探讨动画根运动与根运动源根运动的速度提取流程，阐述其如何在网络环境下实现速度数据的可靠同步，并说明在预测-回滚与平滑插值的既有体系下，如何确保这类直接驱动式位移在多玩家场景中的逻辑一致性与视觉流畅性。</p>
+<h2 id="动画根运动与根运动源根运动">动画根运动与根运动源根运动</h2>
+<p>在UE框架中，<strong>根运动</strong>作为一个广义的速度序列概念，主要包含两大来源：</p>
+<ul>
+<li><strong>动画根运动</strong>：从动画序列中提取前后帧的根关节差量，将其转换为每帧的速度。</li>
+<li><strong>根运动源根运动</strong>：通过RootMotionSource及其派生类，以程序化方式生成速度。</li>
+</ul>
+<p><img src="media/702d5a3edbfb0e420cfd.webp" width="1540" height="934" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>动画根运动和根运动源根运动都直接向移动组件提供速度，但来源不同。</p>
+<p>动画根运动的提取流程是“移动驱动、动画产出、移动消耗”。移动组件检测到需要根运动（如正在播放带根运动动画）后，驱动动画系统生成根运动数据然后提取，作为速度直接应用。这种根运动会严格匹配动画表现。</p>
+<p>根运动源根运动的提取则在移动系统内部闭环。外部逻辑（如技能系统）创建根运动源并注入到移动组件，移动组件每帧主动计算这些源产生的速度，整合后直接驱动角色位移。这种根运动更加灵活，适合程序化位移效果。</p>
+<h2 id="根运动的同步原理">根运动的同步原理</h2>
+<p>UE的移动同步是基于RPC和属性复制的状态同步，其核心是主控先行、权威校验，主控角色和权威角色结果的一致性依赖于输入和移动执行环境的一致性，而模拟角色则是通过属性复制来做到与权威角色的视觉同步。</p>
+<p>根运动同步也严格遵循这一原理：三端（客户端主控、服务器权威、客户端模拟）<strong>各自在本地的移动执行环境中，根据同步的触发条件注入相同的根运动</strong>（动画根运动或根运动源根运动），随后<strong>各端独立执行提取和应用过程，从而得到相似的位移结果</strong>。</p>
+<p>具体而言，如流程图所示，这一过程发生在移动组件的每帧更新循环中——首先在“移动执行”阶段提取根运动数据，然后在紧随其后的“物理解算”阶段将其应用于角色位移。</p>
+<p><img src="media/f199e7da77ccc2bf2415.webp" width="1540" height="1169" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="基于本地移动包的修正与重播">基于「本地移动包」的修正与重播</h2>
+<p>根运动阶段的移动结果校验并不会特殊处理，依旧是基于<strong>位置</strong>和<strong>移动模式</strong>，若客户端位置（传过来的位置并不会直接用，而是会经过一系列处理）与服务端<strong>位置差量小于一定阈值</strong>且<strong>移动模式一致</strong>，则校验成功；反之，则校验失败；</p>
+<p><img src="media/eb7c60e8637469610ce0.webp" width="728" height="643" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>校验结果会填充权威角色根运动状态，客户端主控角色在处理校验结果包时会触发修正与重播。</p>
+<h2 id="动画根运动修正与重播">动画根运动修正与重播</h2>
+<p>在<strong>修正阶段</strong>，首先进行位置和朝向的校正，以对齐服务器权威状态；随后刷新相关的Montage实例进度，确保动画播放进度与逻辑状态一致；最后<strong>标记动画根运动需重播</strong>用以在后续的重播阶段触发动画根运动重播。</p>
+<p>进入<strong>重播阶段</strong>后，若以<strong>标记动画根运动需重播，</strong> 会进行动画根运动提取，但此提取<strong>不会直接驱动动画系统</strong>，而是仅用于模拟驱动当前Montage实例；接着，提取后的根运动数据将重新进入标准的<strong>移动执行</strong>流程，最终影响角色的位移。</p>
+<p><img src="media/52e3ef40854c464134c8.webp" width="908" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="根运动源根运动修正与重播">根运动源根运动修正与重播</h2>
+<p>在<strong>修正阶段</strong>，与动画根运动修正一样首先进行位置和朝向的校正，接着执行<strong>本端根运动源组与远端权威源组的匹配映射</strong>，随后标记根运动源根运动需重播用以在后续的重播阶段触发根运动源根运动重播。</p>
+<p>在<strong>重播阶段</strong>，本端根运动源会首先同步远端根运动源的内部状态（如播放进度、重要数据等），接着基于同步后的状态进行根运动提取，提取后的根运动数据将重新进入标准的<strong>移动执行</strong>流程，最终影响角色的位移。</p>
+<p><img src="media/a66b2cb3d5946155542a.webp" width="919" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="基于根运动复制队列的模拟预测">基于「根运动复制队列」的模拟预测</h2>
+<h2 id="复制">复制</h2>
+<p>在服务器的属性收集阶段，根运动复制属性对象会被填充并准备同步；当该属性生效并用于更新客户端模拟角色的位置时，其他用于位置更新与平滑处理的复制属性将失效，以确保根运动位移的权威性；客户端模拟角色在接收到根运动复制属性对象后，会将其塞入队列中，供后续的外插预测与平滑计算使用。</p>
+<p><img src="media/611b8426d68037613209.webp" width="1540" height="1137" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="外插预测与平滑">外插预测与平滑</h2>
+<p>在根运动期间，模拟角色的位移主要由根运动的预测与平滑处理机制接管。具体分为两种类型进行处理：</p>
+<ol>
+<li><strong>动画根运动</strong>：模拟角色首先执行本端根运动的提取与应用，然后对比远端状态，基于产生的差量进行补充移动执行，以实现本端与远端的一致性。</li>
+<li><strong>根运动源根运动</strong>：模拟角色先进行<strong>本端根运动源组与远端权威源组的匹配映射</strong>，接着同步远端根运动源的状态，最后再进行移动执行，从而确保位移与权威源一致。</li>
+</ol>
+<p>有一点需要注意的是：动画根运动的差量补充移动执行和根运动源根运动的预测执行都会先进行还原操作，以保证执行点的一致性。</p>
+<p><img src="media/9f3f403d9a195302893b.webp" width="828" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="总结">总结</h2>
+<p>至此，我们完成了对UE移动同步框架中根运动（Root Motion）机制的深度剖析。无论是通过Montage驱动的动画根运动，还是程序化生成的根运动源，系统都通过一套严密的“提取-执行-校验-修正”闭环，保证了多端位移的一致性。</p>
+<p>随着本文的结束，我们的《UE移动同步分析》系列也画上了句号。从1P的预测回滚到3P的平滑插值，再到根运动的特殊处理，希望这套完整的知识体系能为您在处理复杂的网络移动逻辑时提供清晰的指引，助您打造出更加流畅、稳定的联机游戏体验。</p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#认识根运动同步">认识根运动同步</a></li>
+<li><a href="#动画根运动与根运动源根运动">动画根运动与根运动源根运动</a></li>
+<li><a href="#根运动的同步原理">根运动的同步原理</a></li>
+<li><a href="#基于本地移动包的修正与重播">基于「本地移动包」的修正与重播</a></li>
+<li><a href="#动画根运动修正与重播">动画根运动修正与重播</a></li>
+<li><a href="#根运动源根运动修正与重播">根运动源根运动修正与重播</a></li>
+<li><a href="#基于根运动复制队列的模拟预测">基于「根运动复制队列」的模拟预测</a></li>
+<li><a href="#复制">复制</a></li>
+<li><a href="#外插预测与平滑">外插预测与平滑</a></li>
+<li><a href="#总结">总结</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

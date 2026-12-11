@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5 PCG基础教程 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5 PCG基础教程</h1></header>
+      <div class="article-shell single">
+        <article class="prose original" lang="zh-CN"><p>丨 导语 PCG是UE5.2中引入的程序化生成工具，创作者通过该工具可以快速生成大量内容，大大的提高了创作效率。本文讲述了PCG的基础教程，读者通过本教程可以快速熟悉PCG的基本使用方式，并为掌握PCG高级功能打下基础。</p>
+<h3 id="整体概述"><strong>整体概述</strong></h3>
+<p>PCG 是UE5.2中引入的程序化生成工具，基于节点的工作流，开发者可以通过可视化的编程方式快速创建复杂的场景，主要优点有以下几种：</p>
+<p>● 快速迭代：通过PCG可以快速生成、修改内容，可以实时看到生成效果，方便快速调整；</p>
+<p>● 高效复用：可以把PCG规则封装为Subgraph，在需要的地方直接调用，方便规则复用；</p>
+<p>● 性能高效：PCG生成时使用多线程，生成速度较快，且生成后的内容为HISM，运行时性能较好。</p>
+<h3 id="简单示例">简单示例</h3>
+<p>首先我们通过一个简单示例来认识PCG：</p>
+<p>1.  新建一个带Landscape的地图，之所以要有Landscape是因为示例PCG需要采集Landscape数据，然后生成物件：</p>
+<p><img src="media/cb4f5eacaa88a335a56f.webp" width="901" height="769" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="2">
+<li>在Content Browser中右键，搜索PCG，选择PCG Graph创建一个空白PCG Graph。如果搜索不到说明没有打开PCG插件，在Plugin中搜索PCG，然后把对应的插件（不同UE版本PCG插件数量不同，UE版本越高插件数量越多）全部勾上，重启编辑器，再重复上述步骤：</li>
+<li></li>
+</ol>
+<p><img src="media/56ef04e2620adebeda44.webp" width="540" height="478" loading="lazy" decoding="async" alt="文章配图">
+<img src="media/7a8672ea87b319080df6.webp" width="1540" height="606" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>3.  打开新创建的PCG Graph之后可以像编辑材质那样通过右键搜索节点：</p>
+<p><img src="media/71634edef15b34f25785.webp" width="824" height="270" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>4.  通过上面的方法，我们可以创建如下节点，并把它们连接起来，这样我们就得到了一个最基础的PCG Graph：</p>
+<p><img src="media/b4c192f7371e6bec347c.webp" width="1540" height="325" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>各个节点的功能如下：</p>
+<p>● Get Landscape Data：获取Landscape数据；</p>
+<p>● Surface Sampler：对传入的数据进行采样，这里就是对Landscape数据进行采样，采样后的数据是一个个点；</p>
+<p>● Transform Points：对传入的数据进行变换，包括平移、旋转、缩放，这里就是对采样获取的点进行变换；</p>
+<p>● Static Mesh Spawner：对于传入的每一个数据，使用其位置、旋转、缩放生成Static Mesh。</p>
+<p>由此可知上述PCG Graph的功能是：对Landscape进行采样，然后做一下变换，最后生成Static Mesh。</p>
+<p>5.  第4步中只是创建了节点，并没有配置节点需要的参数，如Transform Points节点默认情况下不会对数据做任何变换，如果我们需要对数据进行平移、旋转、缩放，则需要选中Transform Points节点，然后在Details面板中调整对应的参数，如下所示；Static Mesh Spawner节点默认情况下同样不会生成任何Static Mesh，我们需要配置生成的Static Mesh，如下所示。同样的，对于其他任何节点，我们都可以在Details面板中调整其参数。有时候我们期望部分参数不是在Details面板中写死的，而是可以动态变化的，这样的功能也是可以做到的，后面会讲述。
+<img src="media/58459c47cf1f877b9338.webp" width="1113" height="1214" loading="lazy" decoding="async" alt="文章配图"><img src="media/ff99783dbce15be623b7.webp" width="1117" height="1206" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>6.  通过前面五个步骤，我们已经创建了一个PCG Graph，现在我们只要把这个Graph拖到第一步创建的空地图中（需要放在地面上，否则离地面太远Volume和地面没有交集则不会生成内容），应该就可以看到生成的效果了，至此我们完成了一个最基本的PCG Graph的创建。</p>
+<p><img src="media/324f6bf00edd98179cec.webp" width="1540" height="898" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>通过上面的步骤，可以知道PCG Graph的基本流程如下：</p>
+<p>● 获取数据</p>
+<p>● 对数据进行采样</p>
+<p>● 对采样获取的点进行变换</p>
+<p>● 生成Static Mesh</p>
+<p>事实上，PCG Graph的流程确实基本如此，不同的是获取的数据类型可能不同，采样的方式可能不同，数据变换的方式可能不同，生成的Static Mesh可能不同，但主要流程基本相同。</p>
+<h3 id="节点功能">节点功能</h3>
+<p>PCG官方提供了大量节点供我们使用，当我们在实现一个功能时，优先考虑使用官方节点，当官方节点无法满足要求时再考虑使用自定义节点，这里根据功能分类列出了一些常用的节点，完整节点列表可以参考<a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/procedural-content-generation-framework-node-reference-in-unreal-engine">UE官方文档</a>，部分节点的功能描述可能较难理解，需要多做试验测试才能明白其具体的功能。</p>
+<p><strong>Spatial类节点</strong></p>
+<p>● Get Landscape Data：获取Landscape数据，供后面的采样节点使用</p>
+<p>● Get Spline Data：获取Spline数据，供后面采样节点使用</p>
+<p>● Projection：把输入数据投影到表面</p>
+<p><strong>Sampler类节点</strong></p>
+<p>● Surface Sampler：对表面数据进行采样，最常用的即为对Landscape Data采样</p>
+<p>● Spline Sampler：对Spline数据进行采样</p>
+<p><strong>Point Ops类节点</strong></p>
+<p>● Transform Points：对传入的点进行变换</p>
+<p>● Bounds Modifier：调整传入的点的边界大小</p>
+<p><strong>Filter类节点</strong></p>
+<p>● Attribute Filter：根据数据的某个属性过滤满足条件的数据</p>
+<p>● Point Filter：根据点的某个属性过滤满足条件的点</p>
+<p>● Self Pruning：对于空间上相互重叠的多个点，去除重叠的点，只保留一个</p>
+<p><strong>Metadata Ops类节点</strong></p>
+<p>● Add Attribute：对于传入的数据增加一个属性</p>
+<p>● Create Attribute：创建一个属性，一般是作为其他节点参数使用</p>
+<p>● Attribute Noise：对于传入的数据，把目标属性设置为一个随机值</p>
+<p>● Attribute Partition：根据目标属性进行分组，属性值相同的为一组</p>
+<h3 id="调试方法">调试方法</h3>
+<p>在开发中，经常会遇到各种问题，PCG提供了Debug、Inspect两种工具辅助排查问题，极大的提高了问题排查速度。</p>
+<p>当生成效果不是预期的效果时，可以先把Spawner节点禁用，然后在之前的节点上打开Debug，这样即可预览经过该节点之后的生成效果，方便排查是哪一步出错，如下图所示是禁用Spawner节点、打开Debug节点之后的效果，每个立方体表示一个点，立方体的颜色表示点的Density属性的值，黑色为0，白色为1，其他颜色是0到1之间的值，Density属性是点的一个固有属性，常用于过滤点。
+<img src="media/d615d8a5003967c56615.webp" width="775" height="354" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/7ca5b5a63b73b8c2405a.webp" width="1216" height="389" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/0ad89ee9a4fbca3768de.webp" width="1462" height="733" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>如果想要查看经过某个节点之后的数据值，也可以在该节点打开Inspect，这样就可以看到该节点的输入和输出，方便排查问题：</p>
+<p><img src="media/f30637b5a31a9f956571.webp" width="738" height="495" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/5150cc66810ca7072ccd.webp" width="1540" height="388" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>需要注意的是，在Debug时，一定要在PCG Graph界面选中对应的Graph Instance，否则是不会显示Debug的点和数据的，当Level中有多个Graph Instance时，这里也会有多个，调试时选中需要调试的Instance即可。对于偶尔数据不刷新的情况，可以在选中Instance后，点击Force Regen按钮强制刷新数据：</p>
+<p><img src="media/2b56d51ff2f8f1f45f7f.webp" width="1540" height="1128" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="绑定actor">绑定Actor</h3>
+<p>在上述示例中，我们是直接把PCG Graph拖到Level中的，在拖进Level时，Editor帮我们生成了一个PCGVolume的Actor，然后把PCG Graph绑定到了这个Actor，那么我们能不能直接把PCG Graph绑定到一个Actor上呢？答案是可以的，我们只需要为Actor添加一个PCGComponent，然后在PCGComponent中指定需要绑定的PCG Graph即可，如下所示，同时我们还可以指定生成时机，Generate on Load表示Spawn Actor时生成，Generate on Demand表示调用生成接口时生成，Generate at Runtime表示在运行游戏时生成：</p>
+<p><img src="media/091f27e56ce3e77fb296.webp" width="1540" height="552" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="指定区域">指定区域</h3>
+<p>同样在示例中，PCG Graph是在Volume圈定的范围内生成的，Volume只能圈定矩形区域，那我们能不能在任意形状的区域内生成呢？答案也是可以的，但我们需要一个Spline来圈定范围，通常是SplineComponent，这个SplineComponent即可以和PCGComponent在同一个Actor中，也可以在不同的Actor中，只需要在Get Spline Data节点中设置好参数即可。首先在上述Actor的基础上继续添加SplineComponent并设置好初始形状，如下：</p>
+<p><img src="media/b67688d5e16ce633ad17.webp" width="1540" height="574" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>修改PCG Graph，获取Spline数据，然后对Spline数据采样，最后生成Static Mesh：</p>
+<p><img src="media/d1677d2933ff40048951.webp" width="1540" height="290" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>Get Spline Data节点需要按照如下方式配置，其中Actor Filter选项配置如何选择Actor，Self表示选择PCGComponent所属的Actor，如果该Actor有多个Spline，可以通过下面的Component Selection选项配置Component的筛选方式，最常用的即为Tag，如果不配置则使用所有的SplineComponent：</p>
+<p><img src="media/db383a521b0efb1b12cf.webp" width="985" height="515" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>当PCGComponent和SplineComponent不属于同一个Actor时，可以通过Tag选择Actor，配置如下：</p>
+<p><img src="media/5173c3ae20e6667fe51a.webp" width="1034" height="595" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>Spline Sampler节点的Dimension参数用于配置是在Spline围成的区域内部采样，还是沿着Spline采样，On Interior表示在内部采样， On Spline表示沿着Spline采样；Interior Sample Spacing参数用于配置采样间隔。注意需要勾选最后的Unbounded，否则可能会只有几个点：</p>
+<p><img src="media/db41abe18824a65c1984.webp" width="1078" height="768" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>PCG Graph修改完成之后，把对应的Actor拖到Level中即可看到生成效果。</p>
+<p>内部采样效果：</p>
+<p><img src="media/d4813100a5d1637993eb.webp" width="1182" height="626" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>沿着Spline采样效果：</p>
+<p><img src="media/31eae76b600b41b9958b.webp" width="1182" height="807" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>上面是在平地的效果，当我们把Actor拖到地面有起伏的地方会发现部分Static Mesh被地面挡住了：</p>
+<p><img src="media/7e3167f8e615d027a3d2.webp" width="1306" height="878" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这是因为Spline圈出的区域是一个平面，采样的点都在同一个平面上，当地面有起伏时，部分点就会被遮挡，如果想要避免这种情况，需要使用Projection节点，把采样后的点投影到地面上，就可以避免这种情况：</p>
+<p><img src="media/a2f88339c44d752b529f.webp" width="1540" height="326" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/4ac34473339b617acc6d.webp" width="1086" height="588" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="参数传递">参数传递</h3>
+<p>在上一节中我们已经可以把PCG Graph绑定到Actor，但PCG Graph的内容都是写死的，比如Spline区域的采样间隔都是写死在Graph中的，能不能做到在运行时动态调整呢？这就要使用参数来解决了，PCG Graph支持通过PCG Parameters、Actor Property两种方式传递参数，下面分别介绍。</p>
+<p>● PCG Parameters</p>
+<p>在UE5.6版本以下，PCG Parameter可以在Graph Settings中添加，如下所示:</p>
+<p><img src="media/f575d952bbbba9e3bd75.webp" width="1540" height="736" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>在UE 5.6版本中，PCG Parameter从Graph Settings中独立出来了，但使用方式和之前没有区别。参数添加之后，可以通过Get参数名的方式获取参数，然后把参数连接至对应节点的输入参数即可，如下图所示，把SampleInterval连接至Spline Sampler的Interior Sample Spacing。这样我们只要在生成之前设置Graph的这个参数就可以动态改变采集距离。</p>
+<p><img src="media/e7925013f7c11700b9e1.webp" width="1540" height="1139" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>PCG Graph参数添加之后，还需要调整参数才能动态改变生成效果，有两种方式，一种是在编辑器中直接修改参数值：</p>
+<p><img src="media/89005ba56964145f9c02.webp" width="1540" height="733" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>另外一种是在蓝图中动态设置参数，通过这种方式可以在真正执行PCG Graph之前把参数设置为我们想要的值。在这种方式下，PCG Graph的触发模式就没有必要设置为Generate on Load，因为我们希望自己控制生成时机，而不是Actor生成之后马上执行生成逻辑，所以改成Generate on Demand更好。除了修改生成时机之外，我们还需要实现一个函数，当我们希望生成时，直接调用这个函数生成，同时我们还可以在函数中设置PCG Parameter，如下所示。这样当我们把蓝图拖入Level后，并不会执行生成逻辑，只有点击Generate函数之后才会生成，且PCG Parameter是我们在函数中设置的值。</p>
+<p><img src="media/2626cb993b26b17a91f7.webp" width="1540" height="512" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/6cad431140f3c51d6ee6.webp" width="1540" height="601" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>● Actor Property</p>
+<p>第二种传递参数的方式是直接在PCG Graph中获取Actor Property，这种方式可以直接使用Actor的属性做为参数，相对于第一种方式需要在PCG Graph添加参数，在蓝图中设置参数，更加方便，且支持的类型更加广泛，需要注意的是这种方式需要属性是公开的，即在c++中属性为VisibleAnywhere，在蓝图中需要打开属性后面的眼睛。如下图所示，Actor有一个属性Interval，且这个属性是公开的，这样我们就可以在PCG Graph中通过Get Actor Property节点直接获取这个属性值，PropertyName这里填属性名即可，需要注意的是这里属性名是支持多级属性的，多级属性之间使用'.'分隔，如我们希望获取一个struct中字段，struct在Actor中的名字是s，字段在struct中的名字是f，则PropertyName这里填s.f即可。</p>
+<p><img src="media/160313cc8d346bbad40b.webp" width="1540" height="960" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/070e412f723992affb03.webp" width="1540" height="514" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="named-reroute">Named Reroute</h3>
+<p>随着生成逻辑越来越复杂，部分节点的输出可能会被很多地方引用，如果一直使用连线的方式引用，会导致整个PCG Graph比较混乱，这个时候我们可以为这个节点的输出添加一个Named Reroute节点，在引用这个节点输出的地方直接使用reroute节点，不再需要连线，这样可以保持整个PCG Graph逻辑清晰易懂，如下所示，为Projection节点的输出添加一个Named Reroute节点，并命名为&quot;Spline Interior Points&quot;，这样在其他地方就可以通过&quot;Spline Interior Points&quot;这个Reroute节点引用Projection节点的输出，而不用把线连过去：</p>
+<p><img src="media/134320571e3e8daf0819.webp" width="1205" height="979" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="level-instance">Level Instance</h3>
+<p>PCG在随机生成大量重复性物件时非常方便，但有些时候我们希望可以生成一组已经摆好的物件，这个时候就需要使用Level Instance。简单来说，Level Instance就是我们先手动制作一些模版，然后使用PCG大量生成这些模版，同时在生成时，可以根据需要对模版内的物件进行微调。因为模版是手动制作的，效果会比较好，而生成时的微调又保证了生成的模版不是完全一样，这样可以在保证生成效果的同时又提高了多样性。</p>
+<p>● Level Instance制作</p>
+<p>如下图所示先手动摆放好模版，然后选中物件，右键选择Create Level Instance，Pivot Type选中Center Min Z，最后保存，这样就完成了Level Instance的制作。</p>
+<p><img src="media/5f351ff85760ecb90dec.webp" width="1422" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/02ed4f03a8fc4262bc4f.webp" width="792" height="391" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>● PCG使用Level Instance</p>
+<p>PCG无法直接使用Level Instance，需要先把Level Instance转换为PCG Data Asset，如下图所示，如果在生成PCG Data Asset后又修改了Level Instance，需要更新一下PCG Data Asset：</p>
+<p><img src="media/d62cffc3bc9d3fde1a11.webp" width="1156" height="1359" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/c62739c7e5094a1d786b.webp" width="1285" height="1257" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>PCG Graph中选择Load PCG Data Asset节点，并指定刚才创建的PCG Data Asset，这个节点会把Level Instance中的Static Mesh转换为点数据，再通过Copy Points节点，把这些点复制到采样得到点，最后通过Static Mesh Spawner生成Static Mesh，最后就达到了生成模版的目的。注意Static Mesh Spawner节点需要配置Mesh Selector属性，如下所示，其中PCGMeshSelectorByAttribute表示通过属性选择Mesh，Attribute Name表示选择Mesh时使用的属性名。</p>
+<p><img src="media/02b0ff52236b52899ce9.webp" width="1540" height="920" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/201d4be5b21ff7a66460.webp" width="1540" height="734" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>上面只是把模版重复生成了多次，每次生成时并没有什么变化，如果我们希望树木的大小随机变化一些，但树木下面的花草保持不变，需要如何处理呢？从上图Inspect的数据可以看到，Load PCG Data Asset输出的是几行数据，每一行对应Level Instance中一个Static Mesh。如果我们想单独处理一个Static Mesh，就需要把对应的数据过滤出来，这就需要在Level Instance中对对应的Static Mesh加上Tag，如下所示，我们在Level Instance中为树木加上了对应的Tag：</p>
+<p><img src="media/9a14c0b048de8d597ed5.webp" width="1540" height="810" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>更新PCG Data Asset之后，再次Inspect Load PCG Data Asset节点，可以看到节点输出的数据多了一列Tree，这一列只有我们加了Tree这个Tag对应的那一行数据是true，其他都是false，这样我们就可以在生成Static Mesh之前筛选出对应的数据，然后做一些变换，最后就可以生成一些随机变化的效果：</p>
+<p><img src="media/af6b72b84f755c3051ed.webp" width="1189" height="354" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/ba1e8793705a8fb8a48c.webp" width="1540" height="486" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/282e8c21b134f975d346.webp" width="1540" height="674" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>如上图所示，把模板的树木过滤出来，然后做了一些大小和旋转的变化，最后生成出来的树木多样性好很多。</p>
+<h3 id="data-table">Data Table</h3>
+<p>PCG还可以通过Load Data Table节点直接加载Data Table，如下所示，我们定义了一个Struct，并依此创建了一个Data Table，然后通过Load Data Table节点把Data Table加载进来，后面就可以通过节点对加载进来的数据进行处理。Load Data Table节点的输出类型既可以是Points，也可以是Attribute Set，可以根据需要选择，一般都是Attribute Set。关于Points和Attribute Set的区别，简单来说Points表示空间中的一个点，一定包含Position、Rotation、Scale、Seed这些属性，还可以根据需要动态添加一些属性，而Attribute Set是键值对集合，不一定包含Position、Rotation、Scale、Seed这些属性，Points包含Attribute Set：</p>
+<p><img src="media/e14dc4ed4f02e25fbe9b.webp" width="1307" height="564" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/0daa6f66ee3cdca6be10.webp" width="1540" height="252" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/8e1384b923583298c904.webp" width="1540" height="885" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="subgraph">Subgraph</h3>
+<p>当PCG Graph的逻辑越来越复杂需要拆分成不同Graph，或者有部分逻辑可以独立出来供其他Graph复用，这个时间就需要使用Subgraph。从资产类型上来说，PCG Graph和Subgraph没有任何区别，都是一个完整的PCG Graph Asset，这点在新建PCG Graph时就可以看出来，UE中并没有创建Subgraph的选项，两者之间的区别更多是在逻辑上，如下：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th></th>
+<th>Graph</th>
+<th>Subgraph</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本质</td>
+<td>独立的 PCG 生成流程</td>
+<td>嵌入到其他 Graph 中的子流程</td>
+</tr>
+<tr>
+<td>运行方式</td>
+<td>可以直接在关卡中运行</td>
+<td>需要被主 Graph 调用</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>定义完整的生成逻辑</td>
+<td>模块化、复用、简化主 Graph</td>
+</tr>
+<tr>
+<td>输入输出</td>
+<td>顶层输入输出</td>
+<td>通过 Subgraph Node 与主 Graph 交互</td>
+</tr>
+<tr>
+<td>复用性</td>
+<td>一般用于单个场景或关卡</td>
+<td>可在多个 Graph 中复用</td>
+</tr>
+</tbody>
+</table></div><p>创建一个Subgraph和普通的PCG Graph没有任何区别，只是需要在普通Graph创建完成之后，设置一下Graph的输入和输出，输入即为调用Subgraph需要的参数，输出即为Subgraph的执行结果。输入、输出参数分别在Input、Output节点设置，需要设置参数名称，使用方式（当前一般为Normal即可，Loop用于后面的循环），允许的数据类型，是否允许连接多个数据，以及参数可选参数还是必填参数。如下是一个最简单的Subgraph，它有两个输入参数，一个输出参数，它的逻辑就是对输入的点数据做一下简单的变换，然后返回：</p>
+<p><img src="media/dc42efdb5a8f6dc79bcb.webp" width="1540" height="431" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/3b96822f93ba13ffd8c4.webp" width="1200" height="972" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/ace8683b29b34be7a9da.webp" width="1055" height="492" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>PCG提供了Subgraph节点，可以用来调用Subgraph，调用的时候只需要在PCG Graph中创建一个Subgraph节点，然后在节点参数中指定要调用的Subgraph，最后连接好Subgraph的参数即可：</p>
+<p><img src="media/60ebcf7c99540a113e84.webp" width="1500" height="521" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="loop">Loop</h3>
+<p>Loop是一种特殊的Subgraph，它要求必须有一个参数的使用方式是Loop，然后会为这个参数的每个数据执行一次Subgraph的逻辑，相当于入参是一个数组，对每个数组元素执行一遍Subgraph逻辑，即实现了循环遍历的功能。</p>
+<p>如下图所示，输入参数Points的Usage为Loop，说明这个Graph是用于循环的，Graph的逻辑是对输入的点在Z轴上做平移，平移距离和点的索引成正比。Get Loop Index节点用于获取当前循环的索引，即当前是第几次循环。</p>
+<p><img src="media/eb786e5402ea599967c4.webp" width="1540" height="688" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>在Graph中通过Loop节点调用上述Subgraph，最终的生成效果如下所示，生成物件的Z坐标一直在递增：</p>
+<p><img src="media/39309fa55d114e6f0e8a.webp" width="1540" height="544" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/c2145f54f2f55fbfea5a.webp" width="1178" height="1187" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>需要注意的是，在调用Loop节点之前，这里又调用了Attribute Partition节点，对点数据根据Index属性进行了一次分组，之所以这样做的原因是Loop的循环次数是根据传入参数的元素个数确定的，在调用Attribute Partition节点之前，其实只有一个元素，如下所示，通过Inspect工具可以看到Attribute Partition节点的入参只有一个PCGPoint Data，虽然下面有很多行点数据，但这些点数据都是属于同一个PCGPoint Data，如果直接把它们做为参数去调用Loop，则循环只会执行一次，而且对这些点的变换都相同，是无法做到上图的效果的。在调用Attribute Partition节点之后，可以发现数据变成了多个PCGPoint Data，而每个PCGPoint Data只有一行点数据了，这样再调用Loop时，循环会执行多次，且每个点都会有不同的变换。</p>
+<p><img src="media/254d69bfe9a49241ec56.webp" width="1540" height="853" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/5b1f8bc87a19a7ad5b5e.webp" width="1420" height="1062" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="自定义节点">自定义节点</h3>
+<p>虽然PCG官方提供了很多节点，但也不能满足所有场景，这种情况下，我们就需要自定义节点来实现我们需要的功能。想要自定义一个PCG节点，我们需要创建一个蓝图类，并继承自PCGBlueprintElement类。</p>
+<p><img src="media/a0098c6aaaa3ab4a10d6.webp" width="1072" height="886" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>蓝图创建完成之后，需要在Class Default中设置一下输入和输出，输入、输出的参数和Subgraph相同：</p>
+<p><img src="media/e42f389c55ac88c13ed8.webp" width="1540" height="1026" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>输入、输出设置完成之后，需要根据需要重写几个函数，一般只要重写ExecuteWithContext就行了，这个函数就是调用自定义节点时执行的函数：</p>
+<p><img src="media/28372d5a98b8525179a5.webp" width="1540" height="553" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>在重写函数时，我们一般都需要获取输入参数，常用的方式如下：</p>
+<p>1.  通过Custom Input Labels节点获取输入参数名称列表，这里返回的参数名称其实就是Class Default中配置的Input Pins中的Lable，且顺序相同；</p>
+<p>2.  通过Get Inputs By Pin节点获取输入的数据，In Pin Lable传入参数名称即可，可以直接写死名称，也可以通过索引从第一步中返回的列表中获取；</p>
+<p>3.  Get Inputs By Pin节点返回的数据类型是PCGTaggedData的数组，如果需要处理每一个元素，则需要遍历这个数组，从数组元素中获取Data并转换为实际类型，然后再做处理。</p>
+<p><img src="media/b321e834103e699a30d0.webp" width="1540" height="242" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>需要注意的是，除了通过上面的方式传递输入参数，还可以通过暴露变量的方式传递，这种方式使用更加简单，但只能传递简单类型的数据，如Bool、Float、Vector、Struct等，不能传递复杂类型的数据，如Array、Map、Set等。如下所示，只要把变量设置为外部可见，这样在调用节点时就可以设置这些变量的值，从而达到传递参数的目的，但调用方也可以不去设置这些变量值，因而这种方式只适用于可选参数：</p>
+<p><img src="media/91bf8980b7eadfab3714.webp" width="883" height="561" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>在获取到输入参数之后，剩下的工作就是实现自定义的逻辑即可，最后需要把执行结果返回，这里需要按照下面的方式对数据进行封装，然后返回：</p>
+<p>1.  把要返回的数据封装为PCGTaggedData，一般就是赋值给Data字段就行，如果节点有多个输出参数，还需要在Pin字段填上对应的参数名称；</p>
+<p>2.  把PCGTaggedData封装为数组，然后赋值给PCGDataCollection；</p>
+<p>3.  最后返回PCGDataCollection。</p>
+<p><img src="media/3c34cf1a8c62142d8055.webp" width="765" height="971" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>自定义节点逻辑实现之后，可以在PCG Graph中通过Execute Blueprint节点调用，只需要在节点中指定要调用的自定义节点即可，然后传入合适的参数，如下所示，其中Base Points是在节点的Class Default中设置的参数，Scale UV、Material则是通过暴露变量的方式传递的参数，节点的输出则继续做为后续节点的输入使用：</p>
+<p><img src="media/005002ef6f25a47da12c.webp" width="1269" height="563" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="总结">总结</h3>
+<p>本文给出了PCG中的常用节点和使用方式，读者按照文中内容实践，相信能够很快入门。但PCG内容非常多，文中仅给出了很小的一部分，剩余内容需要读者多试验，多测试，很快就可以熟练掌握PCG。</p>
+</article>
+        
+      </div>
+    </main>
+</body>
+</html>

@@ -1,0 +1,1284 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>深入分析UE5的动画技术应用 - GameAnimationSample · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">深入分析UE5的动画技术应用 - GameAnimationSample</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><p>丨 导语 UE团队在5.3版本，正式推出了MotionMatching技术，并同时发布了一个纯蓝图的学习工程：GameAnimationSample，旨在为开发者展示UE5自己是如何使用MotionMatching技术的。经过了5.3-5.6四个版本的迭代，如今这个项目已经不再仅仅是展示MotionMatching技术，而是同时展示了一整套UE5的3C框架，包括动作、角色、相机、操控等等。本文将深入分析GameAnimationSample工程，来看看UE5自己是如何使用MotionMatching等动画技术的。</p>
+<h2 id="引言">引言</h2>
+<p>UE团队在5.3版本，正式推出了MotionMatching技术，并同时发布了一个纯蓝图的学习工程：GameAnimationSample，旨在为开发者展示UE5自己是如何使用MotionMatching技术的。经过了5.3-5.6四个版本的迭代，如今这个项目已经不再仅仅是展示MotionMatching技术，而是同时展示了一整套UE5的3C框架，包括动作、角色、相机、操控等等。</p>
+<p>在之前已经写过一篇文章《<a href="ue5-motionmatching-2190553b.html" data-localized>源码分析UE5的MotionMatching</a>》，从源码层面详细分析了UE5的MotionMatching技术的实现。本文将深入分析GameAnimationSample工程，来看看UE5自己是如何使用MotionMatching等动画技术的。</p>
+<p>本文分析的引擎版本是UE5.6.1。后文会将<code>GameAnimationSample</code>简称为<code>GASP</code>。</p>
+<h2 id="基本介绍">基本介绍</h2>
+<p>GASP项目中，动画蓝图是<code>ABP_SandboxCharacter</code>，而角色蓝图是<code>CBP_SandboxCharacter</code>。</p>
+<p>GASP项目在5.5版本之后，提供了两种Locomotion动作的输出方案，一种是<code>MotionMatching</code>，一种是<code>StateMachine</code>。</p>
+<p><code>MotionMatching</code>方案的大致流程，是利用Chooser，用一些基本的移动状态，来选出需要参与匹配的动作集（例如起步、停步、跳跃等），然后根据动作集配置的Channel正常进行匹配。</p>
+<p><code>StateMachine</code>方案的大致流程，则是利用Chooser，用更详细的状态，来分选出符合要求的动作。最后将符合要求的动作作为数组传递给MotionMatching节点，让其根据角色当前姿势匹配出一个最合适的动作。</p>
+<p>两种方案的具体步骤不同会在后文详述。不过由于两种方案的基本逻辑不同，会导致两种方案所需要的基本数据并不完全相同。</p>
+<h2 id="locomotion---motionmatching">Locomotion - MotionMatching</h2>
+<p>MotionMatching，顾名思义，动作匹配，是一种根据当前动作在数据库中查找最匹配的下一个动作的技术。其核心思想是将所有的动作按照采样率，拆分为不同的姿势Pose，并根据预先的定义，将每个Pose分解为不同的维度上的数据（例如位置、速度、未来轨迹等）。这样，动作问题就变成了一个纯数学问题，从多维数据矩阵中找到与当前数据最接近的那个姿势。</p>
+<p>传统的动作状态机，动画师需要根据玩家的输入或者当前的一些逻辑状态信息，来决定什么状态下使用什么动作，并自己使用BlendSpace、MotionWarping等技术来处理不同维度的动作的融合。当需要新增动作时，这个动作怎么用？何时用？都需要修改动画状态机，在某些时刻进行跳转。随着逻辑越来越复杂，需要的状态也会越来越多，状态机将不可避免地快速膨胀。</p>
+<p>而相比于动作状态机，MotionMatching的实质，是数据驱动。其需要的匹配特征已经包含在了动作数据本身之中。新增动作只需要将动作添加至参与匹配的数据库，就能自动将自己加入到可选动画中，动画师不再需要关心怎么用何时用！（其实也并不绝对）</p>
+<h2 id="motionmatching资源">MotionMatching资源</h2>
+<p>UE5官方对于MotionMatching的态度，并不是将所有动作一股脑全部丢进一个大而全的PSD中让其自行匹配，而是将其视为提升动作表现的方案，会非常注重动画师的主观意愿。这也从它设置了各种可以影响匹配查找结果的功能可以看出来（例如可以有多种手段来调整动画的CostBias，有多种手段来让某个时间段的动画参与或者不参与匹配等）。</p>
+<p>而角色在不同状态，例如起步、停步、转身、移动、跳跃，所需要进行匹配的维度是不一样的。正因如此，GASP项目中，角色处于不同状态时，会有不同的匹配逻辑。</p>
+<p>在UE5的框架中，<code>PoseSearchSchema</code>文件会负责定义哪些通道参与匹配的比较。这是UE5的MotionMatching方案中最重要的文件，会配置参与匹配的Channel。简单来说，FeatureChannel是一个配置向的概念。它从Feature的角度来定义参与动作匹配的维度，例如骨骼位置、角色速度、角色朝向等等。实际在定义域哪些维度参与匹配时，我们都是配置Channel，由每个Channel内部自行决定哪些维度参与匹配以及如何计算各个维度的值。一个Channel可能会包含多个SubChannel，方便统一进行配置。</p>
+<p><code>PoseSearchDatabase</code>文件则作为一个动作集，会将同一时刻参与匹配的动作包含在一个文件中，并关联一个<code>PoseSearchSchema</code>文件。</p>
+<h3 id="posesearchschema">PoseSearchSchema</h3>
+<p>GASP项目中，将角色的匹配逻辑分为了五种：正常移动（PSS_Default）、Idle状态（PSS_Idle）、跳跃（PSS_Jump）、停步（PSS_Stop）、翻越（PSS_Traversal）。我们这里先来看Locomotion动作用到的前四种。其详细的通道和权重用表格表示如下：</p>
+<ul>
+<li><strong>PSS_Default</strong></li>
+</ul>
+<p>这是默认的匹配定义，角色正常移动时会用这个定义进行匹配。</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>描述</th>
+<th>时间(s)</th>
+<th>权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>水平位置</td>
+<td>-0.05</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>水平速度</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平朝向</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平位置</td>
+<td>0.35</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平朝向</td>
+<td>0.35</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平速度</td>
+<td>0.7</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平位置</td>
+<td>0.7</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平朝向</td>
+<td>0.7</td>
+<td>1</td>
+</tr>
+<tr>
+<td>速度朝向</td>
+<td>1</td>
+<td>1.5</td>
+</tr>
+<tr>
+<td>左脚相对于右脚的位置</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>左脚速度</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>右脚速度</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>盆骨水平朝向</td>
+<td>0</td>
+<td>0.1</td>
+</tr>
+</tbody>
+</table></div><p><img src="media/3a65ae55b7e8c986fd3e.webp" width="1540" height="1078" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>（这里贴出PSS_Default文件的截图，后续不再截图，而是只用表格方式展示）</p>
+<p>这里为了匹配移动，轨迹的采样覆盖了完整的步态周期（脚跟触地-&gt;迈步-&gt;离地），并且速度朝向权重较高，确保运动方向与角色朝向一致，尽量避免滑步。</p>
+<ul>
+<li><strong>PSS_Idle</strong></li>
+</ul>
+<p>当角色处于Idle状态时，会用这个定义进行匹配。</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>描述</th>
+<th>时间(s)</th>
+<th>权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>水平位置</td>
+<td>-0.05</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>水平速度</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平朝向</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平位置</td>
+<td>0.35</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平朝向</td>
+<td>0.35</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平速度</td>
+<td>0.7</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平位置</td>
+<td>0.7</td>
+<td>1</td>
+</tr>
+<tr>
+<td>水平朝向</td>
+<td>0.7</td>
+<td>1</td>
+</tr>
+<tr>
+<td>左脚相对于右脚的位置</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>左脚速度</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>右脚速度</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>盆骨位置</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>盆骨旋转</td>
+<td>0</td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div><p>可以看到，相比于正常移动的定义，缺少了速度朝向和盆骨朝向的维度，因为Idle时角色不会移动，速度为0。而多了盆骨位置和盆骨旋转的维度，可以保证角色重心的稳定性，避免匹配到盆骨位置不同的动画造成角色的晃动。</p>
+<ul>
+<li><strong>PSS_Jump</strong></li>
+</ul>
+<p>当角色跳跃或者跳跃后着陆时，会用这个定义进行匹配。</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>描述</th>
+<th>时间(s)</th>
+<th>权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>位置</td>
+<td>-0.2</td>
+<td>2.5</td>
+</tr>
+<tr>
+<td>速度朝向</td>
+<td>0</td>
+<td>10</td>
+</tr>
+<tr>
+<td>朝向</td>
+<td>0</td>
+<td>10</td>
+</tr>
+<tr>
+<td>速度</td>
+<td>0.2</td>
+<td>10</td>
+</tr>
+<tr>
+<td>位置</td>
+<td>0.2</td>
+<td>10</td>
+</tr>
+<tr>
+<td>速度朝向</td>
+<td>0.2</td>
+<td>10</td>
+</tr>
+<tr>
+<td>速度</td>
+<td>0.5</td>
+<td>10</td>
+</tr>
+<tr>
+<td>位置</td>
+<td>0.5</td>
+<td>10</td>
+</tr>
+<tr>
+<td>速度朝向</td>
+<td>0.5</td>
+<td>10</td>
+</tr>
+<tr>
+<td>左脚相对于右脚的位置</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>左脚相对于右脚的速度</td>
+<td>0</td>
+<td>2</td>
+</tr>
+<tr>
+<td>左脚速度</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>右脚速度</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>盆骨水平朝向</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+</tbody>
+</table></div><p>可以看到，相比于正常移动的定义，一个是加入了-0.2s历史帧，预判起跳趋势。第二是所有的速度、位置、朝向都加入了Z方向的维度，从2D变成了3D。第三是轨迹预测的权重大大增加，从1变成了10，需要动作严格匹配抛物线轨迹。还有就是加入了左脚相对于右脚的速度这个通道，能更加精确匹配双脚协调的动作。</p>
+<ul>
+<li><strong>PSS_Stop</strong></li>
+</ul>
+<p>当角色从移动进入Idle状态时，会用这个定义进行匹配。</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>描述</th>
+<th>时间(s)</th>
+<th>权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>水平位置</td>
+<td>-0.05</td>
+<td>1.5</td>
+</tr>
+<tr>
+<td>速度方向</td>
+<td>0</td>
+<td>10</td>
+</tr>
+<tr>
+<td>水平速度</td>
+<td>0</td>
+<td>10</td>
+</tr>
+<tr>
+<td>水平朝向</td>
+<td>0</td>
+<td>10</td>
+</tr>
+<tr>
+<td>水平位置</td>
+<td>0.35</td>
+<td>5</td>
+</tr>
+<tr>
+<td>水平朝向</td>
+<td>0.35</td>
+<td>5</td>
+</tr>
+<tr>
+<td>水平速度</td>
+<td>0.7</td>
+<td>5</td>
+</tr>
+<tr>
+<td>水平位置</td>
+<td>0.7</td>
+<td>5</td>
+</tr>
+<tr>
+<td>水平朝向</td>
+<td>0.7</td>
+<td>5</td>
+</tr>
+<tr>
+<td>左脚相对于右脚的位置</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>左脚速度</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>右脚速度</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>盆骨水平朝向</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+</tbody>
+</table></div><p>停步的定义整体上跟默认的移动定义保持了相似的通道，最大不同在于两点，一是速度方向的时间提前了，取了当前时刻的速度方向，而非1s之后的速度方向。第二是停步对于轨迹更加敏感，需要立刻停止角色移动，因此大大增加了轨迹的权重，可以更精确匹配到停步动画。第三是停步之后依然有高权重的位置约束，需要停止后维持稳定站姿。</p>
+<h3 id="choosertable">ChooserTable</h3>
+<p>GASP项目使用<code>ChooserTable</code>来分选参与匹配的动作集，因此我们这里先来看看它的ChooserTable文件是如何分选动作集的。</p>
+<p>所有的ChooserTable文件，都以<code>CHT_</code>为前缀。MotionMatching使用到的文件主要是<code>CHT_PoseSearchDatabases</code>。</p>
+<p><img src="media/41860b9d646ef6c86739.webp" width="992" height="242" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>而这其中又会根据LOD的设置，进一步使用稀疏动作集<code>CHT_PoseSearchDatabases_Sparse</code>或者稠密动作集<code>CHT_PoseSearchDatabases_Dense</code>。这两个动作集内部的分选逻辑是一模一样的，唯一的区别是最终选择的结果会进一步分选到稀疏的动作集（例如走路起步动作是<code>PSD_Sparse_Stand_Walk_Starts</code>）或者稠密的动作集（例如走路起步动作是<code>PSD_Dense_Stand_Walk_Starts</code>）。这里我们直接看一看其稠密动作集<code>CHT_PoseSearchDatabases_Dense</code>的分选逻辑（其实和稀疏动作集一样）。</p>
+<p>首先，会根据当前的移动模式、站姿、移动状态、步态，进入到<code>NestedChooserTable</code>，在内部再进行进一步的分选：</p>
+<p><img src="media/3688059bd15cafa02268.webp" width="1540" height="369" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Stand Idles</strong></li>
+</ul>
+<p>这个集合包含了四个方面：Idle、停步、着陆以及原地转向动作。</p>
+<p><img src="media/ef274da8b80df67fdced.webp" width="1540" height="286" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Stand Walks</strong></li>
+</ul>
+<p>这个集合包含了六个方面：起步、Loop移动、转向、转身、翻越后立刻移动、着陆后立刻移动。</p>
+<p><img src="media/c36d0f1844dc8e2c832f.webp" width="1540" height="255" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Stand Runs</strong></li>
+</ul>
+<p>基本逻辑与Walk集合相同，只不过资源换成了Run动作。唯一不同的是转身动作选取时，要求<code>IsPivoting</code>返回False。因为Run比Walk速度更快，身体幅度更大，因此需要更精确地区分转身和转向。</p>
+<p><img src="media/1e1583c3d73733f72a5d.webp" width="1540" height="272" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Stand Sprint</strong></li>
+</ul>
+<p>冲刺是GASP5.5版本新加入的动作，由于动作幅度大，因此并没有转身和翻越后的动作也一样能有较好的效果（猜测）。这里的选择逻辑也简单了一些。只包括了起步、Loop移动、转向、着陆后立刻移动。</p>
+<p><img src="media/8acf9843be4936619f79.webp" width="1540" height="270" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>InAir</strong></li>
+</ul>
+<p>这个集合既包括主动起跳，也包括从边缘掉落（正常移动、跳跃后、翻越后）。区分了跳和大跳，当落地时间大于1.2s时，会匹配大跳的动作。</p>
+<p><img src="media/fe8e8d7e8222cfebb8d3.webp" width="1393" height="272" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Crouch Idle</strong></li>
+</ul>
+<p>与站立Idle相比，下蹲Idle集合中，只有Idle、停步和原地转向。GASP玩法侧的逻辑，在下蹲着陆后不会再保持下蹲状态。</p>
+<p><img src="media/5ad53f1b32b034c15327.webp" width="1361" height="287" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Crouch Moving</strong></li>
+</ul>
+<p>下蹲时限制了移动速度，同时由于着陆后不再保持下蹲状态，因此也没有着陆后立刻移动的动作。因此，这里只有起步、Loop移动、转向三种状态。</p>
+<p><img src="media/aaf04f03cf6cd476621d.webp" width="1403" height="262" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>至此，Chooser分选动作集的逻辑就梳理完毕了。从上面的截图可以看出，ChooserTable本身就是一个可读性极强的列表，并且其逻辑是非常通用的，并不是动作专用。UE5也已经将其扩展，不再是动作专用，而是已经扩展到任意逻辑均可使用。后续我们可能在UE5的其他Gameplay逻辑中大量看到ChooserTable的使用。</p>
+<h3 id="posesearchdatabase">PoseSearchDatabase</h3>
+<p><code>PoseSearchDatabase</code>资源，简称PSD，是实际参与动作匹配的动作集合资源。经过上述ChooserTable选择之后，最后会挑选出一个或多个PSD资源进行动作匹配。PSD内部主要包含两部分，一部分是配置动作资源，另一部分则是配置一些这次匹配的参数。</p>
+<p>动作资源一般都会区分左右脚，我们以<code>PSD_Dense_Stand_Run_Starts</code>资源为例：</p>
+<p><img src="media/f3fdd954a615e7bd1355.webp" width="1250" height="1215" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>动作匹配的参数则会配置一些权重偏移、采样限制、编码方式等属性。依然用上面的资源来举例：</p>
+<p><img src="media/4ff15a12109dc208904a.webp" width="1204" height="1025" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="动作资源">动作资源</h3>
+<p>UE5提供了非常多的内置的<code>PoseSearch_AnimNotifyState</code>和<code>PoseSearch_AnimNotify</code>，来让动画师手动控制MotionMatching的效果。具体见后续附录。这其中在Locomotion中使用的，主要是三种：</p>
+<ul>
+<li><code>Pose Search: Block Transition In</code>，可以阻碍动作匹配从其它动作跳转到当前动作。例如一个起跳动作，我只希望起跳之前的动作参与匹配，起跳之后在空中之后的动作不希望其匹配到，那么就可以在起跳之后在空中的时间轴添加这个AnimNotifyState，可以阻止起跳之后的动作参与匹配，但不影响起跳之后继续播放当前动作。</li>
+</ul>
+<p><img src="media/ae3947885bf8d4aa25d5.webp" width="1540" height="863" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><code>Pose Search: Exclude From Database</code>，可以将这一段动作完全从数据库中剔除来节省内存，不参与匹配的同时也不会进行播放。一般用于冗余动作，即当前这一段动作与其它动作序列的动作相同的情况。例如，转向动作在转向已经完成之后，动作看起来和移动并无区别，因此可以将后半段的移动动作剔除掉。</li>
+</ul>
+<p><img src="media/69bb66db419196998fdc.webp" width="1540" height="685" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><code>Pose Search: Override Base Cost Bias</code>和<code>Pose Search: Override Continuing Pose Cost</code>，可以覆盖某一段动作的基础Cost偏移和持续Cost，可以让这一段动作更容易或者更难被匹配到。例如，转身动作在匹配之后，不希望太轻易切换到其它动作，因此在转身时调整ContinuingPoseCost，在转身后恢复。</li>
+</ul>
+<p><img src="media/14b8f88edee7ea070b3a.webp" width="1540" height="728" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="更新动画所需逻辑数据">更新动画所需逻辑数据</h2>
+<p>UE5之后，动画蓝图新增了<code>BlueprintThreadSafeUpdateAnimation()</code>函数，支持在工作线程调用此函数，用以支持<strong>多线程更新动画</strong>，并保证此函数会在主线程的<code>EventBlueprintUpdateAnimation</code>事件之前调用。因此GASP将动画所需要的逻辑数据更新全部放在了<code>BlueprintThreadSafeUpdateAnimation</code>之中，而主线程的<code>EventBlueprintUpdateAnimation</code>事件中只进行一些CVar的获取。</p>
+<p><img src="media/117f1ecce24fcf643f95.webp" width="1540" height="398" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><code>UpdateLogic()</code>函数内，才会真正在异步线程进行数据的更新。包括：</p>
+<h3 id="update_trajectory">Update_Trajectory</h3>
+<p>MotionMatching是数据驱动动作（而非输入驱动），因此需要根据未来的预测轨迹来匹配移动动作。因此这里需要更新MotionMatching预测所需要的轨迹。这里包含了两部分，包括：</p>
+<ol>
+<li>根据CMC组件的速度和加速度，生成预测轨迹。</li>
+</ol>
+<p>更新变量：Trajectory、PreviousDesiredControllerYaw</p>
+<p><img src="media/270cc8a532dbd4d1d709.webp" width="1296" height="850" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="2">
+<li>根据重力加速度，计算抛物线，并向下打射线来检测地板，来修正跳跃时的预测轨迹。</li>
+</ol>
+<p>更新变量：TrajectoryCollision、Trajectory</p>
+<p><img src="media/ccd7981854f1bedeea6e.webp" width="1268" height="979" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="3">
+<li>最后会简单获取过去速度、当前速度、未来速度，作为变量保存。</li>
+</ol>
+<p>更新变量：TrjPastVelocity、TrjCurrentVelocity、TrjFutureVelocity</p>
+<p><img src="media/36479bf35752f1448a38.webp" width="1331" height="655" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="update_essentialvalues">Update_EssentialValues</h3>
+<p>这一步会更新动画所需的各种基本变量，包括：</p>
+<ol>
+<li>角色位置和上一帧的角色位置：</li>
+</ol>
+<p>更新变量: CharacterTransformLastFrame、CharacterTransform</p>
+<p><img src="media/470e4c382c918a504285.webp" width="1017" height="351" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="2">
+<li>通过OffsetRootBone动画节点，来获取实际的RootTransform</li>
+</ol>
+<p>更新变量：RootTransform</p>
+<p><img src="media/764b1840b6e1922f8892.webp" width="860" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/ee598e310609f5f2505b.webp" width="1540" height="322" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="3">
+<li>更新当帧的加速度、上一帧的加速度，并根据加速度向量长度来计算这一帧是否有加速度。</li>
+</ol>
+<p>更新变量：AccelerationLastFrame、Acceleration、AccelerationAmount、HasAcceleration</p>
+<p><img src="media/a35e92b31686edfec26c.webp" width="1540" height="285" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="4">
+<li>更新当帧的速度、上一帧的速度、水平方向的速度，并根据当帧速度和上一帧速度的差值，计算出根据速度计算出来的加速度。</li>
+</ol>
+<p>更新变量：VelocityLastFrame、Velocity、Speed2D、HasVelocity、VelocityAcceleration、LastNonZeroVelocity</p>
+<p><img src="media/4913d2759e584b6c0d05.webp" width="1540" height="188" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="update_states">Update_States</h3>
+<p>这一步主要会更新一些与角色移动相关的运动状态，包括：</p>
+<ol>
+<li>角色的移动方式，在地上还是在空中？根据CMC的MovementMode来决定。</li>
+</ol>
+<p>更新变量：MovementModeLastFrame、MovementMode</p>
+<p><img src="media/1d6c77dbab880615ad49.webp" width="1540" height="517" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="2">
+<li>角色的朝向模式，是第三人称射击视角，还是第三人称自由视角？根据CMC的OrientRotationToMovement来决定。</li>
+</ol>
+<p>更新变量：RotationModeLastFrame、RotationMode</p>
+<p><img src="media/5e9b7e705982f04df7e7.webp" width="1540" height="659" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="3">
+<li>角色当前是否将要移动还是将要停止。注意这里会使用未来速度来做判断。</li>
+</ol>
+<p>更新变量：MovementStateLastFrame、MovementState</p>
+<p><img src="media/d34704e4a162b75daf37.webp" width="1428" height="978" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/d993950e1dce26b3239a.webp" width="1540" height="508" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="4">
+<li>角色的步态，是走路、跑步还是冲刺？</li>
+</ol>
+<p>更新变量：GaitLastFrame、Gait</p>
+<p><img src="media/60acf96d279b7a6de407.webp" width="1540" height="491" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="5">
+<li>角色的站姿，是站立还是下蹲？</li>
+</ol>
+<p>更新变量：StanceLastFrame、Stance</p>
+<p><img src="media/0b702b1fbb49cdc1b36c.webp" width="1540" height="421" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="动画蓝图">动画蓝图</h2>
+<h3 id="motionmatching节点">MotionMatching节点</h3>
+<p>这个节点是MotionMatching功能的主节点，属于MotionMatching必需的第一个节点。</p>
+<p>所有的MotionMatching相关的资源和数据准备好之后，接下来就是在动画蓝图中使用MotionMatching节点了。UE5的MotionMatching节点基本是一个开箱即用的节点，但是也提供了非常多的参数配置来优化MotionMatching的动作表现。以下是GASP项目的MotionMatching节点，其中需要特别关注的都已经框出来了。</p>
+<p><img src="media/c703f2e82e2fab087f23.webp" width="696" height="354" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/c0acf02c497eb5648504.webp" width="1367" height="1066" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>下面我们来分别详述：</p>
+<ul>
+<li><strong>Database</strong>：注意这里是Dynamic的，是在OnUpdate函数中动态设置上去的。而OnUpdate函数的逻辑很简单，就是执行前文解析过的Chooser选择器<code>CHT_PoseSearchDatabases</code>逻辑，选出合适的PSD资源之后，通过<code>SetDatabasesToSearch()</code>函数设置。</li>
+</ul>
+<p><img src="media/640603901ef1b1365a25.webp" width="1540" height="519" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这里<code>InteruptMode</code>参数通过<code>Get_MMInteruptMode()</code>函数来获取，只要移动状态发生变化，就强制播放新的动作匹配出来的动作，否则会等待Cost更低的新动作出现之后再播放。</p>
+<p><img src="media/1d4324d3b0d05eb13b23.webp" width="1540" height="657" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>BlendTime</strong></li>
+</ul>
+<p>通过<code>Get_MMBlendTime()</code>函数来获取，当刚刚落地或者刚刚起跳时，设置一个更短的混合时间，来让动作更快融合完毕。</p>
+<p><img src="media/3e5748ac64f228aa3bc0.webp" width="1492" height="1099" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>BlendProfile</strong></li>
+</ul>
+<p>这里选择了<code>FastFeet+Root_Weight</code>这个BlendProfile。进入<code>SK_UEFN_Mannequin</code>这个骨架可以看到，给与了脚部更高的权重，可以在混合时让脚部的动画变化更明显。</p>
+<p><img src="media/ef450fda4eb5cc2f2b5a.webp" width="796" height="1093" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>PoseReselectHistory</strong></li>
+</ul>
+<p>这里设置了0.3s，说明在0.3s之内选择过的动作都尽量不会再选择。</p>
+<ul>
+<li><strong>PlayRate</strong></li>
+</ul>
+<p>设置为了(0.85, 1.15)的区间，允许播放速率有一定的变化。</p>
+<ul>
+<li><strong>ShouldFilterNotifies/NotifyRecencyTimeOut</strong></li>
+</ul>
+<p>这两个配置需搭配使用，在走路和跑步时，在0.2s内同一动画实例重复发出的同样的Notify将被忽略，而在冲刺时这个时间是0.16秒。这是因为MotionMatching选择的动画很可能会经常切换，将有可能短时间内重复选择相同的动画。</p>
+<p><img src="media/ff6148ae9896cf07f743.webp" width="1165" height="1004" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>MaxBlendInTimeToOverrideAnimation</strong></li>
+</ul>
+<p>这个是BlendStack的相关设置，在0.03秒之内的新动画，将直接取代当前的动画，否则将进入BlendStack正常走混合逻辑。</p>
+<ul>
+<li><strong>PlayerDepthBlendInTimeMultiplier</strong></li>
+</ul>
+<p>这个同样是BlendStack的相关设置，由于其大于1，因此深度越大，混合时间越长。</p>
+<p>可能有同学主要到了上面说的<code>BlendStack</code>这个词。这个也是跟着MotionMatching一起更新到UE5中的技术，相比于原有的方案，它有两个好处：</p>
+<p>第一，现有的状态机，当状态A正在转换到状态B时，无法处理重新进入状态A的情况，因为此时状态A依然有混合权重。但是BlendStack因为是栈，每一层都是新的实例，因此不存在这种限制。
+<img src="media/eaabd8f21bd08c461698.webp" width="1347" height="689" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>第二，可以对Stack上的单个动画作处理，然后再进行混合。所有BlendStack相关的节点，双击之后都是一个InnerGraph，可以再InnerGraph处理完这个动作之后，再进行混合（而不是对混合之后的动作进行处理）</p>
+<p>我们双击MotionMatching节点之后，就能看到内部对于MotionMatching匹配出来的姿势的处理，在经过这些处理之后再进行混合。</p>
+<p>其内部主要做了两个处理。</p>
+<p>首先是开启<code>OrientationWarping</code>。动作库里面最多只有八方向，如果用摇杆操作，远远不止八方向，此时为了保证脚步朝向和移动方向相匹配，就需要使用方向扭曲技术。</p>
+<p><img src="media/949745d8f3ef1d1fb8a3.webp" width="1540" height="614" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>然后是两个新的<code>Steering</code>节点。这个节点是新的实验性功能，为了优化原地转向的表现。熟悉Lyra的同学肯定知道，Lyra专门为<code>TurnInPlace</code>撰写了非常多的逻辑，来实现原地转向时脚部不跟着ControllerRotation旋转，当超过一定角度时才会将脚部进行调整。其原理是计算RootRotation和ControllerRotation之间的差值，反向应用到腿部骨骼上。现在UE5将这一系列功能包装成了一个<code>Steering</code>节点，可以直接使用了。</p>
+<p><img src="media/ded94c4eb978cdd4c8c1.webp" width="1064" height="1203" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这里有两点值得注意，第一是除了原地转向之外，在地面移动时也会激活这个节点，让移动更加自然，减少滑步。 第二是它是通过资源上是否有<code>TurnInPlace</code>的Tag，来判断当前是否处于原地转向的。在原地转向的动作集<code>PSD_TurnInPlace</code>上标记了这个Tag。</p>
+<p><img src="media/caa598bacf87831b728f.webp" width="827" height="90" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>并且在<code>OnMotionMatchingStateUpdated</code>回调中，在当帧已经执行完MotionMatching之后，将选中的动作集上的Tag设置上去。</p>
+<p><img src="media/aa38acc749cfbb5af62c.webp" width="577" height="294" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/515121229d5987cf27a9.webp" width="1540" height="580" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="posehistory节点">PoseHistory节点</h3>
+<p>这个节点用于生成轨迹，属于MotionMatching必需的第二个节点。会配置需要收集的骨骼、曲线。另外，也可以勾选实验性的<code>GenerateTrajectory</code>变量，让其自己生成轨迹，否则需要依赖使用者自己通过调用<code>PoseSearchGenerateTrajectory</code>函数来生成轨迹。</p>
+<p><img src="media/0ee5c923035a868adf67.webp" width="1540" height="1125" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="网络同步">网络同步</h2>
+<p>MotionMatching是动画逻辑，其所需要的数据全部在客户端进行计算，因此需要将其所需要的数据进行同步。只需要同步必需的数据，其它的数据就能从这些数据二次计算得出。其需要的数据主要来源于CharacterMovementComponent自身的同步功能，包括位置、速度、加速度（需要启用<code>p.EnableCharacterAccelerationReplication</code>）。另外GASP还同步了角色的输入状态<code>CharacterInputState</code>。</p>
+<p><img src="media/984ca7b877a519ad78f8.webp" width="762" height="796" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>它的同步逻辑都放在了角色蓝图<code>CBP_SandboxCharacter</code>上。并且通过蓝图RPC函数，精确控制了某个函数是在客户端调用还是在服务器调用。</p>
+<ul>
+<li>
+<p>只在客户端初始化输入和相机<br />
+<img src="media/f03c4aa46853ef045532.webp" width="1540" height="300" loading="lazy" decoding="async" alt="文章配图"></p>
+</li>
+<li>
+<p>在simulated proxies角色上自己通过检查模拟OnJumped和OnLanded事件<br />
+<img src="media/156804d4efb5c9622783.webp" width="1540" height="257" loading="lazy" decoding="async" alt="文章配图"><br />
+<img src="media/35c95e668411cb52cd24.webp" width="725" height="285" loading="lazy" decoding="async" alt="文章配图"><br />
+<img src="media/c5febf1f9971f13ba1c5.webp" width="1540" height="312" loading="lazy" decoding="async" alt="文章配图"></p>
+</li>
+<li>
+<p>同步输入状态变更<br />
+<img src="media/96340a9076a2fa553b03.webp" width="1540" height="640" loading="lazy" decoding="async" alt="文章配图"><br />
+<img src="media/42190f6053e90e657625.webp" width="1523" height="628" loading="lazy" decoding="async" alt="文章配图"><br />
+<img src="media/9f8660feaa831193ceff.webp" width="1456" height="456" loading="lazy" decoding="async" alt="文章配图"></p>
+</li>
+</ul>
+<p>有了这些数据，就能在每个Tick中直接算出MotionMatching和ChooserTable所需要的所有数据。由于ChooserTable和PoseSearch的逻辑都是固定的，相同的输入可以得到相同的输出，因此在<code>Simulated Proxy</code>上再执行一次ChooserTable和PoseSearch的逻辑，也能得到相同的动作输出，从而完成了MotionMatching的同步。</p>
+<h2 id="motionmatching的其它">MotionMatching的其它</h2>
+<p>到这里，通过MotionMatching进行Locomotion动作输出的所有逻辑就分析完毕了。最后再来补充说明一下UE5对于MotionMatching的观点。</p>
+<p>首先是动作。传统的MotionMatching，倾向于录制一段<code>DanceCard</code>，包含了移动的所有动作。这样可以达到最少的数据量，内存和性能都比较友好。但是Epic在其官方直播<a href="https://www.youtube.com/watch?v=mhVp_cC9MLc&amp;t">Game Animation Sample Walkthrough | Inside Unreal</a>说过，他们在最初版本也是这么做的，但是为什么最后放弃了呢？两点原因，第一是对于动捕演员的要求非常非常高，因为你必须完整动捕一段几分钟的基础姿势，如果稍有不满意就得重新录制。第二是增加了资源的复用性，因为DanceCard动作只能在MotionMatching框架下才有使用价值，而分开的姿势可以支持复用。</p>
+<p>第二点，UE5非常尊重动画师，因此通过各种各样的手段（包括ChooserTable、各种AnimNotifyState、PSD上的各种设置），来让动画师有最大的自由，可以影响动作匹配的结果。</p>
+<p>第三点，UE5与MotionMatching同步推出了RewindDebugger，可以看到所有动作的混合过程，也用于调试MotionMatching的选择过程。这个功能现在已经越来越强大，Camera、StateTree都已经接入进来，可以视为官方日后重点推荐的录制回放调试器。后文会有专门的章节来进行讲解。</p>
+<h2 id="locomotion---statemachine">Locomotion - StateMachine</h2>
+<p>在GASP的最初版本，展示了MotionMatching的用法，但是依然有不少守旧派倾向于用传统的状态机。因此，在GASP的5.5版本中，新增了一套综合方案，将传统的状态机与灵活的MotionMatching函数相结合，并且也基于ChooserTable以及BlendStack框架，来进行Locomotion动作的输出。</p>
+<p>其总体思路是，通过ChooserTable，根据状态机状态和动画逻辑数据，选出符合要求的一些动作，然后丢给MotionMatch函数进行匹配和筛选，得到最佳动作进行播放。</p>
+<h2 id="动画蓝图-1">动画蓝图</h2>
+<p>动画蓝图中，使用了两个节点。一个是状态机节点，其目的只是在每个状态的<code>OnEntry</code>函数去执行Chooser和MotionMatching，并将数据设置到<code>S_BlendStackInpus</code>结构体上。第二个<code>BlendStack</code>节点才会真正将需要输出的姿势添加到BlendStack中，立即混合或者等待下次混合的时候进行混合。</p>
+<p><img src="media/8af53f9014012e84de94.webp" width="844" height="717" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这个BlendStack节点也和MotionMatching节点一样，双击后可以展开一个InnerGraph，同样也是在输出动作之后先经过InnerGraph的处理，再将处理之后的动作放入BlendStack进行混合。</p>
+<p>内部逻辑也和MotionMatching的处理类似，同样是经过<code>Steering</code>和<code>OrientationWarping</code>两个节点来修正脚部方向。</p>
+<p><img src="media/b75d722891e4a968fa49.webp" width="1540" height="1062" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/84a94c8f90d0c189b4dd.webp" width="1540" height="479" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="状态机">状态机</h2>
+<p>整体上，将状态分为了起步、Loop移动、停步、Idle、跳跃五大状态。</p>
+<p><img src="media/93c2c61b89ccaf92d4ae.webp" width="1540" height="828" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>状态之间的跳转条件比较普通，就是很常见的Idle&lt;-&gt;Locomotion、InAir&lt;-&gt;Grounded的转换。这里不再详述。</p>
+<p>这里还用了一个小技巧，为了让某个状态能重新进入当前状态，避免某些表现问题，其设置了一个中间状态，并且此中间状态会立刻进入到当前状态。</p>
+<p><img src="media/63090831fffe61ad42d7.webp" width="680" height="629" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>每个状态内部，都是调用<code>SetBlendStackAnimFromChooser</code>函数，将当前的状态传入。</p>
+<p><img src="media/844fb746f92d922a4d2b.webp" width="1430" height="423" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>而这个<code>SetBlendStackAnimFromChooser</code>函数，正是整个<code>StateMachine</code>方案的核心。其内部逻辑也不复杂，就是通过Chooser选择出一系列动作，然后调用MotionMatch进行动作匹配，得到最佳动作。</p>
+<ol>
+<li>
+<p>初始化变量</p>
+</li>
+<li>
+<p>通过Chooser，选择出多个合适的动作，并将第一个放入BlendStack（有可能会被后续的MotionMatch覆盖）</p>
+</li>
+</ol>
+<p><img src="media/201385f1b956dc6646a3.webp" width="1540" height="255" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="3">
+<li>将选择出来的多个动作传给<code>MotionMatch</code>函数，将选出来的动作放入BlendStack（有可能会覆盖上一步的结果）</li>
+</ol>
+<p><img src="media/207f9c2b7d1f32f29ed7.webp" width="1540" height="425" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="4">
+<li>在下一帧强制混合，进行播放</li>
+</ol>
+<p><img src="media/88bcd2cdd162f02aaac2.webp" width="1481" height="343" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>另外，它从一个状态跳转到另一个状态时可能有多个条件，正常情况并不知道是哪个条件生效造成的跳转。它用了一个小技巧，为每个跳转配置了一个CustomEvent，然后再CustomEvent中打印转换信息，以此来跟踪是哪个转换生效造成的跳转。</p>
+<p><img src="media/8ff0df3bfc771834f154.webp" width="1486" height="778" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/aab221c365e106f77cfd.webp" width="1540" height="475" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="更新专用逻辑数据">更新专用逻辑数据</h2>
+<p>相比MotionMatching方案，StateMachine方案会有专门的数据更新步骤。</p>
+<h3 id="update_movementdirection">Update_MovementDirection</h3>
+<p>这一步主要是为了计算移动方向。由于MotionMatching是根据未来轨迹来进行动作匹配，不需要这个数据，因此这个数据主要是为传统的StateMachine准备的。包括：</p>
+<ol>
+<li>计算未来速度方向和角色当前朝向之间的夹角</li>
+</ol>
+<p><img src="media/e2024a8480de50530247.webp" width="1118" height="501" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="2">
+<li>根据移动状态不同，计算移动方向的角度阈值，例如多少度之内是向前？多少度之内是向后？</li>
+</ol>
+<p>如果定义（-前向夹角, 前向夹角）之间角色朝向向前，（-后向夹角, 后向夹角）之间角色朝向向后，那么用表格表示为：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>条件</th>
+<th>前向夹角</th>
+<th>后向夹角</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>转向中</td>
+<td>60</td>
+<td>60</td>
+</tr>
+<tr>
+<td>循环运动，未瞄准</td>
+<td>60</td>
+<td>40</td>
+</tr>
+<tr>
+<td>其它</td>
+<td>40</td>
+<td>40</td>
+</tr>
+</tbody>
+</table></div><p>更新变量：MovementDirectionThresholds</p>
+<p><img src="media/f641bda816c617e7323e.webp" width="1540" height="855" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="3">
+<li>根据夹角和角度阈值，计算出移动方向枚举</li>
+</ol>
+<p>这里的逻辑就比较简单了，当冲刺或者朝向模式时自由视角时，移动方向强制为<code>F</code>，否则根据<code>Direction</code>和<code>MovementDirectionThresholds</code>来计算出移动方向。</p>
+<p>更新变量：MovementDirection</p>
+<p><img src="media/e3608b31a482bd6dc471.webp" width="1540" height="1234" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="update_targetrotation">Update_TargetRotation</h3>
+<p>这个函数的目的就是为了计算出TargetRotation。</p>
+<p>只有当Strafe模式移动时，才需要计算TargetRotation，其他时候TargetRotation都与CharacterRotation相同。</p>
+<p><img src="media/cbeb8b0a9f99d07c0fb9.webp" width="1540" height="687" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>下图可以清晰看到RootRotation和TargetRotation的区别。</p>
+<p><img src="media/ea39d47f2717668af65e.webp" width="813" height="720" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>总体上，TargetRotation就是角色未来的运动方向。因此，我们复用轨迹预测计算出来的未来速度，再进行插值就行。UE5确实也是这么做的，不过它将差值换成了更精确的曲线控制。</p>
+<p>这里它还用了一个小技巧，由于直接去曲线资源取值是非线程安全的，无法在异步线程执行，因此它将整个曲线直接放在了一个AnimSequence资源<code>StrafeOffesetCurveContainer</code>中。这个资源没有任何动作，只是用来存储曲线。由于AnimSequence对于线程安全做了特殊处理，这样曲线的值就能在异步线程中获取了。</p>
+<p><img src="media/a78d1e20951c8998a789.webp" width="1540" height="1025" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>计算逻辑如下：首先计算未来速度与当前角色朝向的夹角，将其映射到0-8的范围，并除以曲线动画资源的默认采样率30，得到一个用于曲线查询的时间，再根据当前移动方向，去对应的曲线上取值，将这个值直接叠加到角色朝向上，就得到最终的TargetRotation。</p>
+<p><img src="media/0843914f9cabbd1ad81b.webp" width="1540" height="452" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="choosertable-1">ChooserTable</h2>
+<p><code>StateMachine</code>模式有一个用于分选动画的ChooserTable<code>CHT_AnimationsForStateMachine</code>。其内部逻辑与<code>MotionMatching</code>模式类似，但是由于额外计算了MovementDirection和TargetRotation，并且有状态机的可以通过ChooserTable做出更精确的动作选择逻辑。<strong>而至于一些左右脚的不同动画，则留给MotionMatching自己去做匹配。</strong></p>
+<p>另外，它定义了一个结构体<code>S_ChooserOutputs</code>，里面也会定义一些控制MotionMatching、控制动画混合的参数。所有的参数都会在<code>SetBlendStackAnimFromChooser</code>函数中使用到，大部分用于控制混合，不过其中的<code>UseMM</code>可以控制是否使用MotionMatching。例如IdleBreak我就不希望使用动作匹配，而是随机选择一个动作。</p>
+<p><img src="media/9bc6125894a57c3bd913.webp" width="757" height="287" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>下面我们来仔细分析一下<code>StateMachine</code>模式的ChooserTable的动画分选逻辑。</p>
+<p>与MotionMatching逻辑类似，它也分为了Idle（<code>Stand Stopped</code>）、Walk、Run、Sprint、CrouchIdle（<code>Croucn Stopped</code>）、CrouchWalk、InAir七种状态。所不同的是，它没有使用MovementMode和MovementState，而是直接使用状态机的状态<code>StateMachineState</code>。</p>
+<p><img src="media/b36881aa8a2ce2601e05.webp" width="1540" height="301" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol>
+<li><strong>Stand Stopped/Crouch Stopped</strong></li>
+</ol>
+<p>包含了Idle Break、停步、原地转向、着陆、站姿蹲姿切换等多种状态。我们这里只以站姿为例。</p>
+<p><img src="media/bc64f98ec81a292a974c.webp" width="1540" height="305" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>1.1 <strong>Stand Idle Loops</strong></p>
+<p>包含了Idle和IdleBreak动作。这里有两点需要注意，一是IdleBreak动作使用了<code>Randomize</code>列，只会随机选择其一。二是由于这里都只会选出一个动作，因此在<code>OutputStruct</code>中<code>UseMM</code>是false，表示不使用MotionMatching。</p>
+<p><img src="media/7596c0158f755b03dd68.webp" width="1540" height="253" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>1.2 <strong>Stand Transitions</strong></p>
+<p>如果上一帧是蹲姿，那么会进入到这个状态，播放蹲到站的动画。注意，这里指定了<code>FastFeet</code>的BlendProfile，能减少站起时的脚部滑动。</p>
+<p><img src="media/207aeed544967c75e951.webp" width="1251" height="180" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>1.3 <strong>Stand Turn In Place</strong></p>
+<p>根据目标朝向和角色朝向的夹角来分选动画。注意，这里利用<code>S_ChooserOutputs</code>结构体的Tags变量，添加了<code>TurnInPlace</code>的Tag。前文提过，PSD资源上可以添加Tag。但是这里不再分选PSD资源，因此利用自定义结构体自行添加了Tag。</p>
+<p><img src="media/b72e25691af3d7e7881a.webp" width="1423" height="250" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>1.4 <strong>Stand Idle Lands</strong></p>
+<p>着陆动画，注意这里会有多个动画使用相同的条件。这里就是会提供多个动画，让MotionMatching函数在下一个流程再选出最合适的那个动画。</p>
+<p><img src="media/ddab5ecdbb8e752fe61a.webp" width="1540" height="721" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>1.5 <strong>Walk Stops/Run Stops/Sprint Stops</strong></p>
+<p>停步。这三种状态都类似，都是直接提供多个动画给MotionMatch进行匹配。唯一不同就是<code>Walk Stops</code>的<code>BlendTime</code>是0.5s，而<code>Run Stops</code>是0.4s。以<code>Run Stops</code>为例：</p>
+<p><img src="media/1c0c961c61c0347a60ec.webp" width="1326" height="557" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="2">
+<li><strong>Stand Walks/Stand Runs/Stand Sprints/Crouch Walks</strong></li>
+</ol>
+<p>这几个状态是不同步态下的移动动作，逻辑也类似。我们这里只以Run为例，其内部还根据MovementDirection分为了六种子状态：</p>
+<p><img src="media/8a4687c16ae95938efc5.webp" width="804" height="325" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>2.1 <strong>Stand Runs F/Stand Runs B</strong></p>
+<p>这两者结构差不多，这里只以<code>Stand Runs F</code>为例。</p>
+<p><img src="media/945ff396f8b62e612e89.webp" width="1540" height="713" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>2.2 <strong>Stand Runs LL/Stand Runs LR/Stand Runs RL/Stand Runs RR</strong></p>
+<p>这四者都是侧向移动，区分左右移动、左脚在前还是右脚在前，结构都差不多。这里我也以<code>Stand Runs LL</code>为例。</p>
+<p><img src="media/aadb39a659746c73cb61.webp" width="1540" height="389" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="3">
+<li><strong>In Air</strong></li>
+</ol>
+<p>包含了所有在空中的状态，包括下落、起跳。其内部也分了六个子状态。</p>
+<p><img src="media/4444e33e472cbe4f3717.webp" width="1540" height="324" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>3.1 <strong>Fall Loops/Jumps Idle</strong></p>
+<p>下落和原地跳。这俩状态都只包含了一个动作，非常简单，不再详述。</p>
+<p>3.2 <strong>Jumps F</strong></p>
+<p>向前跳跃，区分各种步态速度的跳跃</p>
+<p><img src="media/591fd1211ef24f2e4fb0.webp" width="1540" height="577" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>3.3 <strong>Jump B/Jump LL/Jump RL</strong></p>
+<p>这三者一样，区分普通跳和边缘坠落。这里不再详述。</p>
+<h2 id="motionmatching相关资源">MotionMatching相关资源</h2>
+<p>上面我们已经说过，ChooserTable选出动作之后，依然会调用<code>MotionMatch</code>节点进行动作匹配来选出最佳动作。那么，我们都没有配置<code>PoseSearchDatabase</code>和<code>PoseSearchSchema</code>资源，动作匹配是怎么知道我们需要进行匹配的通道呢？</p>
+<p>这是UE5 PoseSearch的一个机制。<code>MotionMatch</code>函数有一个潜规则，如果传入的是动作资源，那么这个动作资源必须要包含<code>Pose Search: Motion Matched Branch In</code>这个AnimNotifyState，并且需要配置其关联的<code>Database</code>资源，通过关联的PSD资源，就会配置PSS资源，就能知道匹配的通道信息。</p>
+<p><img src="media/8a8b0560d35101b05754.webp" width="1540" height="693" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>而当为<code>Branch In</code>节点配置了关联的PSD资源之后，对应的PSD资源会自动将当前动画资源添加进去，并且会有蓝色的小箭头来标记其是通过<code>Branch In</code>方式添加的动作。</p>
+<p><img src="media/4427c4345c66bc7c5a1d.webp" width="1437" height="1370" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>所有<code>StateMachine</code>方式使用到的动画资源，都添加了<code>Pose Search: Motion Matched Branch In</code>的AnimNotifyState，并且都配置了相应的Database资源。</p>
+<p>并且我们可以注意到，<code>NormalizationSet</code>是空，意味着不允许多个不同PSD的动作进行动作匹配。也就是说ChooserTable必须保证每次选择出来的动作都属于一个动作集。</p>
+<p><code>StateMachine</code>方案使用了三个<code>PoseSearchSchema</code>来进行匹配，分别负责Idle、Loop移动、转向三种状态下的动作匹配定义。</p>
+<ul>
+<li><code>PSS_SM_Idles</code></li>
+</ul>
+<p>这个模式主要用于匹配Idle动作。与<code>MotionMatching</code>方案的<code>PSS_Idle</code>不同，这里主要使用骨骼匹配，只用了一个通道<code>Pose Channel</code>。</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>描述</th>
+<th>时间(s)</th>
+<th>权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>左脚速度</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>左脚位置</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>右脚速度</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>右脚位置</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>盆骨位置</td>
+<td>0</td>
+<td>2</td>
+</tr>
+<tr>
+<td>脊柱位置</td>
+<td>0</td>
+<td>2</td>
+</tr>
+</tbody>
+</table></div><p>实际上，这个模式只用来匹配站姿、蹲姿的Idle动作以及转换动作，一般没有脚部多余动作。因此它给与了盆骨和脊柱更高的权重。</p>
+<ul>
+<li><code>PSS_SM_LocoLoops</code></li>
+</ul>
+<p>这个模式用于匹配站姿和蹲姿的八方向Loop移动。之前我们分析ChooserTable逻辑的时候已经看到，已经根据输入的移动方向来选择出来了正确的动作。那我要怎么知道接下来播放这个动作时应该从哪一帧开始播放呢？GASP使用了一个非常巧妙的技巧，曲线。</p>
+<p><code>PSS_SM_LocoLoops</code>模式只配置了一个曲线通道，没有任何骨骼和轨迹通道。</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>描述</th>
+<th>时间(s)</th>
+<th>权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Phase曲线</td>
+<td>0</td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div><p>而这个曲线的作用则完全做在了动作资源中。所有的LocoLoops动作中，都会生成这个曲线。</p>
+<p><img src="media/8c7c5db732d41b917593.webp" width="1540" height="1351" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这个曲线是自动生成的，在左脚落地时，曲线的值是1或者-1，右脚落地时，曲线的值是0，其余时刻则正常差值。这样，根据当前动作的Phase曲线的值，很容易就能知道当前是左脚落地还是右脚落地，直接通过Phase曲线值进行匹配，就能快速匹配到下一个LocoLoops动作应该从哪一帧开始播放。而且，由于只有一个float比较，性能比传统的MotionMatching多通道要好太多！</p>
+<ul>
+<li><code>PSS_SM_LocoTransitions</code></li>
+</ul>
+<p>这个模式与<code>MotionMatching</code>方案的匹配模式类似，包含了从过去到未来轨迹上的多个速度位置通道</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>描述</th>
+<th>时间(s)</th>
+<th>权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>左脚位置</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>左脚速度</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>右脚速度</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>盆骨平面朝向</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>平面速度</td>
+<td>-0.2</td>
+<td>1</td>
+</tr>
+<tr>
+<td>平面位置</td>
+<td>-0.2</td>
+<td>1</td>
+</tr>
+<tr>
+<td>平面朝向</td>
+<td>-0.2</td>
+<td>1</td>
+</tr>
+<tr>
+<td>平面速度</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>平面位置</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>平面朝向</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>平面速度</td>
+<td>0.25</td>
+<td>1</td>
+</tr>
+<tr>
+<td>平面位置</td>
+<td>0.25</td>
+<td>1</td>
+</tr>
+<tr>
+<td>平面速度</td>
+<td>0.5</td>
+<td>1</td>
+</tr>
+<tr>
+<td>平面位置</td>
+<td>0.5</td>
+<td>1</td>
+</tr>
+<tr>
+<td>平面朝向</td>
+<td>1</td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div><h2 id="网络同步-1">网络同步</h2>
+<p>它所需要的数据也是基本都可以由CharacterMovementComponent的变量以及已经同步的CharacterInputState变量算出。这里不再阐述。</p>
+<h2 id="动画蓝图的其它">动画蓝图的其它</h2>
+<p>在Locomotion姿势输出之后，我们当然不能直接拿来用，而是需要经过一些其它的处理来让动作看起来更自然。按照顺序，之后的处理包括：</p>
+<h2 id="simpleaddtivelean">SimpleAddtiveLean</h2>
+<p>用为动作叠加倾斜来表示移动中转向的惯性，这也是常见的动画技巧。例如当奔跑时向右转向，那么将身体向右倾斜，更符合直觉。反之亦然。具体可以看<code>BS1D_Additive_Lean_Run</code>这个BlendSpace1D资源，一看就懂。</p>
+<p>这里需要注意的是它计算身体左右倾斜的分量函数<code>CalculateRelativeAccelerationAmount</code>。</p>
+<p><img src="media/92ed3e54ea8513b75b78.webp" width="1540" height="377" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>得到左右加速度分量之后，再将其与速度大小相乘，依然做一个归一化，得到最终的左右方向的倾斜分量</p>
+<p><img src="media/cd70366b41cacc6709ef.webp" width="1359" height="932" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/908e59e22c4974c659e1.webp" width="864" height="1025" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="httpsprivateinvalid-aim-offset">[](链接已移除 Aim Offset</h2>
+<p>AO资源是<code>BS_Neutral_AO_Stand</code>。逻辑非常简单，计算相机朝向与角色朝向之间的DeltaRotator，然后取其Yaw和Pitch应用到BlendSpace资源上，输出姿势。值得注意的是它还使用了<code>DeadBlending</code>节点，这是一个升级版的惯性化节点，用来取代旧版本的<code>Inertialization</code>节点。</p>
+<p><img src="media/e6de8056ec0fde59de92.webp" width="1540" height="569" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/0a6fbd8007d03ad19a18.webp" width="1540" height="869" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="default-slot-node">Default Slot Node</h2>
+<p>蒙太奇节点。</p>
+<p><img src="media/6c11f9744747e2cba077.webp" width="525" height="553" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="offset-root-bone">Offset Root Bone</h2>
+<p>这也是一个实验性节点，允许角色的骨骼Root轻微偏离角色的胶囊体，来减少滑步。</p>
+<p><img src="media/5c835b5abc95bdc95928.webp" width="1402" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>可以开启RootOffset Debug功能来看到其效果。</p>
+<p><img src="media/dcb227b012e913302e85.webp" width="919" height="764" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>由于<code>OffsetRootBone</code>依然是一个实验性功能，这里不再展开讲解。</p>
+<h2 id="foot-placement--leg-ik">Foot Placement / Leg IK</h2>
+<p>这两个节点共同作用来让脚部能紧密贴合地面。效果如下。</p>
+<p><img src="media/5dc4397cee4ee885993a.webp" width="580" height="630" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><code>FootPlacement</code>节点，会通过射线检测，来计算出精确的脚部应该放置的位置和旋转。</p>
+<p><img src="media/1c1c1c4d7d24d3a5ee41.webp" width="771" height="865" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><code>LegIK</code>节点，则负责进行IK计算，将foot骨骼贴合到ik_foot transform上。</p>
+<p><img src="media/6eac920f033a658c3da1.webp" width="1410" height="995" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>由于<code>FootPlacement</code>依然是一个实验性功能，这里不再展开讲解。</p>
+<h2 id="翻越动画">翻越动画</h2>
+<p>为了展示MotionMatching的强大，GASP不仅将其应用于Locomotion动作，也在翻越系统使用了MotionMatching技术。它的基本逻辑也与<code>StateMachine</code>方案输出Locomotion类似，先通过游戏逻辑选择一些动作，然后交给MotionMatching来匹配最合适的那个动作。这样我们完全不用关心左脚右脚动作以及播放动作的哪一帧显得最自然，而是全交给数据自行判断。</p>
+<h2 id="检测逻辑">检测逻辑</h2>
+<p>首先，GASP的可攀爬物体有一个同一的基类蓝图<code>LevelBlock_Traversable</code>，并且会有四条相对的<code>Ledge</code>来定义攀爬点组成的边。</p>
+<p><img src="media/d937e4f095addc2ef96b.webp" width="1540" height="756" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>在<code>ConstructionScript</code>函数中，会记录相对的边，这样可以在检测时根据攀爬点计算出离去点。</p>
+<p><img src="media/98cea976bbda5f63a58e.webp" width="1540" height="418" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>GASP的翻越系统使用了大量的射线检测、胶囊体检测，来检测攀爬点位置、离去点位置。检测逻辑在角色蓝图<code>CBP_SandboxCharacter</code>的<code>TryTraversalAction</code>函数中。如下图所示：</p>
+<p><img src="https://wdoc-76491.picgzc.qpic.cn/MTY4ODg1MTQxODI3NTYxNA_997186_qX6imPyfYRBdSnBL_1754654169?w=1508&amp;h=930&amp;type=image/png&amp;imageMogr2/thumbnail/1540x%3E/ignore-error/1" alt="文章配图" loading="lazy" decoding="async" referrerpolicy="no-referrer"></p>
+<ol>
+<li>
+<p>从角色当前位置，向前发射胶囊体检测，看是否有特定类型的翻越物（黑色胶囊体）</p>
+</li>
+<li>
+<p>如果有，获取其离角色最近的顶部边缘点（绿色球体），从角色当前位置向边缘点进行检测（左侧红色胶囊体）</p>
+</li>
+<li>
+<p>如果没有障碍，从近端边缘点向远端边缘点（蓝色球体）进行检测（顶部红色胶囊体），记录<code>HasBackLedge</code>变量表示是否检测到后边缘。并得到障碍物的深度<code>ObstacleDepth</code>。</p>
+</li>
+<li>
+<p>如果没有障碍，从远点边缘点向下进行检测，得到高度（右侧红色胶囊体），记录<code>bHasBackFloor</code>变量表示是否检测到地板，并记录高度<code>BackLedgeHeight</code>，以及最终位置（绿色胶囊体）。</p>
+</li>
+</ol>
+<p>经过上面复杂的检测逻辑，我们得到了翻越点（绿色球体）和离去点（蓝色球体），这两个点不仅会用于<code>MotionMatching</code>，还会用于翻越动作的<code>MotionWarping</code>。另外，<code>ObstacleDepth</code>、<code>HasBackLedge</code>、<code>HasBackFloor</code>、<code>BackLedgeHeight</code>这几个变量都会用于动作选择。</p>
+<p>翻越动作选择逻辑与<code>StateMachine</code>方案选择Locomotion动作类似，也是先走ChooserTable，再走MotionMatching。</p>
+<h2 id="choosertable-2">ChooserTable</h2>
+<p>翻越动作有三种类型，分别是<code>Hurdle</code>（跨栏式跃过，腿部主导）、<code>Vault</code>（撑杆式侧翻，手部接力+腿部摆跃）以及<code>Mantle</code>（撑跃式攀爬，手臂支撑+核心发力）。翻越系统使用的ChooserTable资源<code>CHT_TraversalAnims</code>就会先根据检测到的数据，来选择选用哪一种动作集合。</p>
+<p><img src="media/a4b7482e979beec42f62.webp" width="1540" height="180" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>对于跨越式动作<code>Hurdle</code>集合：</p>
+<p><img src="media/bc548002d15b3300b938.webp" width="1540" height="442" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>对于翻越后检测不到地面的障碍物，使用撑跃式动作<code>Vault</code>集合：</p>
+<p><img src="media/5ce7d869935ff50a8158.webp" width="1540" height="259" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>对于翻越后检测不到对象边缘的，使用攀爬式动作<code>Mantle</code>集合：</p>
+<p><img src="media/f578d125ffa7f5d4dd4e.webp" width="1540" height="616" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="posesearchschema-1">PoseSearchSchema</h2>
+<p>介绍翻越系统使用的姿势搜索模式之前，我们先来顺便看一看翻越的动作。以高障碍物攀爬动作<code>AM_M_Neutral_Traversal_Climb_Start_2_5_run_F_Lfoot</code>为例：</p>
+<p><img src="media/75f24d3c7d45e9be73f4.webp" width="1155" height="794" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>可以注意到，这个动作始终有一个固定的骨骼<code>attach</code>，用来表示固定的攀爬点。这个骨骼有两个作用，一是可以被MotionMatching作为一个通道，来匹配当前攀爬动作应该从第几帧开始播放起。第二是可以作为MotionWarping的目标点。</p>
+<p>我们接下来来看翻阅系统使用的<code>PSS_Traversal</code>模式，确实也是这样设计的。它的各个通道包括：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>描述</th>
+<th>时间(s)</th>
+<th>权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>平面位置</td>
+<td>-0.4</td>
+<td>0.5</td>
+</tr>
+<tr>
+<td>平面速度</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>attach骨骼位置</td>
+<td>0</td>
+<td>15</td>
+</tr>
+<tr>
+<td>attach骨骼朝向</td>
+<td>0</td>
+<td>15</td>
+</tr>
+<tr>
+<td>左脚相对右脚位置</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>左脚相对右脚速度</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>左脚速度</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>右脚速度</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+</tbody>
+</table></div><p>可以看到，attach骨骼的权重占比非常大，因为它最大程度决定了当前动作应该从第几帧开始播放。</p>
+<p>另外，所有翻越系统的动作，也都是使用<code>BranchIn</code>的方式加入PSD动作集的，与<code>StateMachine</code>方案的Locomotion动作相同。</p>
+<h2 id="网络同步-2">网络同步</h2>
+<p>目前，只有玩家角色可以进行翻越。玩家角色所在的客户端检测到的结果，会放入<code>TraversalResult</code>变量中，并且在同步属性时，通过OnRep函数，直接执行翻越动画。</p>
+<p><img src="media/a893783368aa2b4956bc.webp" width="1540" height="433" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/846655ffb2d6a7c37654.webp" width="1540" height="367" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="rewinddebugger">RewindDebugger</h2>
+<p>这个是UE5官方推出的录制回放调试器，它最开始是为了记录动作，后续可能是因为太好用了，官方又扩展了很多非动作的功能，甚至5.7版本还希望加入StateTree的支持！</p>
+<p>它的整体界面长这样：</p>
+<p><img src="media/76e542b402e60ea07fe1.webp" width="1127" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>目前其包含的功能包括：</p>
+<ol>
+<li>支持动画蓝图Debug Attach，观察回放任一帧动画蓝图的逻辑</li>
+</ol>
+<p><img src="media/74729fed0e95a84395a7.webp" width="826" height="205" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="2">
+<li>显示播放的动画序列、蒙太奇以及参与混合的比例，以及动画内部的曲线值</li>
+</ol>
+<p><img src="media/15685cbe6871f8d9f394.webp" width="1364" height="310" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="3">
+<li>当前生效的BlendSpace以及内部的曲线值</li>
+</ol>
+<p><img src="media/f06253535850fd8213c2.webp" width="1153" height="273" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="4">
+<li>所有的动画曲线值</li>
+</ol>
+<p><img src="media/c502fe098304d5ee8a9c.webp" width="1513" height="335" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="5">
+<li>Chooser选择事件，具体选择逻辑需要搭配Chooser的Debug Attach功能查看</li>
+</ol>
+<p><img src="media/89de64da434b5fe3b821.webp" width="1219" height="540" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="6">
+<li>所有的Notify和NotifyState信息。细节可以通过<code>Rewind Debugger Details</code>面板查看。</li>
+</ol>
+<p><img src="media/0292634bd580016c3d2a.webp" width="1113" height="530" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="7">
+<li>动作匹配的选择逻辑，需搭配RewindDebuggerDetails界面查看</li>
+</ol>
+<p><img src="media/f313b6305175d712ef99.webp" width="1540" height="657" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="8">
+<li>
+<p>新的相机系统的调试信息</p>
+</li>
+<li>
+<p>VisualLog调试信息，能实时绘制</p>
+</li>
+<li>
+<p>可以将录制数据导出、导入，从而支持策划的bug录制之后通过回放发现问题，快速定位。</p>
+</li>
+</ol>
+<p>丝毫不客气的说，笔者认为这是UE5动画方面最大的升级！！！Debug神器！！</p>
+<p>不过，目前它也有一些做不到的事情，例如无法attach角色蓝图看蓝图逻辑是如何运行的。希望之后的版本能加上。</p>
+<h2 id="新的相机系统">新的相机系统</h2>
+<p>GASP项目使用了全新的相机系统<code>GameplayCameras</code>，解决了一些旧的相机系统被诟病已久的问题。</p>
+<p>传统的旧的<code>CameraComponent</code>，只能管理单一相机的Transform和参数。如果项目的相机逻辑很复杂，那我们就得编写复杂的相机管理系统，来管理多个相机的参数和切换逻辑。因此，每个项目可能都有自己的<code>CameraManager</code>。</p>
+<p>新的<code>GameplayCameraComponent</code>则彻底解决了这个问题。它使用<code>CameraRig</code>资源来配置一个相机的参数，并且<code>CameraRig</code>资源内部能像蓝图连线一样使用多个节点组合来实现更复杂的相机逻辑。而还有一个<code>CameraDirector</code>蓝图来管理多个<code>CameraRig</code>的切换逻辑，而又把更复杂的混合逻辑配置化，简化开发者的工作。</p>
+<p>例如GASP项目，角色配置了一个<code>GameplayCameraComponent</code>组件，并配置了<code>CameraAsset</code>和<code>CameraDirector</code>。</p>
+<p><img src="media/af65636c84fb87646dac.webp" width="1540" height="852" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/4f1ac407d0a1ab21a207.webp" width="1209" height="398" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><code>CameraDirector_SandboxCharacter</code>蓝图内部则会根据当前角色的各种状态，来指定当帧使用的<code>CameraAsset</code>资源。</p>
+<p><img src="media/c90f0ec55abdb4df364a.webp" width="1540" height="794" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>每个<code>CameraAsset</code>内部都有自己的逻辑，可以施加对相机的影响。例如设置FOV、设置Offset等。注意，可以同时有多个<code>CameraAsset</code>生效。他们会共同作用，并以一定的规则进行混合。</p>
+<p>例如，在角色下蹲时，<code>CameraRig_SandboxCharacter_Crouch_Offset</code>会生效，其作用是为相机添加一个向下的Offset，让相机也跟着下移。</p>
+<p><img src="media/86a53cc7e519396023b6.webp" width="1540" height="373" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>同时，正常的<code>CameraStyle</code>和<code>CameraMode</code>关联的<code>CameraRig</code>资源也会正常生效。例如<code>CameraStyle==Balanced, CameraMode==Strafe</code>时，所对应的<code>CameraRig_SandboxCharacter_Balanced_Strafe</code>也会生效，其作用是设置相机的FOV和偏移。</p>
+<p><img src="media/1bb51e277a43be070c40.webp" width="1540" height="435" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>它内置了非常多的相机相关的节点，供<code>CameraRig</code>的<code>EventGraph</code>使用。</p>
+<p><img src="media/d2f15cd3ad2c4f4c7958.webp" width="650" height="662" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>同时，它还输出了详细的Debug信息供调试使用。</p>
+<p><img src="media/750a2a593971c5b7e6d5.webp" width="1298" height="1048" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这个系统依然在不停地迭代中，目前依然是实验性质，但是已经很好用了。非常期待正式版之后的效果。</p>
+<h2 id="gameanimationsample的其它">GameAnimationSample的其它</h2>
+<p>GASP不仅仅只是展示动画技术，它更像是一个展示UE官方对于完整的3C开发的演示Demo，包含了官方对于动画、3C甚至Gameplay的很多思考。</p>
+<p>按照UE官方的规划，之后所有的动画相关的新技术，都会搬到GameAnimationSample项目上，作为一个示例提供给所有开发者。还记得《<a href="https://www.youtube.com/watch?v=Nthv4xF_zHU">The Witcher 4 — Unreal Engine 5 Tech Demo</a>》上栩栩如生的动作吗？UE正计划在下一个版本将其中的一些核心技术也迁移到GASP项目中。GASP将是一个长期更新的项目，用以展示UE5的下一代动画框架<code>UAF(Unreal Animation Framework)</code>。</p>
+<h2 id="附录一posesearchanimnotifiystates">附录一：PoseSearchAnimNotifiyStates</h2>
+<ul>
+<li><strong>Pose Search: Event</strong>：</li>
+</ul>
+<p>这是一个AnimNotify（而非AnimNotifyState），可以配置一个EventTag。</p>
+<p><img src="media/1534d372728aeb387661.webp" width="1364" height="759" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>在构建动作集时，会收集所有的EventTag，并记录其当帧Pose。这样在后续<code>MotionMatching</code>节点执行时，如若配置了EventTag，就只会在其关联的Pose中查找。</p>
+<p><img src="media/2dfc8eb148b1e64acc63.webp" width="1540" height="645" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Pose Search: Block Transition In</strong></li>
+</ul>
+<p>当前这段时间之内的动画帧将无法跳转进来，但是依然可以从未被标记的上一个分段播放到该区域。</p>
+<ul>
+<li><strong>Pose Search: Exclude From Database</strong></li>
+</ul>
+<p>当前这段时间之内的动画帧都不会加入动作集的构建。无法从未被标记的上一个分段播放到该区域。在这之前就会切换到其它动作。</p>
+<ul>
+<li><strong>Pose Search: IKWindow</strong></li>
+</ul>
+<p>IK相关，目前未实现。</p>
+<ul>
+<li><strong>Pose Search: Motion Matched Branch In</strong></li>
+</ul>
+<p>配置一段时间，并指定一个Database。会自动将这段时间的所有帧加到Database中，并且只有这段时间之内的帧才会加入到动作集的构建中。这种方式可以大大减少动画集内的总帧数，可以大大节省内存和性能。</p>
+<p><img src="media/d7290ebce7b443537592.webp" width="1349" height="689" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>如果通过<code>MotionMatch</code>函数指定动画来进行匹配，只能使用这种方式将其加入PSD中。</p>
+<ul>
+<li><strong>Pose Search: Override Base Cost Bias</strong></li>
+</ul>
+<p>在这个时间段内可以覆盖该姿势的<code>BaseCostBias</code>。</p>
+<p><img src="media/130335fe27dc19e86e61.webp" width="1277" height="652" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>默认情况下，<code>BaseCostBias</code>将由PSD资源统一进行配置。</p>
+<p><img src="media/75637ce4d28d67e30269.webp" width="1044" height="402" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Pose Search: Override Continuing Pose Cost</strong></li>
+</ul>
+<p>在这个时间段内可以覆盖该姿势的<code>ContinuingPoseCost</code>。</p>
+<p><img src="media/9de095d867444fee9adb.webp" width="1188" height="613" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>默认情况下，<code>ContinuingPoseCost</code>将由PSD资源统一进行配置。</p>
+<p><img src="media/0c870b3fdfc2c92d862c.webp" width="1008" height="354" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Pose Search: Sample Attribute</strong></li>
+</ul>
+<p>在这个时间段内，可以直接修改某个骨骼参与动作匹配的位置、朝向和速度，同时不影响动作表现。</p>
+<p><img src="media/309bc7bc8a3812a52495.webp" width="1540" height="808" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Pose Search: Sample Event</strong></li>
+</ul>
+<p>这个需要与匹配通道<code>Time To Event Channel</code>搭配使用。在这个时间段内，可以配置<code>SamplingAttributeId</code>。然后在<code>Time To Event Channel</code>中可以配置对应的<code>SamplingAttributeId</code>并实现特定的函数逻辑来获取当前到对应事件的时间（例如到挥拳事件的时间），通过时间进行匹配。</p>
+<p><img src="media/6eb986168fa2cbc9ce1c.webp" width="1146" height="634" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/564158b0ee27392f492e.webp" width="1002" height="149" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="附录二posesearchfeaturechannel">附录二：PoseSearchFeatureChannel</h2>
+<p>按照字母顺序排列：</p>
+<ul>
+<li><strong>CrashingLegs Channel</strong></li>
+</ul>
+<p>用于过滤掉双腿角度过于奇怪的帧，并针对脚部姿势进行匹配。需要配置腿部和脚部的骨骼。<code>AllowedTolerance</code>越大，表明对于双腿角度的容忍度越大。将会过滤掉双腿角度换算后小于容忍度的姿势，非法姿势不会加入到动作集中。</p>
+<p><img src="media/a7ed5d9886a241ad5b66.webp" width="1047" height="373" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Curve Channel</strong></li>
+</ul>
+<p>用于匹配曲线的值。例如当前姿势拥有曲线，那么切换动作时会去匹配曲线值尽可能相同的姿势。需要配置曲线名<code>CurveName</code>。另外还可以配置采样时间偏移<code>SampleTimeOffset</code>。</p>
+<p><img src="media/a422311fec97fd29d7ba.webp" width="1035" height="344" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Distance Channel</strong></li>
+</ul>
+<p>用于匹配两个骨骼之间的距离。需要配置<code>Bone</code>和<code>OriginBone</code>两根骨骼。另外，可以通过<code>MaxDistance</code>来过滤掉距离过大的姿势。也可以配置<code>PermutationTimeType</code>来控制采样时间。</p>
+<p><img src="media/fc74102eecbd4b8b067d.webp" width="1111" height="620" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Group Channel</strong></li>
+</ul>
+<p>可以配置同一个Role上的多个SubChannel，集中管理分组，也更清晰。</p>
+<p><img src="media/eb8763a8d3bd11e77d78.webp" width="1002" height="192" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Heading Channel</strong></li>
+</ul>
+<p>用于匹配两根骨骼之间的朝向。可以通过<code>ComponentStripping</code>来将朝向限制为平面朝向或者仅Z值。另外需要配置<code>HeadingAxis</code>来指定朝向轴，例如向前的运动就是指定<code>X</code>轴，这样将坐标轴单位向量用骨骼旋转矩阵变换之后就能得到骨骼基于<code>X</code>轴的方向。</p>
+<p><img src="media/06be615e0b7a38151488.webp" width="1201" height="657" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Padding Channel</strong></li>
+</ul>
+<p>只用来做数据填充，一般在配置完之后，计算总维度，然后通过<code>PaddingChannel</code>将总维度补齐至4的倍数，这样可以使用SIMD来加速矩阵计算。可以配置<code>PaddingSize</code>来决定填充多少位数据。</p>
+<p><img src="media/c8a41cb2b9cdd7c75695.webp" width="990" height="89" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Permutation Time Channel</strong></li>
+</ul>
+<p>配合<code>PoseSearchSchema</code>资源中的<code>NumberOfPermutations</code>和<code>PermutationsTimeOffset</code>，可以支持在同一个采样时间点区分并选择多个不同的排列帧，从而实现同一时间点多姿势采样。目前依然是实验性功能。</p>
+<p><img src="media/dc12c01576a2bfb3b962.webp" width="912" height="180" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Phase Channel</strong></li>
+</ul>
+<p>主要用于循环动画。可以编码循环动作当前的相位位置（0~1），尽量匹配相同相位位置的其它动画（例如从走到跑如果没有过渡动画的话，可以用Phase通道匹配）。需要配置骨骼。</p>
+<p><img src="media/70b6ffcd454e1e5428de.webp" width="990" height="321" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Pose Channel</strong></li>
+</ul>
+<p>可以配置一根或者多根骨骼，支持匹配骨骼的位置、宣传、速度、相位。例如<code>PSS_Idle</code>就配置了盆骨的姿势通道，来匹配位置和旋转。</p>
+<p><img src="media/6607fb8fff41756f2d66.webp" width="974" height="581" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Position Channel</strong></li>
+</ul>
+<p>用于匹配两根骨骼之间的位置，计算的结果是一个向量来表示<code>Bone</code>相对于<code>OriginBone</code>的位置。可以通过<code>ComponentStripping</code>来配置需要舍弃的轴信息。可以通过<code>PermutationTimeType</code>、<code>SampleTimeOffset</code>、<code>OriginTimeOffset</code>来配置采样时间偏移。可以通过<code>MaxPositionDistanceSquared</code>来配置最大距离，超过最大距离的姿势将被认为是非法的，会被舍弃。</p>
+<p>这是最常用的通道之一，在GASP项目内被大量使用。最常见的就是配置左右脚之间的距离。</p>
+<p><img src="media/d40f64ff43c106d76ad6.webp" width="1209" height="702" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Sampling Time Channel</strong></li>
+</ul>
+<p>采样时间通道，可以配置一个特定的时间<code>TimeToMatch</code>，表示动作在时间轴上的采样位置。匹配时会匹配姿势的采样时间，来找一个最接近的姿势。</p>
+<p><img src="media/d09dc4db7ad3f9e2d7fb.webp" width="921" height="163" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Time To Event Channel</strong></li>
+</ul>
+<p>这个通道需要与<code>Pose Search: Sampling Event</code>的AnimNotifyState搭配使用。动画通知和匹配通道都需要配置一个<code>SamplingAttributeId</code>属性，只有Id相同的姿势才会构建到这个通道的匹配数据库中。</p>
+<p>它是一个纯蓝图通道，必需有蓝图实现。例如我可以实现<code>BP_TimeToAttackTimeChannel</code>，并覆写<code>GetTimeToEvent</code>函数，返回距离攻击事件的时间。这个时间会参与匹配。</p>
+<p><img src="media/564158b0ee27392f492e.webp" width="1002" height="149" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/6eb986168fa2cbc9ce1c.webp" width="1146" height="634" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li><strong>Trajectory Channel</strong></li>
+</ul>
+<p>轨迹通道，这是MotionMatching方案输出动作的核心通道。它要求外部需要每帧根据当前角色的速度、加速度、重力加速度、碰撞等，计算角色未来的运动轨迹。这样才能根据未来的时间的位置、朝向等信息，去采样相匹配的开启了RootMotion的动作。</p>
+<p>轨迹通道可以配置过去、现在或者未来的多个不同时间的采样点，每个时间的采样点也可以自由配置需要采样的骨骼、位置、朝向、速度等，并且还能配置单独的权重。</p>
+<p><img src="media/eb83f19fe3fb25aceba1.webp" width="1057" height="629" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>GASP项目内大量使用。</p>
+<ul>
+<li><strong>Velocity Channel</strong></li>
+</ul>
+<p>速度通道，可以计算两根骨骼之间的相对速度。最常见的就是配置脚部相对于Root的速度。</p>
+<p><img src="media/9ce1a8e5ddcabe306ebb.webp" width="868" height="707" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>GASP项目内大量使用。</p>
+<h2 id="参考资料">参考资料</h2>
+<ol>
+<li>
+<p><a href="https://www.fab.com/listings/880e319a-a59e-4ed2-b268-b32dac7fa016">Game Animation Sample | Fab</a>（实践永远是最好的学习资料）</p>
+</li>
+<li>
+<p><a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/motion-matching-in-unreal-engine">Motion Matching in Unreal Engine | Unreal Engine 5.6 Documentation | Epic Developer Community</a></p>
+</li>
+<li>
+<p><a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/game-animation-sample-project-in-unreal-engine">Game Animation Sample Project in Unreal Engine | Unreal Engine 5.6 Documentation | Epic Developer Community</a></p>
+</li>
+<li>
+<p><a href="https://www.youtube.com/watch?v=mhVp_cC9MLc">Game Animation Sample Walkthrough | Inside Unreal</a></p>
+</li>
+<li>
+<p><a href="https://www.youtube.com/watch?v=3RlnclPo-3U">Game Animation Sample Project 5.5 Updates | Inside Unreal</a></p>
+</li>
+</ol>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#引言">引言</a></li>
+<li><a href="#基本介绍">基本介绍</a></li>
+<li><a href="#locomotion---motionmatching">Locomotion - MotionMatching</a></li>
+<li><a href="#motionmatching资源">MotionMatching资源</a></li>
+<li><a href="#更新动画所需逻辑数据">更新动画所需逻辑数据</a></li>
+<li><a href="#动画蓝图">动画蓝图</a></li>
+<li><a href="#网络同步">网络同步</a></li>
+<li><a href="#motionmatching的其它">MotionMatching的其它</a></li>
+<li><a href="#locomotion---statemachine">Locomotion - StateMachine</a></li>
+<li><a href="#动画蓝图-1">动画蓝图</a></li>
+<li><a href="#状态机">状态机</a></li>
+<li><a href="#更新专用逻辑数据">更新专用逻辑数据</a></li>
+<li><a href="#choosertable-1">ChooserTable</a></li>
+<li><a href="#motionmatching相关资源">MotionMatching相关资源</a></li>
+<li><a href="#网络同步-1">网络同步</a></li>
+<li><a href="#动画蓝图的其它">动画蓝图的其它</a></li>
+<li><a href="#simpleaddtivelean">SimpleAddtiveLean</a></li>
+<li><a href="#httpsprivateinvalid-aim-offset">[](https://private.invalid Aim Offset</a></li>
+<li><a href="#default-slot-node">Default Slot Node</a></li>
+<li><a href="#offset-root-bone">Offset Root Bone</a></li>
+<li><a href="#foot-placement--leg-ik">Foot Placement / Leg IK</a></li>
+<li><a href="#翻越动画">翻越动画</a></li>
+<li><a href="#检测逻辑">检测逻辑</a></li>
+<li><a href="#choosertable-2">ChooserTable</a></li>
+<li><a href="#posesearchschema-1">PoseSearchSchema</a></li>
+<li><a href="#网络同步-2">网络同步</a></li>
+<li><a href="#rewinddebugger">RewindDebugger</a></li>
+<li><a href="#新的相机系统">新的相机系统</a></li>
+<li><a href="#gameanimationsample的其它">GameAnimationSample的其它</a></li>
+<li><a href="#附录一posesearchanimnotifiystates">附录一：PoseSearchAnimNotifiyStates</a></li>
+<li><a href="#附录二posesearchfeaturechannel">附录二：PoseSearchFeatureChannel</a></li>
+<li><a href="#参考资料">参考资料</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

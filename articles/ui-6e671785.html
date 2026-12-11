@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>游戏技能树系统怎么“长” —全类型技能树UI整合 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="design">游戏设计方法</span><h1 lang="zh-CN" class="original">游戏技能树系统怎么“长” —全类型技能树UI整合</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="1-前言">1. 前言</h2>
+<p>技能树几乎是所有 RPG、ACT、策略游戏的标配，但并非所有技能树都好玩。它不仅仅是“升级 → 加点 → 数值变强”，更是<strong>玩法引导、玩家个性化构筑与世界观叙事</strong>的重要载体。</p>
+<p><strong>对 UI/UX 来说，技能树的意义在于：</strong></p>
+<p>1.让玩家快速理解<strong>可选项和成长方向</strong>2.在视觉和交互层面<strong>传递“成长感“</strong> 3.提供<strong>清晰的决策支持。</strong></p>
+<hr />
+<h2 id="2-技能树设计的核心原则">2. 技能树设计的核心原则</h2>
+<p>根据 GDKeys, 2020与 Number Analytics, 2025 的观点，一棵有意义的技能树需要满足三个条件：</p>
+<ol>
+<li>
+<p>**有影响力的长期选择：**技能点投入应带来长期且显著的玩法变化，而非微弱增益。</p>
+</li>
+<li>
+<p>**可表达个性：**技能树应支持不同成长路径，让玩家展现独特风格。</p>
+</li>
+<li>
+<p>**避免枯燥的数值堆叠：**技能树应避免纯粹的百分比加成，保证选择具有体验差异。</p>
+</li>
+</ol>
+<hr />
+<h2 id="3-技能树的结构形态">3. 技能树的结构形态</h2>
+<h3 id="1线性型">1）线性型</h3>
+<p><strong>线性型技能树结构</strong> 在许多剧情驱动或新手向游戏中广泛采用，强调<strong>逐步引导玩家掌握玩法节奏</strong>。在UI设计上，通常采用<strong>分页或分阶段呈现</strong>的布局，并在未解锁的剧情阶段隐藏具体技能信息，以避免提前暴露内容、保持探索感。</p>
+<p>最后生还者 2： 需要随着探索找到培训手册（Training Manual）来解锁新的能力分支，逐条提升的线性流程。</p>
+<p><img src="media/98bd5220182634838a01.webp" width="1540" height="866" loading="lazy" decoding="async" alt="文章配图"> <img src="media/04b04ed230c09963f365.webp" width="1540" height="819" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>战神 4 ：</strong> 奎爷的每种武器都有链式技能解锁路径，且有些技能只在获得特别武器和特定剧情节点后才解锁。</p>
+<p><img src="media/9fde6c69bca945c88b75.webp" width="1540" height="785" loading="lazy" decoding="async" alt="文章配图"> <img src="media/d8b2e8238731ee8f45a3.webp" width="1540" height="804" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="2分支型">2）分支型</h3>
+<p>会分出<strong>互相独立的路线</strong>，每条路线代表一种玩法/构筑方向。突出选择与取舍，让玩家在不同路线间构筑个性化成长方向。在UI呈现上，通常将多个分支<strong>放在同一视图中</strong>，确保玩家能够直观感受到不同路线之间的对比与权衡。</p>
+<p>地平线： 分为潜行者、勇者、觅食者的平行分支</p>
+<p><img src="media/739ba4a857fe666dda3d.webp" width="1540" height="866" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>刺客信条 奥德赛 ：</strong> 同样三大路线，猎人、战士、刺客 ，有明确职业差异。</p>
+<p><img src="media/c60667a3a2ea710b8bc2.webp" width="1540" height="805" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="3网状型">3）<strong>网状型</strong></h3>
+<p>多见于<strong>高自由度和长生命周期</strong>的游戏中，提供大量可组合的节点与路线，鼓励玩家探索、尝试多样构筑。但需要提供额外的<strong>导航和信息引导</strong>以避免迷失。</p>
+<p><strong>流放之路</strong>： 超大规模的被动技能网覆盖角色各类属性与玩法方向，玩家可从多个起点出发自由延伸路径。</p>
+<p><img src="media/28958bb6a7c6991640cc.webp" width="1540" height="866" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>无尽空间:</strong> 采用环状科技树结构，科技之间存在多重前置与互通关系，构成高度网状的组合路线。</p>
+<p><img src="media/99ef13eaf3342a8fba2b.webp" width="1540" height="866" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="4混合型">4）混合<strong>型</strong></h3>
+<p>技能或能力解锁不是单纯依赖一个技能树，而是与<strong>其他系统紧密绑定</strong>（例如武器制作、装备进化）。</p>
+<p><strong>怪物猎人 世界:</strong> 武器制作系统与武器进化树完全绑定，打造新武器推进技能或性能分支。</p>
+<p><img src="media/e6337fbe993a859f2b35.webp" width="1540" height="866" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="4-ux结构设计成长方向引导">4. UX结构设计—成长方向引导</h2>
+<h3 id="1页面结构">1）页面结构</h3>
+<h3 id="线性布局"><strong>线性布局</strong></h3>
+<p><strong>适用场景：</strong> 单一路径推进型技能，解锁顺序固定。</p>
+<p><strong>UI框架：</strong> Tab 聚焦一个技能路径，节点按顺序横向或纵向排列。</p>
+<p><img src="media/7002f0b73e6cf9068e54.webp" width="466" height="240" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>战神 4</p>
+<h3 id="分支布局"><strong>分支布局</strong></h3>
+<p><strong>适用场景</strong>：存在互相独立的玩法路线或职业方向。</p>
+<p><strong>分支少时UI框架</strong>：直接并列呈现多个方向。</p>
+<p><img src="media/c2f80a7f8f94ae6c23a9.webp" width="1202" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>Generation Zero</p>
+<p><strong>分支多时UI框架</strong>：会做分层级处理，设立集合页去整合各方向，再进入分支显示详情。</p>
+<p>(这种情况在二级会做快捷切换页签处理）
+<img src="media/5f280eb8123a888de234.webp" width="1148" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>刺客信条影
+<img src="media/1f4d60f231ebd5e0e118.webp" width="1194" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>看门狗</p>
+<h3 id="网状--混合布局"><strong>网状 / 混合布局</strong></h3>
+<p><strong>适用场景</strong>：技能关系复杂，允许跨方向连接，或与其他系统（如装备、职业）交织。</p>
+<p><strong>网状UI框架</strong>：节点平铺布局通常配合全局鸟瞰与缩放/拖拽导航，以容纳大量技能节点，并确保玩家能够快速定位目标。此类布局还应提供边界筛选或条件过滤功能，帮助玩家在复杂结构中高效查找所需节点。</p>
+<p><img src="media/83dddeb999dd9672b52e.webp" width="1202" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>流放之路</p>
+<p><img src="media/b4f26d73974b5aa63e11.webp" width="1202" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>无尽空间</p>
+<p><strong>混型UI框架</strong>：在主干外增加分支或其他模块入口，可快速跳转至关联入口。</p>
+<p><img src="media/0f4f10515ca054f7d37d.webp" width="1202" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>怪猎世界</p>
+<h3 id="2节点设计与状态感知">2）节点设计与状态感知</h3>
+<h3 id="节点分类"><strong>节点分类</strong></h3>
+<p><strong>功能属性分类：</strong> 根据节点能力和属性方向进行分类，帮助玩家快速定位方向。 <strong>UI表现:</strong> 根据分区颜色/图标区分。</p>
+<p><img src="media/0c87aba424222bc59ec1.webp" width="1202" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>地平线 西之绝境</p>
+<p><strong>节点价值分类：<strong>按玩法影响程度划分节点时，应在视觉层级和交互反馈上</strong>重点突出核心节点</strong>，让玩家在浏览技能树时第一时间捕捉到这些高价值目标，并产生明确的投入动机与解锁期待感。 <strong>UI表现:</strong> 视觉层级图标更突出，动效层级反馈更强烈。</p>
+<p>**核心节点-**显著改变玩法循环（新增动作、解锁新机制）</p>
+<p>**增强节点-**强化已有玩法（强度、范围、持续时间等）</p>
+<p><strong>功能节点</strong>：非战斗功能（经济、探索、支援）</p>
+<p><img src="media/65fcdcc02635c476f92f.webp" width="1540" height="835" loading="lazy" decoding="async" alt="文章配图"> 
+赛博朋克 2077</p>
+<p><img src="media/2ad633088757e765385f.webp" width="1540" height="835" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>地平线 西之绝境</p>
+<h3 id="节点状态"><strong>节点状态</strong>：</h3>
+<p><strong>已解锁：</strong> <strong>优先级-</strong> 视觉层级最高，突出玩家成就。 <strong>UI特征-</strong> 高亮，在集合页可显示缩略图或进度条，强化持续驱动力。</p>
+<p><strong>可解锁：</strong> <strong>优先级-</strong> 视觉层级第二，需引导玩家关注。 <strong>UI特征-</strong> 半高亮、轻动画或预提示（闪烁、边框呼吸）</p>
+<p><strong>未解锁：</strong> <strong>优先级-</strong> 最低，明确表达置灰状态。<strong>UI特征-</strong> 灰阶或锁图标。对于剧情相关或需要保密的节点，可隐藏详细信息，仅显示锁定状态。</p>
+<p><img src="media/83c79c2910af31f354fb.webp" width="1540" height="545" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>星战绝地：陨落的武士团</p>
+<p><strong>在集合页层级，也可显示缩略图节点解锁进度</strong></p>
+<p><img src="media/fb5666e4ec4ffd287553.webp" width="1540" height="866" loading="lazy" decoding="async" alt="文章配图">看门狗2
+  <img src="media/01155b40afcbf6619853.webp" width="1540" height="866" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>刺客信条影</p>
+<h3 id="路径状态"><strong>路径状态</strong>：</h3>
+<p><strong>未解锁—</strong> 当技能树节点关系错综复杂时，悬停节点可<strong>自动高亮与其相关的前置节点及连线</strong>，形成路径提示，帮助玩家快速理解解锁条件与依赖关系。</p>
+<p><img src="media/3151c9622a289f865f33.webp" width="1138" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>赛博朋克2077</p>
+<p><strong>解锁—</strong> 当节点被成功解锁后，其连<strong>接路径随之点亮形</strong>，提供进度的直观可视化。</p>
+<p><img src="media/4bd11810bff3e86cd1ce.webp" width="1234" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>星战绝地：陨落的武士团</p>
+<h3 id="3节点卡片显示">3）节点卡片显示</h3>
+<p>“节点卡片”本质是 <strong>技能树的“决策界面”</strong>，它要把价值、条件、状态和视觉反馈浓缩到一个浮层里。</p>
+<p>卡片基础框架及状态</p>
+<p><img src="media/7bc6f115c469c40b7535.webp" width="1540" height="545" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/4f2948eee462d2265ef0.webp" width="1256" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>刺客信条：幻景</p>
+<p>此外，当技能节点数量较少时，也可用<strong>固定栏式展示</strong>（如侧边栏/底部栏），替代悬浮卡片，保证信息始终可见，减少频繁点开的交互操作</p>
+<p><img src="media/9a7cdae9016c688cbd4b.webp" width="1170" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>对马岛之魂</p>
+<p><img src="media/c2661fd2e6da4b4852d8.webp" width="1170" height="640" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>黑神话悟空</p>
+<hr />
+<h2 id="5-视觉包装">5. 视觉包装</h2>
+<p>技能树的视觉包装不仅仅是信息呈现，它往往承载着<strong>世界观氛围</strong>与<strong>成长仪式感</strong>。优秀的案例会把技能树本身做成一种“沉浸式的视觉隐喻”。</p>
+<h3 id="星战绝地幸存者"><strong>星战绝地：幸存者</strong></h3>
+<p>玩家通过<strong>冥想</strong>进入技能树：角色蹲下闭眼，石碑从地面生长而出。石碑的呈现与星战中的<strong>古代遗迹元素</strong>相契合，赋予系统一种<strong>古老、原始、神圣</strong>的质感。</p>
+<p><span class="asset-note">原笔记引用的媒体文件缺失</span></p>
+<h3 id="刺客信条奥德赛"><strong>刺客信条：奥德赛</strong></h3>
+<p>技能树以<strong>星象盘/星系图</strong>的形式呈现。解锁技能像是在点亮一颗星辰，整个技能盘逐渐铺展成璀璨的星空。这种设计呼应了古希腊对<strong>星象、命运与神话</strong>的崇拜，使玩家的成长过程被赋予了<strong>命运指引与史诗感</strong>。（不过在使用时，因为过度强调视觉包装，削弱了技能分支的直观性和目标感，使功能传递相对模糊。需做好平衡！）</p>
+<p><img src="media/0ed91304b2727474f87c.webp" width="1500" height="1500" loading="lazy" decoding="async" alt="文章配图"> 
+<img src="media/0757cbab9852ebdcf699.webp" width="640" height="1138" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="全面战争三国">全面战争：三国</h3>
+<p>每次讲技能树貌似都绕不开的案例，一颗真正的树。技能树以<strong>水墨树枝</strong>的形式展开。每一个技能点都像枝干上的新芽，<strong>随着成长逐渐蔓延成一棵繁茂的树</strong>，营造出独特的东方美学氛围。</p>
+<p><img src="media/a9386a7a2689fbda5f5f.webp" width="828" height="466" loading="lazy" decoding="async" alt="文章配图"> <img src="media/7cb96ecc03bc9bd0b0b1.webp" width="1540" height="866" loading="lazy" decoding="async" alt="文章配图">
+<span class="asset-note">原笔记引用的媒体文件缺失</span></p>
+<h3 id="冰汽时代">冰汽时代</h3>
+<p>在《冰汽时代》中，技能树以 <strong>法典</strong> 的形式呈现。每一次解锁节点，都对应着签署一条法律, 让玩家感受到 <strong>历史见证与制度确立的仪式感</strong>。</p>
+<p><span class="asset-note">原笔记引用的媒体文件缺失</span></p>
+<h3 id="孤岛惊魂3">孤岛惊魂3</h3>
+<p>在《孤岛惊魂3》中，技能树以<strong>纹身</strong> 呈现。每次解锁技能，角色手臂都会延展新的纹路，最终覆盖全臂。玩家不仅获得能力，直观感受到角色形象的战士身份的转变，<strong>带来原始、部落化的仪式感。</strong></p>
+<p><span class="asset-note">原笔记引用的媒体文件缺失</span></p>
+<hr />
+<h2 id="6-结束语">6. 结束语</h2>
+<p>技能树每一个节点都承载着抉择，每一条分支都延伸着可能性。它既要清晰易懂，让玩家不至于迷失在复杂系统里；又要富有仪式感，让成长的过程本身成为一种沉浸。</p>
+<p>而作为设计师，我们要做的，就是让这棵树既清晰可攀，又足够动人。毕竟，玩家点亮的不只是技能，更是他们在游戏世界里的故事与足迹。</p>
+<p>感谢阅读，也希望这些案例和思考，能给大家下次的设计灵感带来一些枝叶的生长。</p>
+<h2 id="参考">参考</h2>
+<p>GDKeys. (2020). <em>Skill Tree Design Principles</em>.
+Number Analytics. (2025). <em>Game System Design Reports</em>.
+Interface In Game. (n.d.). Retrieved from https://interfaceingame.com
+<em>Assassin’s Creed Odyssey Skill Tree Showcase</em>. (YouTube). Retrieved from <a href="https://youtu.be/wDGhsxoRsfE?si=6pyUtGmoj8YD0FCv">https://youtu.be/wDGhsxoRsfE?si=6pyUtGmoj8YD0FCv</a>
+<em>Total War Wiki – Reforms</em>. Retrieved from <a href="https://totalwar.fandom.com/wiki/Reforms">https://totalwar.fandom.com/wiki/Reforms</a>
+Reddit. (2019). <em>It takes 405 turns to get a full reform page</em>. Retrieved from <a href="https://www.reddit.com/r/totalwar/comments/c3kkn8/it_takes_405_turns_to_get_a_full_reform_page/">https://www.reddit.com/r/totalwar/comments/c3kkn8/it_takes_405_turns_to_get_a_full_reform_page/</a>
+<em>Total War: Three Kingdoms Character Skill Tree Showcase</em>. (YouTube). Retrieved from <a href="https://youtu.be/DfK3zPyN038?si=WWgiSTTjTnqIPJX0">https://youtu.be/DfK3zPyN038?si=WWgiSTTjTnqIPJX0</a>
+<em>Horizon Forbidden West Skill Tree Overview</em>. (YouTube). Retrieved from <a href="https://youtu.be/yVxW9bC6QmQ?si=6P4nUBegSBmfByVa">https://youtu.be/yVxW9bC6QmQ?si=6P4nUBegSBmfByVa</a>
+<em>Cyberpunk 2077 Perks &amp; Attributes System</em>. (YouTube). Retrieved from <a href="https://youtu.be/4-KHSo_fVg4?si=SyCsfTaowPvsVhwP">https://youtu.be/4-KHSo_fVg4?si=SyCsfTaowPvsVhwP</a>
+<em>Ghost of Tsushima Skill Tree Demonstration</em>. (YouTube). Retrieved from <a href="https://youtu.be/XZhJF8evT_Y?si=tAR5vZCkquKZwsph">https://youtu.be/XZhJF8evT_Y?si=tAR5vZCkquKZwsph</a>
+Star Wars Jedi: Fallen Order Skill Tree Showcase. (YouTube). Retrieved from <a href="https://youtu.be/zvzxs_rTauo?si=D6xgsbCoeCYJ0RhY">https://youtu.be/zvzxs_rTauo?si=D6xgsbCoeCYJ0RhY</a></p>
+<p>Black Myth: Wukong – All Skill Tree Showcase. (YouTube). Retrieved from <a href="https://www.youtube.com/watch?v=DAJhgMEGW8U">https://www.youtube.com/watch?v=DAJhgMEGW8U</a>
+Frostpunk – All Laws (Skill Tree Analogy). (YouTube). Retrieved from <a href="https://youtu.be/X15ajN1IxAE?si=qOttDnZD4yWgJNuk">https://youtu.be/X15ajN1IxAE?si=qOttDnZD4yWgJNu</a></p>
+<p>Far Cry 3 – Tatau Skill Tree Explained. (YouTube). Retrieved from <a href="https://www.youtube.com/watch?v=SKRJN3fhksg">https://www.youtube.com/watch?v=SKRJN3fhksg</a></p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#1-前言">1. 前言</a></li>
+<li><a href="#2-技能树设计的核心原则">2. 技能树设计的核心原则</a></li>
+<li><a href="#3-技能树的结构形态">3. 技能树的结构形态</a></li>
+<li><a href="#4-ux结构设计成长方向引导">4. UX结构设计—成长方向引导</a></li>
+<li><a href="#5-视觉包装">5. 视觉包装</a></li>
+<li><a href="#6-结束语">6. 结束语</a></li>
+<li><a href="#参考">参考</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

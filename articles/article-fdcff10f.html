@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>项目制作笔记 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">项目制作笔记</h1></header>
+      <div class="article-shell single">
+        <article class="prose original" lang="zh-CN"><h2 id="ue5-引擎操作"><strong>UE5</strong> <strong>引擎操作：</strong></h2>
+<p>1.     UE5调试：游戏运行演示画面中按下’（撇号键，回车左侧）；输入小键盘数字来开启或关闭信息展示内容；0:Navmesh 1:Al 2:BehaviorTree 3:Abilities 4:E0S 5:Perception 6:PerceptionSystem；按F8来选中查看目标，按下PageUp和PageDown切换查看角色</p>
+<p>2.     UE5调试：游戏运行演示画面中按下波浪键（Tab上面一个键）来启动控制台；输入相应指令后进行调试</p>
+<p>3.     动画根运动：确保根运动的开启关闭符合我们的需求</p>
+<p>4.     在SK skeleton的具体操作页面可以点击左上方的Preview Animation来对骨骼体进行相应的动画播放</p>
+<p>5.     在Level中的Place Actors栏下搜索nav mesh，将其拖到地图中，设置好大小，使其大小覆盖我们所需要的地方，按下”P”键来可视化这个导航网络</p>
+<p>6.     点击右侧齿轮后点开Show Inherited Variables来显示继承的父类变量</p>
+<p><img src="media/fc8d6b2b2d77ae627c7e.webp" width="783" height="232" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>7.     点击角色蓝图中的Mesh组件并点击Details中的Pause Anims可以选择打开或者关闭动画演示</p>
+<p>8.     GameplayEffect中添加Gameplay Effect – Components选项名版本变换：</p>
+<p><img src="media/31f308e0a86d167a9d6c.webp" width="816" height="318" loading="lazy" decoding="async" alt="文章配图"></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>虚幻5.3</th>
+<th>虚幻5.5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Target Tag Requirements Gameplay Effect Component</td>
+<td>Require Tags to Apply/Continue This Effect</td>
+</tr>
+<tr>
+<td>Target Tags Gameplay Effect Component</td>
+<td>Grant Tags to Target Actor</td>
+</tr>
+</tbody>
+</table></div><p>9.     GameplayCue中重写函数的函数名版本变换：</p>
+<p><img src="media/d491e8dd462f20876d49.webp" width="865" height="768" loading="lazy" decoding="async" alt="文章配图"></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>虚幻5.3</th>
+<th>虚幻5.5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>While Active</td>
+<td>On Become Relevant</td>
+</tr>
+<tr>
+<td>On Remove</td>
+<td>On Cease Relevant</td>
+</tr>
+</tbody>
+</table></div><p>10.  在GE_Hero_static中调整角色初始的生命值和怒气值比例</p>
+<p>11.</p>
+<p>12.</p>
+<h2 id="rider-操作"><strong>Rider</strong> <strong>操作：</strong></h2>
+<ol>
+<li>在 Rider 中，选中类名后，按下 Ctrl+B（或 Ctrl+鼠标左键点击 类名），即可跳转到该类的头文件定义</li>
+<li>Alt + Insert键 进行自动Generate 如函数的Definition；</li>
+<li></li>
+</ol>
+</article>
+        
+      </div>
+    </main>
+</body>
+</html>

@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE GAS框架下GA与montage的用法探讨 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE GAS框架下GA与montage的用法探讨</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="ue-gas框架下ga与montage的用法探讨">UE GAS框架下GA与Montage的用法探讨</h2>
+<h2 id="一背景与现状">一、背景与现状</h2>
+<p>随着虚幻引擎在游戏开发领域的广泛应用，Gameplay Ability System（GAS）框架已成为实现游戏技能系统的重要选择。GAS框架提供了一套完整的解决方案，包括技能（Gameplay Ability，简称GA）、属性（Attribute）、效果（Gameplay Effect）、任务（Ability Task）等核心组件。</p>
+<p>然而，在实际项目开发过程中，开发者常常面临以下困惑：</p>
+<ol>
+<li><strong>文档不足</strong>：虽然官方示例项目Lyra提供了基础实现，但GA的具体用法示例相对简单</li>
+<li><strong>认知差异</strong>：不同开发者对&quot;应该在多大程度上使用原生框架&quot;存在分歧</li>
+<li><strong>实践困难</strong>：面对复杂的技能需求（如多阶段、分支、异步操作等），开发者往往选择&quot;造轮子&quot;而非深入理解框架能力</li>
+</ol>
+<p>本文将从<strong>源码层面</strong>深入分析GAS框架中GA与动画蒙太奇（Montage）的交互机制，探讨如何正确使用原生框架实现复杂技能表现，为开发者在技能实现方案选择上提供参考依据。</p>
+<hr />
+<h2 id="二基于原生框架的技能实现原则">二、基于原生框架的技能实现原则</h2>
+<h3 id="21-核心设计理念">2.1 核心设计理念</h3>
+<p>在使用GAS框架进行技能开发时，应当遵循以下设计原则：</p>
+<h4 id="原则一将角色相对独立的行为作为技能实现">原则一：将角色相对独立的行为作为技能实现</h4>
+<p><strong>含义</strong>：技能应该对应角色的一整套独立行为，而非零散的动作片段。</p>
+<p><strong>实践要点</strong>：</p>
+<ul>
+<li>一个GA应该封装完整的技能流程（如攻击动作的前摇、攻击判定、后摇）</li>
+<li>不应将一个完整的技能拆分为多个GA</li>
+<li>需要同时进行的行为（如移动+攻击）应考虑分离为不同系统</li>
+</ul>
+<p><strong>反面案例</strong>：</p>
+<pre><code>❌ 错误做法：将攻击拆分为&quot;起手GA&quot;+&quot;攻击GA&quot;+&quot;收招GA&quot;
+✅ 正确做法：整个攻击流程作为一个GA，通过Montage的Section实现阶段切换
+</code></pre>
+<h4 id="原则二技能相关内容尽量封装到ga内">原则二：技能相关内容尽量封装到GA内</h4>
+<p><strong>含义</strong>：动画表现、状态切换、特效触发等都应通过Montage和GA内部逻辑完成，避免逻辑分散。</p>
+<p><strong>封装层次</strong>：</p>
+<pre><code>GA（技能逻辑）
+  ├── Ability Task（异步任务）
+  ├── Montage（动画表现）
+  │     ├── Section（状态阶段）
+  │     ├── AnimNotify（事件触发点）
+  │     └── Curve（动画曲线数据）
+  └── Gameplay Effect（数值效果）
+</code></pre>
+<h4 id="原则三montage播放优先使用playmontageandwait系列节点">原则三：Montage播放优先使用PlayMontageAndWait系列节点</h4>
+<p><strong>含义</strong>：不要直接调用ASC的播放接口，而应使用Ability Task提供的标准节点。</p>
+<p><strong>原因分析</strong>：</p>
+<ul>
+<li>PlayMontageAndWait节点提供了完整的状态跟踪能力</li>
+<li>可以监听播放失败、被打断、正常结束等所有事件</li>
+<li>确保GA对自身播放的Montage有完全掌控</li>
+</ul>
+<h3 id="22-原生方案的优势">2.2 原生方案的优势</h3>
+<h4 id="优势一资源管理的灵活性">优势一：资源管理的灵活性</h4>
+<p><strong>具体表现</strong>：
+技能Montage独立于角色基础移动（Locomotion）动画体系，意味着：</p>
+<ul>
+<li>当角色未获得对应GA时，相关Montage资源无需加载</li>
+<li>可实现按需加载，优化内存占用</li>
+<li>支持动态卸载不常用技能资源</li>
+</ul>
+<p><strong>应用场景</strong>：</p>
+<ul>
+<li>RPG游戏中玩家学习新技能后才加载对应动画</li>
+<li>Boss战中才加载Boss专属技能动画</li>
+<li>多武器系统中，未装备武器的攻击动画不占用内存</li>
+</ul>
+<h4 id="优势二原生网络同步支持">优势二：原生网络同步支持</h4>
+<p>GAS框架为Montage播放提供了完整的网络同步机制：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>同步内容</th>
+<th>主控端</th>
+<th>服务器</th>
+<th>模拟端</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>播放命令</td>
+<td>发起请求</td>
+<td>执行验证</td>
+<td>自动同步</td>
+</tr>
+<tr>
+<td>Section跳转</td>
+<td>发起请求</td>
+<td>广播同步</td>
+<td>被动同步</td>
+</tr>
+<tr>
+<td>播放停止</td>
+<td>发起请求</td>
+<td>确认停止</td>
+<td>自动停止</td>
+</tr>
+<tr>
+<td>播放进度</td>
+<td>本地预测</td>
+<td>权威数据</td>
+<td>同步对齐</td>
+</tr>
+</tbody>
+</table></div><h4 id="优势三清晰的流程控制">优势三：清晰的流程控制</h4>
+<p>使用原生框架的优势：</p>
+<ol>
+<li><strong>代码结构清晰</strong>：技能逻辑集中在GA蓝图中，而非分散在动画蓝图、角色蓝图等多处</li>
+<li><strong>流程跳转明确</strong>：通过Ability Task节点连接，可视化展示技能状态机</li>
+<li><strong>易于维护</strong>：后续修改时只需关注GA内部，不会影响其他系统</li>
+<li><strong>调试友好</strong>：可使用GAS调试器查看技能执行流程</li>
+</ol>
+<hr />
+<h2 id="三ga与montage交互的源码分析">三、GA与Montage交互的源码分析</h2>
+<p>深入理解框架源码，有助于我们正确使用API并避免常见陷阱。</p>
+<h3 id="31-ga中播放montage的机制">3.1 GA中播放Montage的机制</h3>
+<h4 id="源码分析播放流程">源码分析：播放流程</h4>
+<p><img src="media/9b34c9f67991558b8d06.webp" width="1179" height="696" loading="lazy" decoding="async" alt="文章配图">
+图（PlayMontageAndWait蓝图节点激活代码）</p>
+<p><img src="media/33494236c54b3606e6e5.webp" width="1470" height="482" loading="lazy" decoding="async" alt="文章配图">
+图（ASC播放Montage代码）</p>
+<p><strong>调用链解析</strong>：</p>
+<pre><code>PlayMontageAndWait节点
+    ↓
+调用ASC::PlayMontage()
+    ↓
+获取AnimInstance：GetAnimInstance()
+    ↓
+调用AnimInstance::Montage_Play()
+    ↓
+同时维护本地数据：LocalAnimMontageInfo
+</code></pre>
+<p><strong>关键数据结构 - LocalAnimMontageInfo</strong>：</p>
+<p>ASC内部维护的Montage信息包含：</p>
+<ul>
+<li>当前播放的Montage引用</li>
+<li>对应的GA引用（AbilitySpecHandle）</li>
+<li>播放位置、Section信息</li>
+<li>网络同步用的预测Key（PredictionKey）</li>
+</ul>
+<p><strong>重要发现：GA-Montage-ASC三者的一一对应关系</strong></p>
+<p>从源码中<code>LocalAnimMontageInfo</code>的赋值逻辑可以看出：</p>
+<pre><code>一个ASC同时只能维护一个&quot;GA播放的Montage&quot;
+</code></pre>
+<p>这意味着：</p>
+<ul>
+<li>✅ 一个GA可以顺序播放多个Montage（播放完一个再播放下一个）</li>
+<li>❌ 一个GA不能同时播放多个Montage</li>
+<li>❌ 多个GA不能同时播放Montage（后播放的会打断先播放的）</li>
+</ul>
+<p><strong>这正是原则一强调&quot;将角色相对独立的行为作为技能实现&quot;的技术原因</strong>。</p>
+<h4 id="完整的事件监听能力">完整的事件监听能力</h4>
+<p>使用PlayMontageAndWait节点播放Montage后，GA可以监听以下事件：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>事件名称</th>
+<th>触发时机</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OnBlendOut</td>
+<td>Montage开始淡出时</td>
+<td>触发后摇阶段逻辑</td>
+</tr>
+<tr>
+<td>OnCompleted</td>
+<td>Montage正常播放完成</td>
+<td>技能结束清理</td>
+</tr>
+<tr>
+<td>OnInterrupted</td>
+<td>Montage被外部打断</td>
+<td>被眩晕、死亡等中断处理</td>
+</tr>
+<tr>
+<td>OnCancelled</td>
+<td>Montage被取消播放</td>
+<td>玩家主动取消技能</td>
+</tr>
+</tbody>
+</table></div><h4 id="网络同步注意事项">网络同步注意事项</h4>
+<p><strong>主控端与服务器的分工</strong>：</p>
+<pre><code>主控端（Client）：
+1. 发起播放请求
+2. 本地预测播放（立即显示动画）
+3. 接收服务器确认或回滚
+
+服务器（Server）：
+1. 验证播放请求是否合法
+2. 执行实际播放逻辑
+3. 广播同步给所有客户端
+</code></pre>
+<p><strong>预测回滚机制</strong>：</p>
+<p>当服务器验证失败时，通过<code>PredictionKey</code>相关机制：</p>
+<ul>
+<li>客户端的预测操作会被撤销</li>
+<li>本地Montage播放会被停止</li>
+<li>确保客户端状态与服务器一致</li>
+</ul>
+<p><strong>模拟端处理</strong>：</p>
+<p>模拟端（其他客户端）不主动发起播放，由ASC的同步机制自动处理：</p>
+<ul>
+<li>接收服务器广播的Montage信息</li>
+<li>自动播放对应的Montage</li>
+<li>同步Section和播放进度</li>
+</ul>
+<h3 id="32-montage的section跳转机制">3.2 Montage的Section跳转机制</h3>
+<p>Section跳转是实现<strong>技能状态切换</strong>的核心功能。</p>
+<h4 id="源码分析section跳转">源码分析：Section跳转</h4>
+<p><img src="media/ec60f1953ed8144786b9.webp" width="697" height="200" loading="lazy" decoding="async" alt="文章配图">
+图（GA内Section跳转代码）</p>
+<p><img src="media/ae255468d87505d99c33.webp" width="986" height="641" loading="lazy" decoding="async" alt="文章配图">
+图（ASC内Section跳转代码）</p>
+<p><strong>API使用方式</strong>：</p>
+<p>在GA蓝图中直接使用<code>MontageJumpToSection</code>节点：</p>
+<pre><code>输入参数：
+- SectionName：目标Section名称（ FName类型 ）
+
+注意：
+❌ 不能指定Montage，只能操作当前播放的Montage
+✅ 通过ASC缓存的Montage指针完成跳转
+</code></pre>
+<p><strong>技术原理</strong>：</p>
+<pre><code>MontageJumpToSection
+    ↓
+获取ASC当前维护的Montage
+    ↓
+调用AnimInstance::Montage_JumpToSection()
+    ↓
+修改Montage播放位置到目标Section起始帧
+</code></pre>
+<p><strong>网络同步流程</strong>：</p>
+<pre><code>客户端发起跳转 → 服务器验证并广播 → 所有客户端同步Section
+</code></pre>
+<p>Section跳转的网络同步由ASC自动处理，开发者无需关心。</p>
+<h4 id="section结构设计示例">Section结构设计示例</h4>
+<p>一个复杂攻击技能的Montage Section划分：</p>
+<pre><code>Section结构：
+[Start] → [Anticipation] → [Attack] → [Recovery] → [End]
+  前摇        蓄力阶段         攻击判定      后摇        结束
+
+跳转逻辑：
+- 正常流程：Start → Anticipation → Attack → Recovery → End
+- 取消后摇：Attack → End（通过MontageJumpToSection跳转）
+- 蓄力取消：Anticipation → End
+</code></pre>
+<h3 id="33-setnextsection动态修改">3.3 SetNextSection动态修改</h3>
+<h4 id="源码分析">源码分析</h4>
+<p><img src="media/7df731d2cb770b461b1a.webp" width="701" height="164" loading="lazy" decoding="async" alt="文章配图">
+图（GA内设置NextSection代码）</p>
+<p><img src="media/572999b49ab1fcf1f133.webp" width="891" height="402" loading="lazy" decoding="async" alt="文章配图">
+图（ASC内设置NextSection代码）</p>
+<p><strong>功能说明</strong>：</p>
+<p><code>SetNextSection</code>接口用于在<strong>运行时</strong>修改Section之间的播放顺序，而非直接跳转。</p>
+<p><strong>使用场景</strong>：</p>
+<pre><code class="language-cpp">// 示例：根据蓄力时长决定攻击动作
+原始Section顺序：Charge → AttackLight
+蓄力完成后修改为：Charge → AttackHeavy
+
+// 调用方式
+SetNextSection(&quot;Charge&quot;, &quot;AttackHeavy&quot;)
+</code></pre>
+<p><strong>与JumpToSection的区别</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>特性</th>
+<th>JumpToSection</th>
+<th>SetNextSection</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>执行时机</td>
+<td>立即跳转</td>
+<td>当前Section播放完后生效</td>
+</tr>
+<tr>
+<td>用途</td>
+<td>状态切换</td>
+<td>预设后续流程</td>
+</tr>
+<tr>
+<td>网络同步</td>
+<td>实时同步</td>
+<td>同步修改关系</td>
+</tr>
+</tbody>
+</table></div><h3 id="34-asc内montage的网络同步详解">3.4 ASC内Montage的网络同步详解</h3>
+<h4 id="源码分析同步机制">源码分析：同步机制</h4>
+<p><img src="media/d5898998c111ca2ef07a.webp" width="840" height="766" loading="lazy" decoding="async" alt="文章配图">
+图（AnimMontage的同步OnRep函数）</p>
+<p><strong>OnRep_ReplicatedAnimMontage 的核心逻辑</strong>：</p>
+<pre><code class="language-cpp">// 模拟端同步处理流程
+当本地Montage ≠ 同步Montage时：
+    → 调用 PlayMontageSimulated() 播放新Montage
+
+当同步Montage已结束，本地Montage仍在播放时：
+    → 调用 CurrentMontageStop() 停止本地Montage
+
+当Montage相同且正在播放时：
+    → 同步Section信息
+    → 同步NextSection设置
+    → 同步播放位置（Play Position）
+</code></pre>
+<p><strong>同步内容的优先级</strong>：</p>
+<ol>
+<li><strong>最高优先级</strong>：Montage切换（播放新Montage或停止当前Montage）</li>
+<li><strong>次优先级</strong>：Section状态同步</li>
+<li><strong>常规同步</strong>：播放进度对齐</li>
+</ol>
+<h3 id="35-停止montage播放">3.5 停止Montage播放</h3>
+<h4 id="源码分析-1">源码分析</h4>
+<p><img src="media/a5edbb7c362dd19775f3.webp" width="700" height="178" loading="lazy" decoding="async" alt="文章配图">
+图（GA停止Montage播放代码）</p>
+<p><strong>重要限制</strong>：</p>
+<pre><code>❌ GA停止Montage时不能指定具体的Montage
+✅ GA只能停止由自己发起的Montage
+</code></pre>
+<p><strong>设计哲学</strong>：</p>
+<p>这个限制并非设计缺陷，而是有意为之的设计原则：</p>
+<blockquote>
+<p><strong>框架预期GA对自身播放的Montage进度有完全的掌握</strong></p>
+</blockquote>
+<p>这正是为什么强调使用<code>PlayMontageAndWait</code>节点的原因——该节点提供了完整的事件监听，确保GA始终知道当前Montage的状态。</p>
+<p><img src="media/dafc1e5f15f94d3fd63f.webp" width="700" height="128" loading="lazy" decoding="async" alt="文章配图">
+图（ASC指定Montage停止播放）</p>
+<p><strong>ASC提供的底层接口</strong>：</p>
+<p>虽然GA层面不能指定Montage停止，但ASC组件层面提供了：</p>
+<pre><code class="language-cpp">ASC::CurrentMontageStop()  // GA使用的接口
+ASC::StopMontage(Montage)   // 更底层的接口，可指定Montage
+</code></pre>
+<p><strong>为什么GA不暴露指定停止接口？</strong></p>
+<p>原因是：如果GA对自身Montage有完全掌控，就永远不需要&quot;猜测&quot;当前播放的是哪个Montage。这避免了以下错误场景：</p>
+<pre><code>❌ 错误思维：
+   &quot;我播放了一个Montage，但我不知道它是否还在播放，
+    所以我需要尝试停止它。&quot;
+
+✅ 正确思维：
+   &quot;我通过PlayMontageAndWait播放Montage，
+    如果它还在播放，OnInterrupted/OnCompleted会通知我；
+    如果我想提前停止，直接调用GA的StopMontage即可。&quot;
+</code></pre>
+<hr />
+<h2 id="四实例演示lyra投掷技能的扩展实现">四、实例演示：Lyra投掷技能的扩展实现</h2>
+<h3 id="41-lyra原始实现分析">4.1 Lyra原始实现分析</h3>
+<h4 id="实现方式">实现方式</h4>
+<p>Lyra项目中的投掷技能实现非常简洁：</p>
+<ol>
+<li>GA激活后立即计算投掷位置和方向</li>
+<li>立即生成手雷投射物</li>
+<li>同时播放投掷动作Montage</li>
+</ol>
+<p><img src="media/8b278129235225450759.webp" width="1540" height="854" loading="lazy" decoding="async" alt="文章配图">
+图（原投掷GA实现，同步进行弹体发射和Montage播放）</p>
+<p><img src="media/50c25ca9b3a9f9271ab8.webp" width="1386" height="576" loading="lazy" decoding="async" alt="文章配图">
+图（原投掷Montage，仅单个动作）</p>
+<h4 id="存在的问题">存在的问题</h4>
+<p>实际表现效果：</p>
+<pre><code>时间线：0s ──────────────────────────────►
+投射物： [发射]
+动作：       [投掷动作动画...]
+</code></pre>
+<p><strong>视觉问题</strong>：手雷先飞出，手部再做投掷动作，缺乏动作与效果的同步感。</p>
+<h4 id="演示效果">演示效果</h4>
+<p><video src="media/ed745708a9a805e3a45b.mp4" controls playsinline preload="metadata" aria-label="文章演示"></video>
+视频（原始投掷演示）</p>
+<h3 id="42-扩展需求定义">4.2 扩展需求定义</h3>
+<p>基于前述原则，对投掷技能进行扩展：</p>
+<h4 id="新需求">新需求</h4>
+<ol>
+<li><strong>长按蓄力</strong>：按住技能键进入蓄力状态</li>
+<li><strong>蓄力完成判定</strong>：蓄力1秒后标记为&quot;蓄力完成&quot;</li>
+<li><strong>释放投掷</strong>：松开按键后执行投掷</li>
+<li><strong>蓄力加成</strong>：蓄力完成后投掷2个手雷，否则投掷1个</li>
+</ol>
+<h4 id="技能状态设计">技能状态设计</h4>
+<pre><code>状态流程：
+[按下技能键] → [蓄力中] → [松开按键] → [投掷] → [结束]
+                  ↓
+            [蓄力满1秒]
+                  ↓
+            [蓄力完成标记]
+</code></pre>
+<h3 id="43-扩展实现方案">4.3 扩展实现方案</h3>
+<h4 id="ga蓝图逻辑">GA蓝图逻辑</h4>
+<p><img src="media/6f4276c89dde3d83a466.webp" width="1540" height="492" loading="lazy" decoding="async" alt="文章配图">
+图（投掷GA状态切换）</p>
+<p><strong>关键节点说明</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>节点</th>
+<th>功能</th>
+<th>触发条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PlayMontageAndWait</td>
+<td>播放完整Montage</td>
+<td>GA激活时</td>
+</tr>
+<tr>
+<td>WaitInputRelease</td>
+<td>监听输入释放</td>
+<td>立即开始监听</td>
+</tr>
+<tr>
+<td>Delay</td>
+<td>延时1秒</td>
+<td>开始蓄力后</td>
+</tr>
+<tr>
+<td>MontageJumpToSection</td>
+<td>Section跳转</td>
+<td>蓄力完成或输入释放</td>
+</tr>
+</tbody>
+</table></div><p><strong>逻辑流程</strong>：</p>
+<pre><code>1. GA激活
+   └── 播放Montage（从&quot;Start&quot; Section开始）
+   └── 启动WaitInputRelease监听
+   └── 启动Delay（1秒）
+
+2. 延时1秒完成
+   └── 设置&quot;蓄力完成&quot;标记
+   └── MontageJumpToSection(&quot;Charged&quot;)
+
+3. 输入释放（玩家松开按键）
+   └── 判断是否蓄力完成
+       ├── 是：生成2个手雷
+       └── 否：生成1个手雷
+   └── MontageJumpToSection(&quot;Throw&quot;)
+
+4. Montage播放完成
+   └── GA结束
+</code></pre>
+<h4 id="montage结构设计">Montage结构设计</h4>
+<p><img src="media/6235a4298e2d660ccfa1.webp" width="1348" height="469" loading="lazy" decoding="async" alt="文章配图">
+图（投掷Montage，不同状态表现都由Montage不同Section完成）</p>
+<p><strong>Section划分</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>Section名称</th>
+<th>动画内容</th>
+<th>时长</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Start</td>
+<td>掏出武器</td>
+<td>0.3s</td>
+<td>技能开始，角色取出手雷</td>
+</tr>
+<tr>
+<td>Charging</td>
+<td>停住蓄力</td>
+<td>循环</td>
+<td>蓄力阶段，播放循环动画</td>
+</tr>
+<tr>
+<td>Charged</td>
+<td>蓄力完成抖动</td>
+<td>循环</td>
+<td>提示玩家蓄力已满</td>
+</tr>
+<tr>
+<td>Throw</td>
+<td>投出动作</td>
+<td>0.5s</td>
+<td>释放投掷，手部抛出动作</td>
+</tr>
+<tr>
+<td>End</td>
+<td>收回动作</td>
+<td>0.3s</td>
+<td>技能结束，收回手部</td>
+</tr>
+</tbody>
+</table></div><p><strong>AnimNotify放置</strong>：</p>
+<pre><code>Throw Section：
+  └── 在合适帧放置AnimNotify
+      └── 触发生成投射物的逻辑
+</code></pre>
+<p>这样可以确保手部动作与手雷生成精确同步。</p>
+<h4 id="演示效果-1">演示效果</h4>
+<p><video src="media/ed745708a9a805e3a45b.mp4" controls playsinline preload="metadata" aria-label="文章演示"></video>
+视频（投掷扩展状态分支后表现）</p>
+<p><strong>说明</strong>：演示中动画资源临时用已有素材裁剪拼接，非最终效果，但足以展示Section状态切换的流畅性。</p>
+<h3 id="44-关键技术点总结">4.4 关键技术点总结</h3>
+<h4 id="如何实现异步操作">如何实现异步操作</h4>
+<p>使用Ability Task提供的节点：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>节点名称</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WaitInputRelease</td>
+<td>等待输入释放</td>
+</tr>
+<tr>
+<td>WaitTargetData</td>
+<td>等待目标选择</td>
+</tr>
+<tr>
+<td>WaitNetSync</td>
+<td>等待网络同步</td>
+</tr>
+<tr>
+<td>Delay</td>
+<td>延时执行</td>
+</tr>
+<tr>
+<td>WaitGameplayEvent</td>
+<td>等待Gameplay事件</td>
+</tr>
+</tbody>
+</table></div><h4 id="如何实现状态分支">如何实现状态分支</h4>
+<p>通过Montage Section + 条件判断：</p>
+<pre><code>条件判断（如蓄力是否完成）
+  ├── 条件A → MontageJumpToSection(&quot;StateA&quot;)
+  └── 条件B → MontageJumpToSection(&quot;StateB&quot;)
+</code></pre>
+<h4 id="如何精确同步效果与动画">如何精确同步效果与动画</h4>
+<p>使用AnimNotify：</p>
+<ol>
+<li>在Montage的特定帧放置AnimNotify</li>
+<li>在GA中监听对应的AnimNotify事件</li>
+<li>收到事件时触发生成特效、投射物等逻辑</li>
+</ol>
+<hr />
+<h2 id="五进阶话题与扩展方案">五、进阶话题与扩展方案</h2>
+<h3 id="51-多animinstance场景的处理">5.1 多AnimInstance场景的处理</h3>
+<h4 id="问题背景">问题背景</h4>
+<p>随着项目复杂度提升，可能出现以下情况：</p>
+<ol>
+<li><strong>1P/3P分离</strong>：第一人称和第三人称使用不同的动画实例</li>
+<li><strong>多部件动画</strong>：角色身体各部位由不同AnimInstance驱动</li>
+<li><strong>伴随物动画</strong>：如骑乘坐骑时，角色和坐骑各自有动画实例</li>
+</ol>
+<h4 id="原生框架的限制">原生框架的限制</h4>
+<p>原生ASC实现中：</p>
+<pre><code class="language-cpp">AnimInstance* ASC::GetAnimInstance()
+{
+    return Character-&gt;GetMesh()-&gt;GetAnimInstance();  // 只返回一个
+}
+</code></pre>
+<p>ASC只会处理一个AnimInstance，无法同时控制多个。</p>
+<h4 id="扩展方案">扩展方案</h4>
+<p><strong>方案一：扩展ASC接口</strong></p>
+<pre><code class="language-cpp">// 添加多AnimInstance支持
+TArray&lt;UAnimInstance*&gt; UAbilitySystemComponent::GetAllAnimInstances()
+{
+    TArray&lt;UAnimInstance*&gt; Instances;
+    
+    // 主Mesh
+    if (UMeshComponent* Mesh = GetOwner()-&gt;FindComponentByClass&lt;UMeshComponent&gt;())
+    {
+        Instances.Add(Mesh-&gt;GetAnimInstance());
+    }
+    
+    // 自定义注册的额外Mesh
+    for (UMeshComponent* ExtraMesh : RegisteredAnimMeshes)
+    {
+        Instances.Add(ExtraMesh-&gt;GetAnimInstance());
+    }
+    
+    return Instances;
+}
+</code></pre>
+<p><strong>方案二：自定义Ability Task</strong></p>
+<p>创建支持多AnimInstance的Ability Task：</p>
+<pre><code class="language-cpp">UCLASS()
+class UPlayMontageAndWaitMultiple : public UAbilityTask
+{
+    // 同时播放多个AnimInstance的Montage
+    UFUNCTION()
+    void PlayMontages(TArray&lt;UAnimMontage*&gt; Montages);
+};
+</code></pre>
+<h3 id="52-section间平滑过渡">5.2 Section间平滑过渡</h3>
+<h4 id="问题分析">问题分析</h4>
+<p>Montage的Section跳转本质是修改播放位置：</p>
+<pre><code>当前播放位置：Section A 的第30帧
+调用JumpToSection(&quot;Section B&quot;)
+播放位置跳到：Section B 的第0帧
+</code></pre>
+<p><strong>问题</strong>：如果Section A的Pose与Section B的起始Pose差异较大，会产生明显的&quot;跳变&quot;。</p>
+<h4 id="解决方案">解决方案</h4>
+<p><strong>方案一：确保Pose一致性</strong></p>
+<p>在动画制作阶段：</p>
+<ul>
+<li>Section的起始帧Pose与前一Section的结束帧Pose保持一致</li>
+<li>使用动画混合技术制作过渡帧</li>
+</ul>
+<p><strong>方案二：停止后重新播放</strong></p>
+<pre><code class="language-cpp">// 不使用JumpToSection，而是停止后重新播放
+StopMontage();
+PlayMontageAndWait(NewMontage, StartingSection);
+</code></pre>
+<p>这样会经过Montage的默认混合时间，实现平滑过渡。</p>
+<p><strong>方案三：使用混合曲线</strong></p>
+<p>在Montage中设置：</p>
+<ul>
+<li>Section切换时的混合时间（Blend Out / Blend In）</li>
+<li>使用Curve控制混合速度</li>
+</ul>
+<h3 id="53-性能优化建议">5.3 性能优化建议</h3>
+<h4 id="montage资源管理">Montage资源管理</h4>
+<pre><code class="language-cpp">// 建议：技能GA卸载时同步卸载Montage
+void UMyGameplayAbility::OnRemoveAbility(...)
+{
+    if (MontageToPlay)
+    {
+        MontageToPlay-&gt;ConditionalBeginDestroy();
+    }
+}
+</code></pre>
+<h4 id="section数量控制">Section数量控制</h4>
+<ul>
+<li>单个Montage的Section数量建议不超过20个</li>
+<li>过多Section会影响编辑器性能和查找效率</li>
+<li>复杂技能考虑拆分为多个Montage</li>
+</ul>
+<h4 id="网络带宽优化">网络带宽优化</h4>
+<pre><code>Section跳转会触发网络同步
+建议：
+- 减少不必要的频繁跳转
+- 使用SetNextSection预设置，减少实时跳转
+</code></pre>
+<hr />
+<h2 id="六最佳实践总结">六、最佳实践总结</h2>
+<h3 id="61-设计原则检查清单">6.1 设计原则检查清单</h3>
+<p>在开始实现技能前，检查以下问题：</p>
+<ul>
+<li>[ ] 这个行为是否相对独立？（是→适合作为GA）</li>
+<li>[ ] 技能是否需要多阶段表现？（是→使用Montage Section）</li>
+<li>[ ] 技能是否需要网络同步？（是→使用PlayMontageAndWait）</li>
+<li>[ ] 技能是否需要被打断？（是→监听OnInterrupted事件）</li>
+<li>[ ] 技能是否有条件分支？（是→使用MontageJumpToSection）</li>
+</ul>
+<h3 id="62-常见错误与避免方法">6.2 常见错误与避免方法</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>错误做法</th>
+<th>正确做法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>直接调用ASC::PlayMontage</td>
+<td>使用PlayMontageAndWait节点</td>
+</tr>
+<tr>
+<td>在动画蓝图中控制技能逻辑</td>
+<td>在GA中集中管理</td>
+</tr>
+<tr>
+<td>多个GA同时播放Montage</td>
+<td>一个GA对应一个完整行为</td>
+</tr>
+<tr>
+<td>忽略OnInterrupted事件</td>
+<td>处理所有可能的结束情况</td>
+</tr>
+<tr>
+<td>不处理网络预测失败</td>
+<td>使用PredictionKey机制</td>
+</tr>
+</tbody>
+</table></div><h3 id="63-源码阅读建议">6.3 源码阅读建议</h3>
+<p>深入理解GAS，建议按以下顺序阅读源码：</p>
+<ol>
+<li><code>UAbilitySystemComponent</code>：核心组件，管理GA生命周期</li>
+<li><code>UGameplayAbility</code>：基类，理解激活、结束流程</li>
+<li><code>UAbilityTask_PlayMontageAndWait</code>：Montage播放的实现细节</li>
+<li><code>FAnimMontageInstance</code>：Montage播放实例的数据结构</li>
+</ol>
+<hr />
+<h2 id="七结语">七、结语</h2>
+<p>Gameplay Ability System作为虚幻引擎的官方框架，为技能系统开发提供了完整且成熟的解决方案。在实际项目中，开发者常常因为以下原因选择自行实现替代方案：</p>
+<ol>
+<li>对框架理解不足，认为无法满足复杂需求</li>
+<li>团队已有成熟的技能系统，迁移成本高</li>
+<li>项目特定需求与框架设计存在冲突</li>
+</ol>
+<p>然而，深入理解框架原理后会发现：</p>
+<blockquote>
+<p><strong>原生框架在大多数场景下足以胜任，且具备完善的网络同步、状态管理等基础设施。</strong></p>
+</blockquote>
+<p>本文通过源码分析和实例演示，揭示了GA与Montage交互的核心机制：</p>
+<ol>
+<li><strong>GA-Montage-ASC的一一对应关系</strong>，决定了技能设计应遵循&quot;独立行为&quot;原则</li>
+<li><strong>Section跳转的网络同步机制</strong>，使状态切换无需额外开发</li>
+<li><strong>PlayMontageAndWait的完整事件监听</strong>，确保GA对Montage有完全掌控</li>
+</ol>
+<p>希望本文能帮助读者在使用GAS框架时做出更明智的架构决策，既不盲目造轮子，也不被框架局限。在实际开发中，理解原理比记住API更重要——只有知其所以然，才能在遇到边界情况时做出正确判断。</p>
+<hr />
+<h2 id="参考资料">参考资料</h2>
+<ul>
+<li>Epic Games Official Documentation: Gameplay Ability System</li>
+<li>Lyra Starter Game Sample Project</li>
+<li>Unreal Engine Source Code: GameplayAbilitySystem Module</li>
+</ul>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#ue-gas框架下ga与montage的用法探讨">UE GAS框架下GA与Montage的用法探讨</a></li>
+<li><a href="#一背景与现状">一、背景与现状</a></li>
+<li><a href="#二基于原生框架的技能实现原则">二、基于原生框架的技能实现原则</a></li>
+<li><a href="#三ga与montage交互的源码分析">三、GA与Montage交互的源码分析</a></li>
+<li><a href="#四实例演示lyra投掷技能的扩展实现">四、实例演示：Lyra投掷技能的扩展实现</a></li>
+<li><a href="#五进阶话题与扩展方案">五、进阶话题与扩展方案</a></li>
+<li><a href="#六最佳实践总结">六、最佳实践总结</a></li>
+<li><a href="#七结语">七、结语</a></li>
+<li><a href="#参考资料">参考资料</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

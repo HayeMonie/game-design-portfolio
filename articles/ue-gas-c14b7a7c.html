@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE基础模块剖析——GAS · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE基础模块剖析——GAS</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="概述">概述</h2>
+<p>在大部分游戏中，技能是不可或缺的一部分。UE为更便利地实现游戏中的技能进而提供了GAS模块。本文旨在针对GAS的底层实现提供一些深入解读。首先将介绍GAS的整体框架和核心组件——GA的实现逻辑以及网络同步部分。然后将介绍GAS中的Tag系统，并通过UE的FName数据类型去介绍该Tag高效的原因。最后结合GameplayAttribute和GameplayEffect去介绍其技能的属性计算部分以及其网络同步部分。</p>
+<p>其中网络预测部分主要参考<a href="https://zhuanlan.zhihu.com/p/458192589">UE4的GAS探究三：弱网延迟与预测Prediction - 知乎</a></p>
+<h2 id="一-gas概述">一、  GAS概述</h2>
+<p>ASC：用于处理GA、GE、GC等各个逻辑的交互，需要挂载在对应角色上。</p>
+<p>GA：技能能力的逻辑实现，主要的业务逻辑写在GA。可以用AbilityTask和Notify将业务封装。</p>
+<p>GE：战斗的buff系统，通过挂GameplayTag以及设置不同的Modifier来实现技能的效果。</p>
+<p>GT：游戏标签(GameplayTag)，实际上是FName的字符串。可以用在GA、GE、GameplayCue等很多地方，既可以挂载在角色身上，也可以作为事件通知。</p>
+<p>GC：主要用来对音效、粒子特效、相机抖动等进行使用，可以通过GA和GE中配置的GT直接使用。</p>
+<p>UAttributeSet：GAS的属性集，需要被GAS影响的属性注册在属性集中。</p>
+<p><img src="media/cb8883c39441ca43a467.webp" width="901" height="512" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>由流程图可以看出，角色上需要挂有AbilitySystemComponent才能去驱动GA从而通过GE去改变自身的属性。对于UE自带的Damage系统，GAS可以实现同时结合多种属性、特效并且通过简单配置实现较为复杂的逻辑。同时又由于GA的高扩展性，也可以通过自定义GA实现较为复杂的技能逻辑。</p>
+<h2 id="二-asc和ga">二、  ASC和GA</h2>
+<h2 id="21-asc和ga交互流程">2.1 ASC和GA交互流程</h2>
+<p><img src="media/8002d80d00be2bd9135c.webp" width="992" height="661" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>上图表示了UE基于GAS系统的技能系统调用流程：</p>
+<p>1.  技能激活入口：无论在哪调用，都会通过ASC的TryActivateAbility函数去激活</p>
+<p>2.  技能验证：在激活了之后GAS会在InternalActivateAbility里面进行验证，其中包括检查冷却、资源消耗以及是否存在标签冲突等事件从而确保技能可以使用</p>
+<p>3.  技能实例化：在确定技能可以激活之后，GAS会对技能进行实例化。根据技能的实例化策略(Policy类型)去选择相应的实例化、初始化和回调函数来完成技能的实例化过程</p>
+<p>4.  技能激活：最后调用CallActivateAbility函数来激活技能</p>
+<h2 id="22-ga具体结构">2.2 GA具体结构</h2>
+<p>如下图所示，在技能使用的过程中，其实一直都是将GA封装在FGameplayAbilitySpec中来完成的。</p>
+<p><img src="media/2e1130e8f26cd54d68fb.webp" width="791" height="500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>以下是FGameplayAbilitySpec的具体结构，主要包含：</p>
+<p>1.  Ability:这个类是配置静态类数据和Runtime运行数据的桥梁。主要借助了UE内部的TSubclassOf模板类和CDO对象实现的。在配置时，通常把人物技能在蓝图中通过TSubclassOf&lt;UGameplayAbility&gt;配置，实际可以看作静态数据。在游戏运行时，当构造函数FGameplayAbilitySpec右值对象时，Ability成员通过GetDefaultObject()获得CDO对象(在dll或者模块在加载时UClass注册时自动分配生成，由每个类GetPrivateStaticClass函数体内静态指针触发，通常用于序列化和对象初始化)</p>
+<p>2.  Handle:句柄，生成时运用静态对象自加，确保了唯一性</p>
+<pre><code class="language-cpp">struct FGameplayAbilitySpec : public FFastArraySerializerItem
+{
+	FGameplayAbilitySpecHandle Handle;
+	UGameplayAbility* Ability;
+    ......
+	UGameplayAbility* GetPrimaryInstance() const;
+};
+</code></pre>
+<h2 id="23-ga预测">2.3 GA预测</h2>
+<h3 id="231-预测流程">2.3.1 预测流程</h3>
+<p><img src="media/d4b9781dacc7ee8ce0e1.webp" width="1067" height="1291" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>当客户端需要使用技能时，首先本地进行冷却时间、消耗和标签等判定。如果满足要求，通过FScopedPredictionWindow()生成一个唯一的Prediction Key，并将该Key和Ability的句柄通过CallServerTryActivateAbility的RPC函数发送给服务器。客户端不等待服务器响应，而是直接执行后续操作，并将PredictionKey关联绑定，同时设定CaughtUp和Rejected委托的回调函数以便后续回滚。服务器收到RPC调用后，作为权威进行技能判定并执行。如果成功，会调用ClientActivateAbilitySucceed的RPC函数将Ability句柄和PredictionKey发送回客户端；如果失败，则调用ClientAbilityFailed的RPC函数通知客户端。客户端收到失败信号后立即结束Ability并回退相关效果；收到成功信号后确认成功并触发相关委托。成功信号通过RPC立即发送，但客户端需等待后续效果（如触发GE消耗体力）的同步，这些同步通过UE内置的属性复制，可能会晚几帧。无论成功与否，服务器在同步PredictionKey属性时，确保在AbilitySystemComponent组件的最后发送回客户端。客户端收到Key的属性同步信息后，按照UE序列化流程调用OnRep()函数，并对该Key关联的Catchup委托函数进行广播调用。</p>
+<h3 id="232-ga预测结束时的通信">2.3.2 GA预测结束时的通信</h3>
+<p>通常情况下，客户端会先结束正常的流程，例如广播技能结束的委托、处理关联任务的结束等。除了这些正常流程外，客户端还会根据一些条件（例如该技能是否是预测技能）判断后，通过ServerEndAbility的RPC通知服务器客户端已经执行完毕。服务器收到RPC后，会调用ServerEndAbility_Implementation进行进一步处理，通过条件判断后，标记客户端已经结束。当然，如果开启了可以被其他实例端结束的选项，该RPC也能直接结束服务器端的技能。反之，当服务器端的Ability运行结束时，也会通过ClientEndAbility的RPC调用通知客户端。通常情况下，客户端收到这个RPC时，Ability已经不再激活，因此不做处理。具体流程如下图所示。</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>客户端先结束</th>
+<th>服务器先结束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><img src="media/bdc4d992c0d40ce012e2.webp" width="1471" height="1410" loading="lazy" decoding="async" alt="文章配图"></td>
+<td><img src="media/e1f2a60ba1b5b6cfee1f.webp" width="1471" height="1219" loading="lazy" decoding="async" alt="文章配图"></td>
+</tr>
+</tbody>
+</table></div><h2 id="三-gameplaytag">三、  GameplayTag</h2>
+<p>基于UE的Tag去实现buff或者技能触发器。</p>
+<h2 id="31-gameplaytag">3.1 GameplayTag</h2>
+<p><img src="media/e3738060bfa61a03fa82.webp" width="1221" height="356" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>GameplayTag由以上几个类实现，这几个类的作用如下：</p>
+<p>1.  FGameplayTagNode：组成树的基本元素，包含一个Tag属性只保存这一级的Name。CompleteTagWithParents是一个数组，第0个元素就是该Node自身的完整Tag，后面的元素保存的是逐级的父标签通过GetCompleteTag()可以返回一个完整标签。</p>
+<p>2.  FGameplayTagContainer：多个GameplayTags可以存储在一个FGameplayTagContainer中。编辑器内针对FGameplayTagContainer提供了很多优化。比如在勾选了FastReplication之后，在FGameplayTag::NetSerialize_Packed()函数中，可以通过索引而不是通过字符串来进行网络传输。</p>
+<p>3.  FGameplayTagQuery：提供了一些更复杂的查询。</p>
+<p>所有的GT节点都是一个FGameplayTagNode，通过父子节点关系构成一颗树。这棵树的Root定义在UGameplayTagsManager-&gt;GameplayRootTag。建树流程如下：</p>
+<p>1.  初始化树结构：调用UGameplayTagsManager::ConstructGameplayTagTree()函数初始化GameplayRootTag</p>
+<p>2.  解析Tag配置文件，调用UGameplayTagManager::AddTagTableRow()函数将节点名按照&quot;.&quot;符号拆分</p>
+<p>3.  调用UGameplayTagsManager::InsertIntoNodeArray()函数，将节点插入树状结构</p>
+<h2 id="32-fname">3.2 FName</h2>
+<p>UE的Tag并不是简单的string类型，而是更为高效的FName类型。本小节将介绍FName以及FName的底层设计。</p>
+<p>本小节原文来自：<a href="https://zhuanlan.zhihu.com/p/500887262">深度解密FName及背后HASH与内存池设计 - 知乎</a></p>
+<h3 id="321-fname成员结构">3.2.1 FName成员结构</h3>
+<p>FName的成员变量主要有：</p>
+<p>1.  ComparisionIndex：存储的字符串，用来快速比较的</p>
+<p>2.  DisplayIndex：一般只有UE编辑器或者UHT等程序使用</p>
+<p>3.  Number：和FName配对的数字</p>
+<p>其中两个Index都是FNameEntryId类型的，而这个类型只有一个uint32的值。</p>
+<h3 id="322-fname对象构造添加过程">3.2.2 FName对象构造添加过程</h3>
+<p>1.  调用FName的构造函数，传入宽字符地址</p>
+<p>2.  调用MaskUncovertedView函数，生成FWideStringViewWithWidth对象，如果传入的时ANSI字符，会生成FNameAnsiStringView对象。这两个struct主要时字符串指针和长度。</p>
+<p>3.  调用MakeDetectNumber，诊断FName中的Number，同时将字符串保留到真正字符串的长度。</p>
+<p>4.  调用MakeWithNumber，准备生成最后的FName对象。对于宽字符，如果字符串内容全是ANSCII码内容，本函数会遍历宽字符串并转为临时普通字符串再构造FName</p>
+<p>5.  调用FNameHelper::Make函数，将临时构造FNameStringView对象生成FName，这函数涉及Hash以及内存分配和内存拷贝</p>
+<h3 id="323-字符串hash生成与转化">3.2.3 字符串Hash生成与转化</h3>
+<p>当构造FName时，字符串要做一次Hash，以便后面正反向查询操作使用。采用的Hash算法是CityHash，该算法不适用于加密但是适用于Hash表，速度非常快。通过该算法生成的Hash经过FNameHash结构转换之后生成Shard和FNameSlot。</p>
+<p>FNameHash结构主要包含：</p>
+<p>1.  ShardIndex：将字符串64位Hash值高32位对1024求余</p>
+<p>2.  UnmaskedSlotIndex：将字符串64位Hash值低32位。</p>
+<p>3.  SlotProbeHash：一个简单数值计算，因为FNameSlot用了29位，剩了3bit，计算公式(Hi &amp; FNameSlot::ProbeHashMask) | IsNoneBit;将Hash的高32位右移32位再与上0xE0000000，如果字符串是“None”，再或上（1&lt;&lt;29）</p>
+<p>4.  EntryProbeHeader记录字符串的数量以及是否是宽字符两个信息。</p>
+<h3 id="324-cityhash">3.2.4 CityHash</h3>
+<p>CityHash算法通过将输入数据分割成固定大小的块，并对这些块进行一系列复杂的运算和混合操作，最终生成一个固定长度的哈希值。</p>
+<p><strong>流程：</strong></p>
+<p>1.  输入处理：首先，CityHash算法接收输入数据（通常是字符串形式），并根据数据的长度进行不同的处理。对于不同长度的数据，CityHash会采用不同的策略以优化性能。</p>
+<p>2.  数据分割：算法将输入数据分割成多个块，这些块的大小通常与处理器的寄存器大小相匹配，例如64位或128位。</p>
+<p>3.  混合操作：每个数据块通过一系列的混合操作进行变换，这些操作可能包括加法、乘法、 XOR、位移等，目的是增加数据的随机性和散列值的分布均匀性。</p>
+<p>4.  多步运算：CityHash算法的大部分步骤至少包含两步独立的数学运算，这有助于充分利用现代CPU的指令级并行能力，从而提高性能。</p>
+<p>5.  循环处理：对于长数据，CityHash算法会进行多次迭代，每次迭代都会对数据块进行混合操作，以确保数据的每个部分都对最终的哈希值有贡献。</p>
+<p>6.  最终混合：经过一系列混合和迭代处理后，算法将所有的中间结果进行最终混合，以生成一个固定长度的哈希值。</p>
+<p>7.  输出哈希值：最终，CityHash算法输出计算得到的哈希值，这个值通常是一个64位或128位的数值，取决于使用的CityHash变种。</p>
+<p><strong>特点：</strong></p>
+<p>1.  高效性：City Hash算法通过优化运算过程和减少不必要的计算，实现了高效的哈希计算。这使得它在处理大规模数据集时能够保持较快的速度。</p>
+<p>2.  均匀分布：City Hash算法生成的哈希值具有良好的均匀分布特性，即不同输入数据生成的哈希值之间的差异较大，从而减少了哈希冲突的可能性。</p>
+<p>3.  灵活性：City Hash算法支持不同长度的输入数据，并能够生成固定长度的哈希值。这使得它能够适应不同的应用场景和需求。</p>
+<p>4.  简洁性：City Hash算法的设计相对简洁，易于理解和实现。这使得它在实际应用中具有较高的可用性和可维护性。</p>
+<p><strong>缺点：</strong></p>
+<p>1.  碰撞问题：尽管CityHash算法的哈希值分布相对均匀，但理论上仍然存在哈希碰撞的可能性。</p>
+<p>2.  安全性：CityHash主要设计用于速度而非安全性，因此在需要高安全性的场景下可能不是最佳选择。</p>
+<p>3.  依赖特定平台：CityHash算法的性能可能依赖于特定的硬件平台，这可能限制了其在不同环境下的通用性。</p>
+<h2 id="33-fnamepool内存池">3.3 FNamePool内存池</h2>
+<h3 id="331-内存池结构">3.3.1 内存池结构</h3>
+<p>内存池结构中主要包含：</p>
+<p>1.  Entries：内存分配器</p>
+<p>2.  DisplaySards[1024]：表示显示的字符串内存池Shard，一共1024个，采用数组，每个Shard默认关联256个FNameSlot内存。Hash值计算字符串大小，加速Hash和字符串的快速定位</p>
+<p>3.  ComparisonShards[1024]：表示比较的字符串内存池Shard，一共1024个。</p>
+<p>4.  ENameToEntry[NAME_MaxHardcodedNameIndex] 引擎内部硬编码的字符串，对应的是ID</p>
+<p>5.  EEntryToName：引擎内部硬编码的字符串，这里是对应ID和EName，Map结构。</p>
+<h3 id="232-字符串内存分配">2.3.2 字符串内存分配</h3>
+<pre><code class="language-cpp">template&lt;class ScopeLock&gt;
+FNameEntryHandle Create(FNameStringView Name, TOptional&lt;FNameEntryId&gt; ComparisonId, FNameEntryHeader Header)
+{
+	FPlatformMisc::Prefetch(Blocks[CurrentBlock]);
+	FNameEntryHandle Handle = Allocate&lt;ScopeLock&gt;(FNameEntry::GetDataOffset() + Name.BytesWithoutTerminator());
+	FNameEntry&amp; Entry = Resolve(Handle);
+#if WITH_CASE_PRESERVING_NAME
+	Entry.ComparisonId = ComparisonId.IsSet() ? ComparisonId.GetValue() : FNameEntryId(Handle);
+#endif
+	Entry.Header = Header;
+	if (Name.bIsWide)
+	{
+		Entry.StoreName(Name.Wide, Name.Len);
+	}
+	else
+	{
+		Entry.StoreName(Name.Ansi, Name.Len);
+	}
+	return Handle;
+}
+</code></pre>
+<p>Create函数流程简述如下：</p>
+<p>1.  内存预留： 在<code>Create</code>函数中，首先调用<code>Allocate</code>函数为字符串写入预留内存。预留的大小包括<code>FNameEntry</code>的前置部分（<code>ComparisonId</code>和<code>Header</code>，共6个字符）以及字符串的实际长度。</p>
+<p>2.  获取内存块和偏移：通过预留内存，可以得到<code>CurrentBlock</code>的值和分配前的<code>CurrentByteCursor</code>，从而确定内存块和偏移量。</p>
+<p>3.  生成对象：调用<code>FNameEntryHandle</code>的构造函数，生成对象并返回。</p>
+<p>4.  解析内存地址：调用<code>Resolve</code>函数，将<code>FNameEntryHandle</code>锁定的具体内存地址解析为<code>FNameEntry</code>结构。将<code>ComparisonId</code>、<code>Header</code>和字符串内容拷贝到取得的内存地址中。</p>
+<p>5.  内存拷贝：最后调用SortName函数进行内存拷贝</p>
+<h3 id="333-hash探测">3.3.3 Hash探测</h3>
+<p>在分配完内存之后，会添加新的字符串，通过Hash来确定该字符串在内存中的位置，需要用到Hash探测，具体流程如下：</p>
+<p>1.  新加字符串时，会用CityHash得到64位的Hash值，并转化为FNameHash</p>
+<p>2.  先用FNameHash中的ShardIndex来锁定从FNamePool中Shards数组的对应位置</p>
+<p>3.  找到对应的FNamePoolShard后，进行数据Insert，Insert时主要先进行Probe处理，找到合适的FNameSlot。其中Probe函数的原理为，将原字符串64位Hash的低32位(UnmaskedSlotIndex)和掩码中值(默认255)进行与操作，然后从FNameSlot数组去除。如果没有使用或者可以满足我们传入的Lamda表达式(为了判断是否已经存在)，则将这个Slot返回，否则会不断的自加搜索。</p>
+<h2 id="34-fname总结">3.4 FName总结</h2>
+<p>FName字符串经过处理后，使用CityHash算法生成一个64位的Hash值。将该Hash值转换为FNameHash后，通过ShardIndex确定在FNamePool中Shard数组的位置。接着，使用Probe函数确定Shard对象中的FNameSlot位置。如果FNameSlot已被使用，直接返回，确保字符串只存储一次；如果未被使用，则说明是一个新字符串。通过FNameEntryAllocator内存分配器的CurrentBlock和CurrentByteCursor确定FNameEntryHandle和内存地址，并将字符串信息和内容拷贝到该内存地址中，完成序列化。然后，将FNameEntryHandle转换为FNameEntryID，并将该ID与SlotProbeHash值写入FNameSlot中，完成关联。通过FNameEntryID可以反查为FNameEntryHandle，从FNameEntryHandle可以计算出内存分配器中的具体内存地址，并读取字符串内容和大小信息。通过这些步骤，完成FName字符串的处理、存储和反查工作。</p>
+<h2 id="四-gameplayeffect">四、  GameplayEffect</h2>
+<p>本章节部分来源于<a href="https://zhuanlan.zhihu.com/p/464329488">UE-GAS架构分析（三）（GameplayEffect） - 知乎</a></p>
+<h2 id="41-ge架构">4.1 GE架构</h2>
+<p>UGameplayEffect：配置数据，相当于一份模板。由GA来应用GE</p>
+<p>FGameplayEffectSpec：GE配置模板的具体细节，包含Level、Context、Attribute、Duration等数据</p>
+<p>FActiveGameplayEffect：通过FGameplayEffectSpec产生的运行时实例</p>
+<p>FActiveGameplayEffectContainer：存储FGameplayEffect的容器，大部分对GE具体实例处理的逻辑在该容器上</p>
+<p><img src="media/08abec31ef4091ea9d47.webp" width="1351" height="431" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="411-modifiers">4.1.1 Modifiers</h3>
+<p>GE的核心概念就是通过Modifiers去修改属性，Modifiers有四种配置方式</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>修改器类型</td>
+<td>描述</td>
+</tr>
+<tr>
+<td>Scalable Float</td>
+<td>FScalableFloats是一种能够指向Data Table（行表示变量，列表示等级）的结构。 Scalable Floats将根据当前技能等级（或者是在GameplayEffectSpec覆盖的等级）自动读取值。</td>
+</tr>
+<tr>
+<td>Attribute Based</td>
+<td>Attribute Based Modifiers 基于源（GameplayEffectSpec创建者）或目标（GameplayEffectSpec接收者）的支持属性的CurrentValue 或BaseValue并且可通过系数进一步处理。</td>
+</tr>
+<tr>
+<td>Custom Calculation Class</td>
+<td>这个Modifier需要创建一个ModifierMagnitudeCalculation类并且可通过系数进一步处理。</td>
+</tr>
+<tr>
+<td>Set by Celler</td>
+<td>SetByCaller Modifiers是在GameplayEffect之外由Ability在运行时设置或者由GameplayEffectSpec的创建者设置。 SetByCallers本质是存在于GameplayEffectSpec上的TMap，Modifier仅仅是告诉聚合器通过GameplayTag去检索值。 SetByCallers仅能使用GameplayTag不能使用FName。</td>
+</tr>
+</tbody>
+</table></div><p>在BaseValue被修改之后会找到该属性的聚合器，触发BroadcastOnDirty()。而每个聚合器都监听了Dirty，回调函数为UAbilitySystemComponent::OnAttributeAggregatorDirty。这里面会重新计算聚合器的各项，得出一个NewValue。设置为该属性的CurrentValue，在这之前会调用 PreAttributeChange()函数。</p>
+<h3 id="412-executions">4.1.2 Executions</h3>
+<p>Execution和Modifier类似，但是可以修改多个Attribute，并且处理很多事情。但是Executions不支持回滚。</p>
+<p>具体流程如下：</p>
+<p>1.  在FActiveGameplayEffectsContainer::ExecuteActiveEffectsFrom()中，处理完Modifier接着就开始处理Executions 。</p>
+<p>2.  调用完UGameplayEffectExecutionCalculation::Execute()后，属性放入FGameplayEffectCustomExecutionOutput容器</p>
+<p>3.  从容器中遍历出FGameplayModifierEvaluatedData后，就跟上面Modifier的流程一样，执行 InternalExecuteMod()去修改Attribute</p>
+<h2 id="42-ge实现">4.2 GE实现</h2>
+<p>GE分为瞬发的和暂时的，瞬发的则代表在触发了之后GE就会消失。而对于Duration Effect，在GAS系统中，Effect本身并不会实例化，使用的GE其实是CDO，在ApplayEffect后，实际生成一个实例(FActiveGameplayEffect)，该实例会存储在ASC的ActiveContainer中。</p>
+<p>当ActiveEffectContainer创建GE时，会调用函数InternalOnActiveGameplayEffectAdded，在这里激活GE让其生效。激活函数实际意思为，关闭AcitiveGE（InhibitEffect），输入为true关闭GE，false激活GE。但是这个InhibtEffect只是让GE激活和关闭，并不会讲GE移除。可以理解为GE首先生成ActiveEffect实例，被添加Add到ActiveEffectContainer中，然后通过激活（!Inhibit）GE产生实际的效果。</p>
+<h2 id="43-ge实现预测">4.3 GE实现预测</h2>
+<p>在主控端，玩家可以生成一个PredictionKey。当主控端需要释放Gameplay Effect (GE) 时，可以在调用ApplyGameplayEffect函数时将这个有效的PredictionKey作为参数传入。在FActiveGameplayEffectContainer::ApplyEffectSpec函数中，本地会生成一个预测的ActiveEffect。主控端会将RemoveActiveGameplayEffect_NoReturn函数绑定到PredictionKey的Reject和CaughtUp回调上，当这些回调被触发时，GE会被移除。这意味着无论服务端判定这次ApplyGameplayEffect的结果是否有效，当PredictionKey触发RPC回调后，客户端的本地预测GE都会被销毁。因此，客户端本地的GE只是一个临时数据。</p>
+<p>由于ApplyGameplayEffect函数并没有RPC调用，这意味着客户端的调用不会让服务端也触发ApplyGameplayEffect。因此，GE在服务端和客户端是独立的行为，这两个端只通过PredictionKey进行关联。在技能启动时调用ApplyGameplayEffect，ActivateAbility函数有RPC调用，会触发Server_ActivateAbility，将客户端生成的PredictionKey传给服务端。因此，服务器和客户端的ApplyEffect行为是在ActivateAbility函数中彼此独立调用的，它们之间的关联是通过客户端上传的PredictionKey来建立的。</p>
+<p>在服务端创建了ActiveEffect后，会调用ActiveEffectContainer的MarkItemDirty函数，通过FastArray的属性同步，将ActiveEffect的数据从服务端同步到客户端。具体来说，在MarkItemDirty后，会触发FActiveGameplayEffect::PostReplicatedAdd函数，最后，同步到客户端的ActiveEffect会被添加到ActiveEffectContainer中。通过以上步骤，确保了客户端和服务端在处理Gameplay Effect时的一致性和同步性。</p>
+<p><img src="media/99043e3a3332603b0eb3.webp" width="823" height="1046" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="五-gameplayprediction">五、  GameplayPrediction</h2>
+<p>GAS的网络预测主要是通过GameplayPrediction去将客户端和服务端关联起来的，接下来将介绍一下GameplayPrediction</p>
+<h2 id="51-fpredictionkey">5.1 FPredictionKey</h2>
+<p>1.  每个预测行为都要绑定一个标识用于识别活区分，且为了区分标识自然要求有唯一性。 FPredictionKey结构有较好地唯一性，该类作为预测内部的基础支持，通过FScopedPredictionWindow包装后，不需要显示手动调用FPredictionKey相关的生成。</p>
+<p>2.  起到区分ID实际上是Current变量，当用GenerateNewPredictionKey函数时产生新的Key，通过静态变量的特效自加赋值给Current</p>
+<pre><code class="language-cpp">ECLARE_DELEGATE(FPredictionKeyEvent);
+
+struct FPredictionKey
+{
+    UPackageMap* PredictiveConnection;
+    int16   Current;
+    int16   Base;
+
+    static FPredictionKey CreateNewPredictionKey(class UAbilitySystemComponent*);
+
+    FPredictionKeyEvent&amp; NewRejectedDelegate();
+    FPredictionKeyEvent&amp; NewCaughtUpDelegate();
+    void NewRejectOrCaughtUpDelegate(FPredictionKeyEvent Event);
+
+private:
+    void GenerateNewPredictionKey();
+};
+</code></pre>
+<h2 id="52-fscopedpredictionwindow">5.2 FScopedPredictionWindow</h2>
+<pre><code class="language-cpp">struct FScopedPredictionWindow
+{
+
+    FScopedPredictionWindow(UAbilitySystemComponent* AbilitySystemComponent, FPredictionKey InPredictionKey, bool InSetReplicatedPredictionKey = true);
+    FScopedPredictionWindow(UAbilitySystemComponent* AbilitySystemComponent, bool CanGenerateNewKey=true);
+    ~FScopedPredictionWindow();
+
+    FPredictionKey  ScopedPredictionKey;
+private:
+    TWeakObjectPtr&lt;UAbilitySystemComponent&gt; Owner;
+    bool ClearScopedPredictionKey;
+    bool SetReplicatedPredictionKey;
+    FPredictionKey RestoreKey;
+};
+</code></pre>
+<p>构造函数分为两种，第一个为服务器用的，一般不产生PredictionKey，接受来自客户端RPC发来的Key。第二个构造函数则是客户端调用去产生PredictionKey。通常服务端构造的FScopedPredictionWindow会设定复制有效，当析构函数调用时，会用ReplicatedPredictionKeyMap将PredictionKey复制到客户端，通过属性同步拉起客户端的CatchUpTo的委托调用。</p>
+<h2 id="53-freplicatedpredictionkeyitem与freplicatedpredictionkeymap">5.3 FReplicatedPredictionKeyItem与FReplicatedPredictionKeyMap</h2>
+<p>这两个结构体通过属性赋值将FPredictionKey传回给客户端，利用FastArray实现，保证每个FPredictionKey都能单独确认。FReplicatedPredictionKeyMap结构标记类型成员FReplicatedPredictionKeyItem变化，属性同步系统对FReplicatedPredictionKeyItem进行复制，PredictionKey被同步下发，客户端收到网络包，解包后会调用调用Item的OnRep()函数。其中FastArray为UE的快速值复制的数组，其快速并不反应在初始的NetSerialization上，而是通过NetDeltaSerialization在进行差分对比的时候比TArray更加快速。但是相对的，也会有缺点，那就是通过FastArray进行的值复制是不会保证数组在服务端和客户端之间的次序一致性的。</p>
+<p>参考文献：</p>
+<p><a href="https://zhuanlan.zhihu.com/p/458192589">UE4的GAS探究三：弱网延迟与预测Prediction - 知乎</a></p>
+<p><a href="https://zhuanlan.zhihu.com/p/464329488">UE-GAS架构分析（三）（GameplayEffect） - 知乎</a></p>
+<p><a href="https://zhuanlan.zhihu.com/p/500887262">深度解密FName及背后HASH与内存池设计 - 知乎</a></p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#概述">概述</a></li>
+<li><a href="#一-gas概述">一、  GAS概述</a></li>
+<li><a href="#二-asc和ga">二、  ASC和GA</a></li>
+<li><a href="#21-asc和ga交互流程">2.1 ASC和GA交互流程</a></li>
+<li><a href="#22-ga具体结构">2.2 GA具体结构</a></li>
+<li><a href="#23-ga预测">2.3 GA预测</a></li>
+<li><a href="#三-gameplaytag">三、  GameplayTag</a></li>
+<li><a href="#31-gameplaytag">3.1 GameplayTag</a></li>
+<li><a href="#32-fname">3.2 FName</a></li>
+<li><a href="#33-fnamepool内存池">3.3 FNamePool内存池</a></li>
+<li><a href="#34-fname总结">3.4 FName总结</a></li>
+<li><a href="#四-gameplayeffect">四、  GameplayEffect</a></li>
+<li><a href="#41-ge架构">4.1 GE架构</a></li>
+<li><a href="#42-ge实现">4.2 GE实现</a></li>
+<li><a href="#43-ge实现预测">4.3 GE实现预测</a></li>
+<li><a href="#五-gameplayprediction">五、  GameplayPrediction</a></li>
+<li><a href="#51-fpredictionkey">5.1 FPredictionKey</a></li>
+<li><a href="#52-fscopedpredictionwindow">5.2 FScopedPredictionWindow</a></li>
+<li><a href="#53-freplicatedpredictionkeyitem与freplicatedpredictionkeymap">5.3 FReplicatedPredictionKeyItem与FReplicatedPredictionKeyMap</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

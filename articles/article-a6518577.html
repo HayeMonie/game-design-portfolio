@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>塞尔达的元素反应 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="analysis">游戏拆解</span><h1 lang="zh-CN" class="original">塞尔达的元素反应</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h3 id="化学引擎的基本概念">化学引擎的基本概念</h3>
+<p>希望通过一个我们游戏设计中的简单例子来向大家展示化学引擎到底会做哪些运算。首先，我们将诸如火焰、水、冰等并不具备特定存在方式的物体称之为<strong>元素</strong>；将诸如树、石头、玩家自身和武器等固态物体称之为<strong>材料</strong>。</p>
+<p>化学引擎是计算状态变化的算法，类似内置于所有物体中的“状态计算器”（状态 + 计数），会因环境、玩家行为、随机事件动态改变，当量变积累到阈值时引发<strong>质变</strong>（即状态变化）。以《塞尔达传说：旷野之息》为例，对“状态”的定义更细致：涵盖<strong>元素</strong>（火/水/风/电）与<strong>材质</strong>（木/铁/角色），两类结合后会依据规则产生多样结果。</p>
+<p>化学引擎的运算基于三条核心原则：</p>
+<ol>
+<li>
+<p>元素可改变材料的状态（如树叶遇火消失）；</p>
+</li>
+<li>
+<p>元素可改变另一元素的状态（如火遇火是否消散）；</p>
+</li>
+<li>
+<p>材料间无法互相影响状态（如树木间无互动）。</p>
+</li>
+</ol>
+<h3 id="塞尔达的元素应用与武器分类">《塞尔达》的元素应用与武器分类</h3>
+<p>在《塞尔达》中，除元素与场景道具的交互外，<strong>元素在战斗场景的应用</strong>主要依托三类武器展开：</p>
+<h4 id="元素武器分类与效果">元素武器分类与效果</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>元素武器类型</th>
+<th>核心效果</th>
+<th>效果说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>冰元素武器</td>
+<td>冻结</td>
+<td>可冰冻敌人，冰冻时对其伤害提升3倍；攻击一次后冻结解除。此外，沙漠中能降温1格，讨伐熔岩巨人时可消除其火焰；  &lt;br&gt;<em>不同冰元素武器效果存在差异</em></td>
+</tr>
+<tr>
+<td>火元素武器</td>
+<td>着火</td>
+<td>对敌人造成燃烧伤害，可一击秒杀冰系敌人；能消除冰岩巨人寒气，还能融化雪原中无法炸开的冰块；  &lt;br&gt;<em>不同火元素武器效果存在差异</em></td>
+</tr>
+<tr>
+<td>雷元素武器</td>
+<td>麻痹</td>
+<td>使敌人强制缴械（武器掉落，短暂后重拾）；神庙中可激活电路；  &lt;br&gt;<em>不同雷元素武器效果存在差异</em></td>
+</tr>
+</tbody>
+</table></div><h4 id="备注与结论">备注与结论</h4>
+<ul>
+<li>
+<p><strong>元素克制关系</strong>：冰与火相互克制，战斗中攻击对应元素敌人有伤害加成；</p>
+<ul>
+<li>
+<p>冰魔法师（蓝、持冰冻杖）→ 火箭命中可秒杀；</p>
+</li>
+<li>
+<p>火魔法师（红、持火焰杖）→ 冰箭命中可秒杀。</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>结论</strong>：《塞尔达》与《原神》《枪火重生》的元素机制在<strong>底层逻辑</strong>存在本质差异：</p>
+<ul>
+<li>
+<p>《原神》《枪火重生》：元素反应聚焦战斗层，通过“施加Debuff→新增元素状态→触发额外效果”的线性逻辑实现，效果多为“两两结合”（如《枪火重生》表现显著）；</p>
+</li>
+<li>
+<p>《塞尔达》：元素反应基于<strong>物理引擎+化学引擎</strong>构建的底层规则，采用“通用式交互”设计（面向“温度、燃点、融点、重量、密度、导电性”等接口）。例如：5个苹果因重量可触发压力板解谜；武器风阻需大于苹果才会被风吹动；A物体（如可燃物）与B物体（如热源）的交互由“超过燃点/升温”等规则自动判定，无需单独编写交互逻辑。</p>
+</li>
+</ul>
+</li>
+</ul>
+<p>塞尔达与原神的对比
+<img src="media/c800fc5c01009ae2c608.webp" width="1760" height="414" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="化学引擎的基本概念-1">化学引擎的基本概念</h2>
+<p>希望通过游戏设计中的简单例子，展示化学引擎的运算逻辑。</p>
+<h3 id="核心定义">核心定义</h3>
+<ul>
+<li>
+<p><strong>元素</strong>：无特定存在方式的物体（如火焰、水、冰）。</p>
+</li>
+<li>
+<p><strong>材料</strong>：固态物体（如树、石头、玩家自身、武器）。</p>
+</li>
+</ul>
+<h3 id="化学引擎的本质与规则">化学引擎的本质与规则</h3>
+<p>化学引擎是<strong>计算状态变化的算法</strong>（类似内置“状态计算器”：状态 + 计数），会随环境、玩家行为、随机事件动态改变；当量变积累至阈值时，会引发<strong>质变</strong>（即状态变化）。</p>
+<p>以《塞尔达传说：旷野之息》为例，对“状态”的细分规则如下：</p>
+<ol>
+<li>
+<p><strong>元素→材料</strong>：元素可改变材料状态（如树叶遇火消失）；</p>
+</li>
+<li>
+<p><strong>元素→元素</strong>：元素可改变另一元素状态（如火遇火是否会消散）；</p>
+</li>
+<li>
+<p><strong>材料↔材料</strong>：材料间无法互相影响状态（如树木之间无互动）。</p>
+</li>
+</ol>
+<h2 id="塞尔达的元素应用与武器分类-1">《塞尔达》的元素应用与武器分类</h2>
+<p>在《塞尔达》中，元素不仅参与场景交互，战斗层面也通过三类<strong>元素武器</strong>实现核心玩法：</p>
+<h3 id="元素武器分类与效果-1">元素武器分类与效果</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>元素武器类型</th>
+<th>核心效果</th>
+<th>效果说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>冰元素武器</td>
+<td>冻结</td>
+<td>可冰冻敌人，冰冻状态下对敌人伤害提升3倍；攻击1次后冻结解除；  &lt;br&gt;沙漠中能降低1格温度、讨伐熔岩巨人时可消除其火焰；  &lt;br&gt;<em>不同冰元素武器效果存在差异</em></td>
+</tr>
+<tr>
+<td>火元素武器</td>
+<td>着火</td>
+<td>对敌人造成燃烧伤害，可一击秒杀冰系敌人；  &lt;br&gt;能消除冰岩巨人身上寒气，还能融化雪原中无法炸开的冰块；  &lt;br&gt;<em>不同火元素武器效果存在差异</em></td>
+</tr>
+<tr>
+<td>雷元素武器</td>
+<td>麻痹</td>
+<td>使敌人强制缴械（武器掉落，短暂时间后重新拾取）；  &lt;br&gt;神庙场景中可激活电路；  &lt;br&gt;<em>不同雷元素武器效果存在差异</em></td>
+</tr>
+</tbody>
+</table></div><h3 id="备注元素克制与战斗逻辑">备注：元素克制与战斗逻辑</h3>
+<ul>
+<li>
+<p>冰与火<strong>相互克制</strong>，战斗中攻击对应元素敌人有伤害加成：</p>
+<ul>
+<li>
+<p>冰魔法师（蓝色、持冰冻杖）→ 被火箭命中可秒杀；</p>
+</li>
+<li>
+<p>火魔法师（红色、持火焰杖）→ 被冰箭命中可秒杀。</p>
+</li>
+</ul>
+</li>
+</ul>
+<h2 id="结论元素机制的底层差异">结论：元素机制的底层差异</h2>
+<p>《塞尔达》与《原神》《枪火重生》的元素机制在<strong>底层逻辑</strong>存在本质区别：</p>
+<ul>
+<li>
+<p>《原神》《枪火重生》：元素反应聚焦<strong>战斗层</strong>，通过“施加Debuff→新增元素状态→触发额外效果”的线性逻辑实现（多表现为“两两结合”，如《枪火重生》体现尤为明显）；</p>
+</li>
+<li>
+<p>《塞尔达》：元素反应基于<strong>物理引擎+化学引擎</strong>构建的底层规则，采用“通用式交互”设计（面向“温度、燃点、融点、重量、密度、导电性”等接口）。例如：</p>
+<ul>
+<li>
+<p>5个苹果因重量触发压力板解谜；</p>
+</li>
+<li>
+<p>武器风阻需大于苹果才会被风吹动；</p>
+</li>
+<li>
+<p>A物体（如可燃物）与B物体（如热源）的交互，由“超过燃点/升温”等规则自动判定，无需单独编写交互逻辑。</p>
+</li>
+</ul>
+</li>
+</ul>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#化学引擎的基本概念-1">化学引擎的基本概念</a></li>
+<li><a href="#塞尔达的元素应用与武器分类-1">《塞尔达》的元素应用与武器分类</a></li>
+<li><a href="#结论元素机制的底层差异">结论：元素机制的底层差异</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

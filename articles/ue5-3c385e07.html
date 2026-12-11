@@ -1,0 +1,1222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5委托机制源码解析 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5委托机制源码解析</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="引">引</h2>
+<p>在UE中，委托是非常强大的工具，用于实现事件驱动的编程风格。</p>
+<p>UE 提供了单播委托（Unicast Delegates）和多播委托（Multicast Delegates），用于不同的场景需求。</p>
+<p>根据定义我们基本上可以把UE4中的代理分为4类：<strong>静态单播、静态多播、动态单播、动态多播</strong>。其中单播又分函数指针带返回值与不带返回值的类型。</p>
+<blockquote>
+<p>多播不存在这样的区分，因为其会触发多个函数指针，可能得到多种不同的结果，用一个返回值来给定所有函数的执行结果是没有意义的。</p>
+</blockquote>
+<p>代理默认是非异步的，即触发代理时，所有的函数指针会按照添加的顺序依次执行，直至最后一个函数执行完返回。如果是单播，此时可能会获得相应的返回值。若想要实现异步的代理，我们需要额外使用UE中的异步执行功能，在异步代码块中触发代理。</p>
+<p>尽管上述所有代理的功能性质近似，但是所有的4类代理都没有一个共通的基类。多播代理的内部会储存一个对应的单播代理的TArray，而不是函数指针的TArray。<strong>而动态单播与静态单播则是完全不相关的两部分。</strong></p>
+<ul>
+<li>
+<p>对于静态代理，我们有基类FDelegateBase与FMulticastDelegateBase，然后我们用TBaseDelegate与TBaseMulticastDelegate继承自上述两个类。T打头的两个类都带有一个返回值类型与不定数量的参数类型。UE4还额外进行了返回值类型为void的偏特化，以进行无返回值代理的实现。</p>
+</li>
+<li>
+<p>对于动态代理，我们有基类TScriptDelegate与TMulticastScriptDelegate，他们都有一个模板参数，为内部储存的UObject的弱指针类型。我们再用TBaseDynamicDelegate与TBaseDynamicMulticastDelegate继承自他们，并给予额外的返回值、不定数量参数的模板参数，以做具体的实现。</p>
+</li>
+</ul>
+<p>本篇详细梳理UE5里面的Delegate模块的组成架构，主要介绍：</p>
+<ul>
+<li>
+<p>UE5中的单播&amp;多播委托数据结构</p>
+</li>
+<li>
+<p>静态代理和动态代理的区别</p>
+</li>
+<li>
+<p>委托调用时机&amp;机制</p>
+</li>
+</ul>
+<h2 id="委托实例">委托实例</h2>
+<h2 id="fdelegatehandle委托句柄">FDelegateHandle——委托句柄</h2>
+<p>类<code>FDelegateHandle</code>用于标识一个委托实例的句柄。可以简单地理解为它只维护了一个uint64类型的整型变量。</p>
+<p>它有：</p>
+<ul>
+<li>
+<p>构造函数</p>
+</li>
+<li>
+<p>运算符重载</p>
+</li>
+<li>
+<p>生成新ID</p>
+</li>
+</ul>
+<pre><code class="language-javascript">class FDelegateHandle
+{
+public:
+    //...
+    /** Creates a handle pointing to a new instance */
+	explicit FDelegateHandle(EGenerateNewHandleType)
+		: ID(GenerateNewID())
+	{
+	}
+    //...
+private:
+
+	/**
+	 * Generates a new ID for use the delegate handle.
+	 *
+	 * @return A unique ID for the delegate.
+	 */
+	static CORE_API uint64 GenerateNewID();
+    //...
+}
+
+//...
+namespace UE::Delegates::Private
+{
+	TAtomic&lt;uint64&gt; GNextID(1);
+}
+
+uint64 FDelegateHandle::GenerateNewID()
+{
+	// Just increment a counter to generate an ID.
+	uint64 Result = ++UE::Delegates::Private::GNextID;
+
+	// Check for the next-to-impossible event that we wrap round to 0, because we reserve 0 for null delegates.
+	if (Result == 0)
+	{
+		// Increment it again - it might not be zero, so don't just assign it to 1.
+		Result = ++UE::Delegates::Private::GNextID;
+	}
+
+	return Result;
+}
+</code></pre>
+<p>使用了原子变量来保证安全性。</p>
+<h2 id="概述uml一览">概述&amp;UML一览</h2>
+<p><code>IDelegateInstance</code>是所有相关类的基类。</p>
+<p><code>IBaseDelegateInstanceCommon</code>是一个以函数类型为模板参数的类，其接收函数模板的偏特化形式继承自<code>IDelegateInstance</code>，并在此基础上再偏特化出来一个无返回值的形式。在函数形式的偏特化中，我们使用不定数量的模板参数，来接收不定数量的函数输入参数。</p>
+<p><code>IBaseDelegateInstance</code>也是一个以函数类型为模板参数的类，他继承自<code>IBaseDelegateInstanceCommon</code>，使得自身的两种类型的偏特化能够直接继承自对应的基类偏特化形式。</p>
+<p>在此基础上，我们分别定义七种不同类型的子类实现，每种类型都会额外偏特化出一个无返回值类型，来实现上述三层抽象定义的所有接口。他们分别是：</p>
+<ul>
+<li>
+<p><code>TBaseUFunctionDelegateInstance</code>，接收<code>UFunction</code></p>
+</li>
+<li>
+<p><code>TBaseSPMethodDelegateInstance</code>，接收共享引用类型的类的成员函数</p>
+</li>
+<li>
+<p><code>TBaseRawMethodDelegateInstance</code>，接收普通类型的类的成员函数</p>
+</li>
+<li>
+<p><code>TBaseUObjectMethodDelegateInstance</code>，接收<code>UObject</code>类型的类的成员函数</p>
+</li>
+<li>
+<p><code>TBaseStaticDelegateInstance，接收普通C++函数或类的静态函数 *</code> TBaseFunctorDelegateInstance<code>，接收</code>Lambda<code>函数 *</code> TWeakBaseFunctorDelegateInstance<code>，接收类成员</code>Lambda`函数</p>
+</li>
+</ul>
+<p>这里整理了委托实例部分的整体派生-继承结构，下面会介绍一些重要的部分。</p>
+<p><img src="media/c554b7a42da98b63bab0.webp" width="1540" height="1235" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="idelegateinstance委托实例接口">IDelegateInstance——委托实例接口</h2>
+<p><strong>IDelegateInstance是所有相关类的基类。</strong></p>
+<p>在委托系统中，用户对象是指绑定到委托的对象实例。这个对象实例是负责执行委托回调函数的对象。<strong>例如，在成员函数绑定到委托时，用户对象就是该成员函数所属的类实例。</strong></p>
+<p><code>IDelegateInstance</code> 中的 <code>I</code> 前缀表示这是一个接口类（Interface Class）。在UE的命名约定中，<code>I</code> 前缀通常用于接口类，这类类定义了一组接口函数，供其他类实现。</p>
+<p><img src="media/99ad52f24921bdfa6d80.webp" width="663" height="369" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这是一个纯虚类，定义了委托实例的基本接口。它提供了一些基本的功能，如绑定、解绑和调用委托实例等。有一些应当关注的函数：</p>
+<ul>
+<li>
+<pre><code class="language-C++">  //获取绑定的函数名称  
+  virtual FName TryGetBoundFunctionName() const = 0;  
+  
+  ```javascript
+  
+  * ```C++
+  //获取被绑定到的对象身上
+  virtual UObject* GetUObject( ) const = 0;
+</code></pre>
+</li>
+<li>
+<pre><code class="language-C++">  //被绑定到的对象是否可用，能否安全执行函数  
+  virtual bool IsSafeToExecute( ) const = 0;  
+  
+  ```javascript
+  
+  * ```C++
+  //如果绑定到的对象不可用，那么该委托实例失效，在多播类的TArray中该项就是可压缩的
+  virtual bool IsCompactable( ) const
+  {
+      return !IsSafeToExecute();
+  }
+</code></pre>
+</li>
+<li>
+<pre><code class="language-C++">  //获取委托标识符  
+  virtual FDelegateHandle GetHandle() const = 0;  
+  
+  ````javascript
+  
+  ### 用法
+  
+  这实际上就是一个接口，我们可以看看一些应用场景：
+  
+  ```C++
+  //In class : FDelegate
+  
+  /**
+  * Unbinds this delegate
+  */
+  FORCEINLINE void Unbind()
+  {
+    UE_DELEGATES_MT_SCOPED_WRITE_ACCESS(AccessDetector);
+  
+    if (IDelegateInstance* Ptr = GetDelegateInstanceProtected())
+    {
+        Ptr-&gt;~IDelegateInstance();
+        DelegateAllocator.ResizeAllocation(0, 0, sizeof(FAlignedInlineDelegateType));
+        DelegateSize = 0;
+    }
+  }
+</code></pre>
+</li>
+</ul>
+<p>基本都是这类应用场景。它的指针指向由这些单播类的内存分配器`DelegateAllocatoDelegateAllocator</p>
+<p>上文提到的函数用于获取已分配的委托实例。</p>
+<pre><code class="language-javascript">/**
+ * Gets the delegate instance.  Not intended for use by user code.
+ *
+ * @return The delegate instance.
+ * @see SetDelegateInstance
+ */
+FORCEINLINE IDelegateInstance* GetDelegateInstanceProtected() const
+{
+    UE_DELEGATES_MT_SCOPED_READ_ACCESS(AccessDetector);
+
+    return DelegateSize ? (IDelegateInstance*)DelegateAllocator.GetAllocation() : nullptr;
+}
+</code></pre>
+<p>其中<code>DelegateSize</code>和<code>DelegateAllocator</code>都是类<code>FDelegate</code>的成员，定义：</p>
+<pre><code class="language-javascript">private:
+	FDelegateAllocatorType::ForElementType&lt;FAlignedInlineDelegateType&gt; DelegateAllocator;
+	int32 DelegateSize;
+</code></pre>
+<p>这里有一个内存分配器，我们可以好好研究一下。</p>
+<hr />
+<h5 id="tsizedheapallocator">TSizedHeapAllocator</h5>
+<pre><code class="language-javascript">using FHeapAllocator = TSizedHeapAllocator&lt;32&gt;;
+//...
+typedef FHeapAllocator FDelegateAllocatorType;
+</code></pre>
+<p>所以<code>FDelegateAllocatorType</code>实际上是一个初始大小为32的，类型为<code>TSizedHeapAllocator</code>的<strong>堆分配器</strong>。</p>
+<p><code>TSizedHeapAllocator</code> 是一个模板类，它允许你指定一个初始大小（Size），该大小决定了分配器在堆上分配内存块的初始大小，指定基本大小：</p>
+<pre><code class="language-javascript">using SizeType = typename TBitsToSizeType&lt;IndexSize&gt;::Type;
+
+//这个TBitsToSizeType没有什么神秘的，只是包了一层基本整型，利用模板类机制来确保基本整型大小是2的幂：
+
+template &lt;int IndexSize&gt;
+struct TBitsToSizeType
+{
+	static_assert(IndexSize, &quot;Unsupported allocator index size.&quot;);
+};
+
+template &lt;&gt; struct TBitsToSizeType&lt;8&gt;  { using Type = int8; };
+template &lt;&gt; struct TBitsToSizeType&lt;16&gt; { using Type = int16; };
+template &lt;&gt; struct TBitsToSizeType&lt;32&gt; { using Type = int32; };
+template &lt;&gt; struct TBitsToSizeType&lt;64&gt; { using Type = int64; };
+</code></pre>
+<p>在这个模板类中，使用如下方式获取分配的堆空间地址和更改分配的空间大小：</p>
+<pre><code class="language-javascript">// FContainerAllocatorInterface
+FORCEINLINE FScriptContainerElement* GetAllocation() const
+{
+    return Data;
+}
+FORCEINLINE void ResizeAllocation(SizeType PreviousNumElements, SizeType NumElements, SIZE_T NumBytesPerElement)
+{
+    // Avoid calling FMemory::Realloc( nullptr, 0 ) as ANSI C mandates returning a valid pointer which is not what we want.
+    if (Data || NumElements)
+    {
+    //checkSlow(((uint64)NumElements*(uint64)ElementTypeInfo.GetSize() &lt; (uint64)INT_MAX));
+        Data = (FScriptContainerElement*)BaseMallocType::Realloc( Data, NumElements*NumBytesPerElement );
+    }
+}
+</code></pre>
+<p><strong>其实最后Realloc过程走的还是UE底层提供的<code>GMalloc</code> 。这是Unreal Engine中的全局内存分配器指针，用于统一管理内存分配和释放操作。</strong></p>
+<p>我们在类<code>FDelegate</code>中调用的时候：</p>
+<pre><code class="language-javascript">private:
+	friend void* operator new(size_t Size, FDelegateBase&amp; Base);
+
+	void* Allocate(int32 Size)
+	{
+		UE_DELEGATES_MT_SCOPED_WRITE_ACCESS(AccessDetector);
+
+		if (IDelegateInstance* CurrentInstance = GetDelegateInstanceProtected())
+		{
+			CurrentInstance-&gt;~IDelegateInstance();
+		}
+
+		int32 NewDelegateSize = FMath::DivideAndRoundUp(Size, (int32)sizeof(FAlignedInlineDelegateType));
+		if (DelegateSize != NewDelegateSize)
+		{
+			DelegateAllocator.ResizeAllocation(0, NewDelegateSize, sizeof(FAlignedInlineDelegateType));
+			DelegateSize = NewDelegateSize;
+		}
+
+		return DelegateAllocator.GetAllocation();
+	}
+</code></pre>
+<p>就是调用这个堆分配器的<code>ResizeAllocation</code>函数。</p>
+<hr />
+<h3 id="别名继承">别名&amp;继承</h3>
+<p>它的别名出现位置：</p>
+<pre><code class="language-javascript">struct FDefaultDelegateUserPolicy
+{
+	// To extend delegates, you should implement a policy struct like this and pass it as the second template
+	// argument to TDelegate and TMulticastDelegate.  This policy struct containing three classes called:
+	// 
+	// FDelegateInstanceExtras:
+	//   - Must publicly inherit IDelegateInstance.
+	//   - Should contain any extra data and functions injected into a binding (the object which holds and
+	//     is able to invoke the binding passed to FMyDelegate::CreateSP, FMyDelegate::CreateLambda etc.).
+	//   - This binding is not available through the public API of the delegate, but is accessible to FDelegateExtras.
+	//
+	// FDelegateExtras:
+	//   - Must publicly inherit FDelegateBase.
+	//   - Should contain any extra data and functions injected into a delegate (the object which holds an
+	//     FDelegateInstance-derived object, above).
+	//   - Public data members and member functions are accessible directly through the TDelegate object.
+	//   - Typically member functions in this class will forward calls to the inner FDelegateInstanceExtras,
+	//     by downcasting the result of a call to GetDelegateInstanceProtected().
+	//
+	// FMulticastDelegateExtras:
+	//   - Must publicly inherit TMulticastDelegateBase&lt;FYourUserPolicyStruct&gt;.
+	//   - Should contain any extra data and functions injected into a multicast delegate (the object which
+	//     holds an array of FDelegateExtras-derived objects which is the invocation list).
+	//   - Public data members and member functions are accessible directly through the TMulticastDelegate object.
+
+	using FDelegateInstanceExtras  = IDelegateInstance;
+	using FDelegateExtras          = FDelegateBase;
+	using FMulticastDelegateExtras = TMulticastDelegateBase&lt;FDefaultDelegateUserPolicy&gt;;
+};
+
+struct FDefaultTSDelegateUserPolicy
+{
+	// see `FDefaultDelegateUserPolicy` for documentation
+	using FDelegateInstanceExtras = IDelegateInstance;
+	using FDelegateExtras = FDelegateBase;
+	using FMulticastDelegateExtras = TTSMulticastDelegateBase&lt;FDefaultTSDelegateUserPolicy&gt;;
+};
+</code></pre>
+<p>从UE官方给的注释可以看出<code>FDelegateInstanceExtras</code>是其别名。</p>
+<p>使用上述别名后，它派生出一个纯虚模板子类：</p>
+<pre><code class="language-javascript">//In DelegateInstanceInterface.h
+class IDelegateInstance;
+
+template &lt;typename FuncType, typename UserPolicy&gt;
+struct IBaseDelegateInstance;
+
+template &lt;typename RetType, typename... ArgTypes, typename UserPolicy&gt;
+struct IBaseDelegateInstance&lt;RetType(ArgTypes...), UserPolicy&gt; : public UserPolicy::FDelegateInstanceExtras
+{
+	/**
+	 * Emplaces a copy of the delegate instance into the given base delegate.
+	 */
+	virtual void CreateCopy(typename UserPolicy::FDelegateExtras&amp; Base) const = 0;
+
+	/**
+	 * Execute the delegate.  If the function pointer is not valid, an error will occur.
+	 */
+	virtual RetType Execute(ArgTypes...) const = 0;
+
+	/**
+	 * Execute the delegate, but only if the function pointer is still valid
+	 *
+	 * @return  Returns true if the function was executed
+	 */
+	// NOTE: Currently only delegates with no return value support ExecuteIfSafe()
+	virtual bool ExecuteIfSafe(ArgTypes...) const = 0;
+};
+</code></pre>
+<h2 id="ibasedelegateinstance">IBaseDelegateInstance</h2>
+<p>在传入函数签名时，<code>IBaseDelegateInstance</code>会特化并继承自<code>FDelegateInstanceExtras</code>。它包含：</p>
+<ul>
+<li>
+<pre><code class="language-C++">  virtual void CreateCopy(typename UserPolicy::FDelegateExtras&amp; Base) const = 0;  
+  
+  ```javascript
+  
+  ​	拷贝一份。
+  
+  * ```C++
+  virtual RetType Execute(ArgTypes...) const = 0;
+</code></pre>
+</li>
+</ul>
+<p>​ 执行委托。</p>
+<ul>
+<li>
+<pre><code class="language-C++">  virtual bool ExecuteIfSafe(ArgTypes...) const = 0;  
+  
+  ````javascript
+  
+  ​	安全执行委托函数，但仅支持void返回类型的函数。
+  
+  # 静态单播委托
+  
+  ![img](https://repo-for-md.oss-cn-beijing.aliyuncs.com/tencent/202408291640588.webp)
+  
+  ## FDelegateBase
+  
+  这是静态单播委托的基类。
+  
+  该类拥有一个内存分配器，一个整型记录占有空间大小，并重载了placement new函数，令其使用内存分配器，在堆上分配对应大小的内存。
+  
+  ```C++
+  class FDelegateBase //-V1062
+  {
+  	template &lt;typename&gt;
+  	friend class TMulticastDelegateBase;
+  
+  	template &lt;typename&gt;
+  	friend class TDelegateBase;
+    
+    //functions...
+    
+  private:
+    inline void* operator new(size_t Size, FDelegateBase&amp; Base)
+    {
+        return Base.Allocate((int32)Size);
+    }
+    
+    FDelegateAllocatorType::ForElementType&lt;FAlignedInlineDelegateType&gt; DelegateAllocator;
+    int32 DelegateSize;
+  }
+</code></pre>
+</li>
+</ul>
+<p><img src="media/aba8d1bc181ffb479491.webp" width="904" height="505" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>**实际上，它是委托实例的一个壳。**它的主要作用是利用内存分配器<code>DelegateAllocator</code>维护一块内存区域用于存放这个委托实例，<code>DelegateSize</code>用于方便跟踪这块内存的大小。</p>
+<p>大部分函数都是用于内存分配等功能（重新分配，回收，探查等），能和委托实例搭上钩的只有：</p>
+<pre><code class="language-javascript">FORCEINLINE IDelegateInstance* GetDelegateInstanceProtected() const
+{
+    UE_DELEGATES_MT_SCOPED_READ_ACCESS(AccessDetector);
+
+    return DelegateSize ? (IDelegateInstance*)DelegateAllocator.GetAllocation() : nullptr;
+}
+</code></pre>
+<p>从而返回一个委托实例基类接口。</p>
+<h2 id="tdelegatebase">TDelegateBase</h2>
+<p>看看结构：</p>
+<p><img src="media/c1a267b5b720a526f05e.webp" width="653" height="361" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>TDelegateBase继承自FDelegateBase，添加了一些功能接口，但本质上都是调用父类的<code>GetDelegateInstanceProtected</code>，再调用委托实例的接口来做的。</p>
+<hr />
+<p><strong>到目前为止，都是在谈一些接口，<code>FDelegateBase</code>内多是一些涉及手动分配内存的方法，而<code>TDelegateBase</code>里多是向子类提供了对内部空间存储的委托实例的上层接口。</strong></p>
+<hr />
+<h2 id="tdelegate">TDelegate</h2>
+<p>TDelegate是单播委托的模板类。我们可以将内部的方法/数据分为几大块。</p>
+<h3 id="友元声明">友元&amp;声明</h3>
+<p><img src="media/fe00952ddf0915bd6192.webp" width="1193" height="616" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>使用一些别名：</p>
+<pre><code class="language-javascript">using Super                         = TDelegateBase&lt;UserPolicy&gt;;
+using FuncType                      = InRetValType (ParamTypes...);
+using DelegateInstanceInterfaceType = IBaseDelegateInstance&lt;FuncType, UserPolicy&gt;;
+
+using DelegateType          = typename UserPolicy::FDelegateExtras;
+using DelegateInstanceType  = typename UserPolicy::FDelegateInstanceExtras;
+using MulticastDelegateType = typename UserPolicy::FMulticastDelegateExtras;
+</code></pre>
+<blockquote>
+<p>显式声明类型别名是一个好的编程习惯，无他。</p>
+</blockquote>
+<p>友元，主要为了在多播类中顺利使用单播类：</p>
+<pre><code class="language-javascript">template &lt;typename&gt;
+friend class TMulticastDelegateBase;
+
+template &lt;typename&gt;
+friend class TTSMulticastDelegateBase;
+</code></pre>
+<p>还有使用父类的一些函数。</p>
+<h3 id="create">Create</h3>
+<p>有一个很重要的静态Create函数：</p>
+<pre><code class="language-javascript">/**
+ * Static: Creates a raw C++ pointer global function delegate
+ */
+template &lt;typename... VarTypes&gt;
+UE_NODISCARD inline static TDelegate&lt;RetValType(ParamTypes...), UserPolicy&gt; CreateStatic(typename TIdentity&lt;RetValType (*)(ParamTypes..., std::decay_t&lt;VarTypes&gt;...)&gt;::Type InFunc, VarTypes&amp;&amp;... Vars)
+{
+    TDelegate&lt;RetValType(ParamTypes...), UserPolicy&gt; Result;
+    new (Result) TBaseStaticDelegateInstance&lt;FuncType, UserPolicy, std::decay_t&lt;VarTypes&gt;...&gt;(InFunc, Forward&lt;VarTypes&gt;(Vars)...);
+    return Result;
+}
+</code></pre>
+<blockquote>
+<p>为什么可以有两个可变参数包？</p>
+<p>C++ 标准允许在模板中使用多个可变参数包，只要它们在使用时能够明确区分和推导。这在模板元编程中非常有用，因为它允许更灵活和强大的模板设计。</p>
+<p>例如：</p>
+<pre><code class="language-cpp">template &lt;typename... Args1, typename... Args2&gt;
+void Func(Args1... args1, Args2... args2)
+{
+    // 处理 args1 和 args2
+}
+
+int main()
+{
+    Func(1, 2, 3, 'a', 'b', 'c');
+    return 0;
+}
+</code></pre>
+<p>在这个示例中，<code>Func</code> 函数接受两个可变参数包 <code>Args1...</code> 和 <code>Args2...</code>。调用 <code>Func(1, 2, 3, 'a', 'b', 'c')</code> 时，编译器可以正确推导出 <code>Args1</code> 为 <code>int, int, int</code>，<code>Args2</code> 为 <code>char, char, char</code>。</p>
+<p>怎么推导由编译器决定，所以我的看法：<strong>能不能凑效就看你的编译器聪不聪明了。</strong></p>
+</blockquote>
+<p>除了这个Create函数以外，<code>TDelegate</code>还有很多Create函数：</p>
+<p><img src="media/78040ca05a1ca92c5f09.webp" width="1258" height="693" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>还记得上面IDelegateInstance最终派生出来的不同类型的委托实例吗？<code>TDelegate</code>里的这些函数就对应了创建不同类型的委托实例。</p>
+<p>在每一个<code>CreateXXX</code>中, 都根据不同的可调用对象的类型, 调用不同的<code>DelegateInstance</code>的<code>Create</code>方法,好的，以下是一个三列表格，列出了每个创建函数的名称、适用的委托类型以及相应的实现类：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>创建函数名称</th>
+<th>适用的委托类型</th>
+<th>区分</th>
+<th>使用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CreateStatic()</code></td>
+<td>C++ 原始全局函数指针(包括静态成员函数)</td>
+<td>传递的第一个参数是一个函数指针，指向一个全局函数或静态成员函数。</td>
+<td>用于绑定全局函数或静态成员函数，适用于不依赖于特定对象实例的回调。</td>
+</tr>
+<tr>
+<td><code>CreateLambda()</code></td>
+<td>Lambda 可调用对象</td>
+<td>传递的第一个参数是一个lambda表达式或其他可调用对象。</td>
+<td>用于绑定lambda表达式或其他可调用对象（相当于临时函数！），适用于<strong>需要捕获局部变量的回调。</strong></td>
+</tr>
+<tr>
+<td><code>CreateWeakLambda()</code></td>
+<td>Weak object C++ lambda delegate</td>
+<td>传递的第一个参数是一个lambda表达式，且需要捕获弱引用的对象。</td>
+<td>用于绑定捕获弱引用对象的lambda表达式，适用于需要确保对象在调用时仍然有效的回调。</td>
+</tr>
+<tr>
+<td><code>CreateRaw()</code></td>
+<td>C++ 原始成员函数委托</td>
+<td>传递的第一个参数是一个对象指针，第二个参数是一个成员函数指针。</td>
+<td>用于绑定成员函数，适用于需要调用特定对象实例的方法的回调。</td>
+</tr>
+<tr>
+<td><code>CreateSP()</code></td>
+<td>基于共享指针的成员函数委托</td>
+<td>传递的第一个参数是一个共享指针，第二个参数是一个成员函数指针。</td>
+<td>用于绑定成员函数，且对象由共享指针管理，适用于需要确保对象在回调期间不被销毁的场景。</td>
+</tr>
+<tr>
+<td><code>CreateUFunction()</code></td>
+<td>基于UFunction的成员函数委托</td>
+<td>传递的第一个参数是一个指向UObject的指针，第二个参数是函数名（FName）。</td>
+<td>用于绑定UObject的成员函数，通过反射系统调用函数，适用于需要动态绑定到函数的场景。</td>
+</tr>
+<tr>
+<td><code>CreateUObject()</code></td>
+<td>基于UObject的成员函数委托</td>
+<td>传递的第一个参数是一个指向UObject派生类的指针，第二个参数是成员函数指针。</td>
+<td>用于绑定UObject的成员函数，适用于需要确保UObject在调用期间不被销毁的场景。</td>
+</tr>
+</tbody>
+</table></div><h4 id="委托的一些区分">委托的一些区分</h4>
+<p>这里指出一些上述不同委托实例的不明显的区别。</p>
+<ul>
+<li>
+<p><code>CreateLambda</code> vs <code>CreateWeakLambda</code></p>
+<ul>
+<li><code>CreateLambda</code> 会绑定Lambda表达式，并保持对捕获对象的强引用。这意味着只要委托存在，捕获的对象不会被销毁。适合用于生命周期短暂、且不容易引起循环引用的场景。</li>
+</ul>
+</li>
+</ul>
+<pre><code>```C++
+auto MyLambda = [](int x) {
+    UE_LOG(LogTemp, Log, TEXT(&quot;MyLambda called with %d&quot;), x);
+};
+
+auto MyDelegate = TDelegate&lt;void(int)&gt;::CreateLambda(MyLambda);
+MyDelegate.Execute(42);
+```
+</code></pre>
+<ul>
+<li><code>CreateWeakLambda</code> 会保持对捕获对象的弱引用。这意味着即使委托存在，也不会阻止捕获的对象被垃圾回收。</li>
+</ul>
+<pre><code class="language-C++">TWeakObjectPtr&lt;UObject&gt; WeakObjectPtr = ...;
+auto MyLambda = [WeakObjectPtr](int x) {
+    if (WeakObjectPtr.IsValid()) {
+        UE_LOG(LogTemp, Log, TEXT(&quot;MyLambda called with %d&quot;), x);
+    }
+};
+
+auto MyDelegate = TDelegate&lt;void(int)&gt;::CreateWeakLambda(WeakObjectPtr, MyLambda);
+MyDelegate.Execute(42);
+</code></pre>
+<ul>
+<li>
+<p><code>CreateRaw</code> 和 <code>CreateUObject</code></p>
+<ul>
+<li>
+<p><code>CreateRaw</code> 不会管理对象的生命周期。这意味着如果对象被销毁，而委托仍然存在，调用该委托将导致未定义行为（通常是崩溃）。可以用于非UObject类的成员函数。</p>
+</li>
+<li>
+<p><code>CreateUObject</code> 会对UObject保持弱引用，这意味着即使委托存在，也不会阻止UObject被垃圾回收。**在调用委托时，会检查对象是否仍然有效，确保不会调用已被销毁的对象上的成员函数。**适用于UObject及其派生类的成员函数。</p>
+</li>
+</ul>
+</li>
+</ul>
+<h3 id="bind">Bind</h3>
+<p>除了直接创建一个委托实例以外，<code>TDelegate</code>还接受一个委托实例，并把它<strong>拷贝或移动</strong>（取决于传入的是左值还是右值）到自己管理的内存空间中。</p>
+<p>例如：</p>
+<pre><code class="language-javascript">template &lt;typename UserClass, typename... VarTypes&gt;
+inline void BindRaw(UserClass* InUserObject, typename TMemFunPtrType&lt;false, UserClass, RetValType (ParamTypes..., std::decay_t&lt;VarTypes&gt;...)&gt;::Type InFunc, VarTypes&amp;&amp;... Vars)
+{
+    static_assert(!TIsConst&lt;UserClass&gt;::Value, &quot;Attempting to bind a delegate with a const object pointer and non-const member function.&quot;);
+
+    new (*this) TBaseRawMethodDelegateInstance&lt;false, UserClass, FuncType, UserPolicy, std::decay_t&lt;VarTypes&gt;...&gt;(InUserObject, InFunc, Forward&lt;VarTypes&gt;(Vars)...);
+}
+</code></pre>
+<p>可以看出，<code>TDelegate</code>也是包了很多壳，并没有额外添加任何成员，所以直接在当前位置<code>new</code>一个实例即可。</p>
+<p>放个Create的实现作为对比在这里：</p>
+<pre><code class="language-javascript">template &lt;typename UserClass, typename... VarTypes&gt;
+UE_NODISCARD inline static TDelegate&lt;RetValType(ParamTypes...), UserPolicy&gt; CreateRaw(UserClass* InUserObject, typename TMemFunPtrType&lt;false, UserClass, RetValType (ParamTypes..., std::decay_t&lt;VarTypes&gt;...)&gt;::Type InFunc, VarTypes&amp;&amp;... Vars)
+{
+    static_assert(!TIsConst&lt;UserClass&gt;::Value, &quot;Attempting to bind a delegate with a const object pointer and non-const member function.&quot;);
+
+    TDelegate&lt;RetValType(ParamTypes...), UserPolicy&gt; Result;
+    new (Result) TBaseRawMethodDelegateInstance&lt;false, UserClass, FuncType, UserPolicy, std::decay_t&lt;VarTypes&gt;...&gt;(InUserObject, InFunc, Forward&lt;VarTypes&gt;(Vars)...);
+    return Result;
+}
+</code></pre>
+<p>注意<code>Create</code>是<code>static</code>函数，<code>Bind</code>不是。同时注意<code>new</code>的使用。</p>
+<h2 id="静态多播委托">静态多播委托</h2>
+<h2 id="tmulticastdelegatebase">TMulticastDelegateBase</h2>
+<p>多播纯虚基类。</p>
+<p>结构：</p>
+<p><img src="media/8b22ad394768903e9eff.webp" width="1106" height="802" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>主要的私有数据成员：</p>
+<pre><code class="language-javascript">using FHeapAllocator = TSizedHeapAllocator&lt;32&gt;;
+typedef FHeapAllocator FMulticastInvocationListAllocatorType;
+
+protected:
+	using InvocationListType = TArray&lt;TDelegateBase&lt;UserPolicy&gt;, FMulticastInvocationListAllocatorType&gt;;
+
+private:
+    /** Holds the collection of delegate instances to invoke. */
+    InvocationListType InvocationList;
+
+    /** Used to determine when a compaction should happen. */
+    int32 CompactionThreshold;
+
+    /** Holds a lock counter for the invocation list. */
+    mutable int32 InvocationListLockCount;
+</code></pre>
+<h3 id="compaction列表压缩策略">Compaction列表压缩策略</h3>
+<p>实现压缩清理单播数组的方法是<code>CompactInvocationList</code>。</p>
+<ul>
+<li>
+<p>传入一个<code>bool</code>类型变量<code>CheckThreshold</code>，当为<code>false</code>时不检查阈值，一定进行遍历清理操作。</p>
+</li>
+<li>
+<p>当为<code>true</code>，动态地递减阈值<code>CompactionThreshold</code>，并检查与数组元素大小关系，达到阈值则开启清理过程。</p>
+</li>
+<li>
+<p>每次清理完毕后，扩大阈值：</p>
+</li>
+</ul>
+<pre><code class="language-javascript">CompactionThreshold = FMath::Max(2, 2 * InvocationList.Num());
+</code></pre>
+<ul>
+<li>如果原数组中的无效元素过多，那么修改数组占用空间：</li>
+</ul>
+<pre><code class="language-javascript">if (OldNumItems &gt; CompactionThreshold)
+{
+    // would be nice to shrink down to threshold, but reserve only grows..?
+    InvocationList.Shrink();
+}
+//resize the array to exactly the number of elements.
+</code></pre>
+<p>其他的方法都很简单易懂。</p>
+<h3 id="不安全的锁机制">不安全的锁机制</h3>
+<p>普通多播类涉及对数组的操作。该类仅仅用一个<code>int32</code>类型变量来实现锁，且加锁和解锁的方式仅仅是：</p>
+<pre><code class="language-javascript">/** Increments the lock counter for the invocation list. */
+inline void LockInvocationList( ) const
+{
+    ++InvocationListLockCount;
+}
+
+/** Decrements the lock counter for the invocation list. */
+inline void UnlockInvocationList( ) const
+{
+    --InvocationListLockCount;
+}
+</code></pre>
+<p>在<code>BroadCast</code>函数中会使用：</p>
+<pre><code class="language-javascript">template&lt;typename DelegateInstanceInterfaceType, typename DelegateBaseType, typename... ParamTypes&gt;
+void Broadcast(ParamTypes... Params) const
+{
+    UE_DELEGATES_MT_SCOPED_WRITE_ACCESS(AccessDetector);
+
+    bool NeedsCompaction = false;
+
+    LockInvocationList();
+    {
+        //...
+</code></pre>
+<h4 id="threadsafe多播">ThreadSafe多播</h4>
+<p>针对这种情况，UE有一个继承自<code>TMulticastDelegateBase</code>的线程安全多播类<code>TTSMulticastDelegateBase</code>。在检查绑定情况和广播等操作时（访问数组）会使用锁：</p>
+<pre><code class="language-javascript">template&lt;typename DelegateInstanceInterfaceType, typename DelegateBaseType, typename... ParamTypes&gt;
+void Broadcast(ParamTypes... Params) const
+{
+    FScopeLock Lock(&amp;const_cast&lt;TTSMulticastDelegateBase*&gt;(this)-&gt;CS);
+    Super::template Broadcast&lt;DelegateInstanceInterfaceType, DelegateBaseType, ParamTypes...&gt;(Params...);
+}
+</code></pre>
+<p>这里的<code>FScopeLock</code>采用了RAII思想（类似AutoLock），通过自动构造和析构给关键区上锁：</p>
+<pre><code class="language-javascript">UE_NODISCARD_CTOR FScopeLock( FCriticalSection* InSynchObject )
+    : SynchObject(InSynchObject)
+{
+    check(SynchObject);
+    SynchObject-&gt;Lock();
+}
+~FScopeLock()
+{
+    Unlock();
+}
+
+void Unlock()
+{
+    if(SynchObject)
+    {
+        SynchObject-&gt;Unlock();
+        SynchObject = nullptr;
+    }
+}
+</code></pre>
+<p>这个安全类会在上锁之后调用父类的功能函数。</p>
+<h3 id="broadcast">BroadCast</h3>
+<pre><code class="language-javascript">template&lt;typename DelegateInstanceInterfaceType, typename DelegateBaseType, typename... ParamTypes&gt;
+void Broadcast(ParamTypes... Params) const
+{
+    UE_DELEGATES_MT_SCOPED_WRITE_ACCESS(AccessDetector);
+
+    bool NeedsCompaction = false;
+
+    LockInvocationList();
+    {
+       const InvocationListType&amp; LocalInvocationList = GetInvocationList();
+
+       // call bound functions in reverse order, so we ignore any instances that may be added by callees
+       for (int32 InvocationListIndex = LocalInvocationList.Num() - 1; InvocationListIndex &gt;= 0; --InvocationListIndex)
+       {
+          // this down-cast is OK! allows for managing invocation list in the base class without requiring virtual functions
+          const DelegateBaseType&amp; DelegateBase = (const DelegateBaseType&amp;)LocalInvocationList[InvocationListIndex];
+
+          IDelegateInstance* DelegateInstanceInterface = GetDelegateInstanceProtectedHelper(DelegateBase);
+          if (DelegateInstanceInterface == nullptr || !((DelegateInstanceInterfaceType*)DelegateInstanceInterface)-&gt;ExecuteIfSafe(Params...))
+          {
+             NeedsCompaction = true;
+          }
+       }
+    }
+    UnlockInvocationList();
+
+    if (NeedsCompaction)
+    {
+       const_cast&lt;TMulticastDelegateBase*&gt;(this)-&gt;CompactInvocationList();
+    }
+}
+</code></pre>
+<p>这里<code>DelegateInstanceInterfaceType</code>和<code>DelegateBaseType</code>一般是委托实例类型和多播数组中的单播类类型，在<code>TMulticastDelegate</code>或其他类中会声明。</p>
+<h2 id="tmulticastdelegate">TMulticastDelegate</h2>
+<p>结构：</p>
+<p><img src="media/bc260cd0e0c1a277fe1c.webp" width="1009" height="1405" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>对比单播类，就是把<code>Bind</code>类函数换成了<code>Add</code>类函数，并返回一个Handle。而单播类的<code>Create</code>函数都是<strong>静态函数</strong>，将直接返回单播类实例。</p>
+<h3 id="broadcast-1">BroadCast</h3>
+<pre><code class="language-javascript">template &lt;typename... ParamTypes, typename UserPolicy&gt;
+class TMulticastDelegate&lt;void(ParamTypes...), UserPolicy&gt; : public UserPolicy::FMulticastDelegateExtras
+{
+    using Super                         = typename UserPolicy::FMulticastDelegateExtras;
+    using InvocationListType            = typename Super::InvocationListType;
+    using DelegateInstanceInterfaceType = IBaseDelegateInstance&lt;void (ParamTypes...), UserPolicy&gt;;
+
+public:
+/** Type definition for unicast delegate classes whose delegate instances are compatible with this delegate. */
+using FDelegate = TDelegate&lt;void(ParamTypes...), UserPolicy&gt;;
+    
+//...
+    
+void Broadcast(ParamTypes... Params) const
+{
+    Super::template Broadcast&lt;DelegateInstanceInterfaceType, FDelegate, ParamTypes...&gt;(Params...);
+}
+</code></pre>
+<p>实际上<code>BroadCast</code>的模板参数就是</p>
+<pre><code class="language-javascript">void Broadcast(ParamTypes... Params) const
+{
+    Super::template Broadcast&lt;IBaseDelegateInstance&lt;void (ParamTypes...), UserPolicy&gt;, FDelegate, ParamTypes...&gt;(Params...);
+}
+</code></pre>
+<p>再回头来看看父类实现：</p>
+<pre><code class="language-javascript">template&lt;typename DelegateInstanceInterfaceType, typename DelegateBaseType, typename... ParamTypes&gt;
+void Broadcast(ParamTypes... Params) const
+{
+    UE_DELEGATES_MT_SCOPED_WRITE_ACCESS(AccessDetector);
+
+    bool NeedsCompaction = false;
+
+    LockInvocationList();
+    {
+        const InvocationListType&amp; LocalInvocationList = GetInvocationList();
+
+        // call bound functions in reverse order, so we ignore any instances that may be added by callees
+        for (int32 InvocationListIndex = LocalInvocationList.Num() - 1; InvocationListIndex &gt;= 0; --InvocationListIndex)
+        {
+            // this down-cast is OK! allows for managing invocation list in the base class without requiring virtual functions
+            const DelegateBaseType&amp; DelegateBase = (const DelegateBaseType&amp;)LocalInvocationList[InvocationListIndex];
+
+            IDelegateInstance* DelegateInstanceInterface = GetDelegateInstanceProtectedHelper(DelegateBase);
+            if (DelegateInstanceInterface == nullptr || !((DelegateInstanceInterfaceType*)DelegateInstanceInterface)-&gt;ExecuteIfSafe(Params...))
+            {
+                NeedsCompaction = true;
+            }
+        }
+    }
+    UnlockInvocationList();
+
+    if (NeedsCompaction)
+    {
+        const_cast&lt;TMulticastDelegateBase*&gt;(this)-&gt;CompactInvocationList();
+    }
+}
+</code></pre>
+<p>就很简单了：就是先从单播数组中获取<code>FDelegate</code>实例，转成<code>FDelegate</code>类型后调接口获取实例（<code>IBaseDelegateInstance</code>），再调它的接口来执行回调函数。</p>
+<p>如果程序发现有函数失效了，或者委托实例指针为空，那么就强制进行一次列表压缩。</p>
+<h2 id="动态委托">动态委托</h2>
+<p>动态委托支持单播与多播，对UObject支持及蓝图及序列化的支持，可以理解相当于为UE本身专门定制的。 它通过反射机制，方便了我们注册回调函数。</p>
+<p>动态委托的一个最大的区别是：**动态委托仅支持绑定成员函数，而不支持绑定全局函数。**这是因为动态委托需要额外的元数据来支持蓝图反射系统，这些元数据通常只在UFunction中可用。</p>
+<p>这就意味着在动态委托绑定的时候，我们不需要考虑太多委托类型，传入的参数只有一个带模板的对象指针和成员函数名。</p>
+<h2 id="tscriptdelegate">TScriptDelegate</h2>
+<pre><code class="language-javascript">/** The object bound to this delegate, or nullptr if no object is bound */
+TWeakPtr Object;
+
+/** Name of the function to call on the bound object */
+FName FunctionName;
+</code></pre>
+<p>这是动态单播委托类的成员，仅仅存储字符和委托对象。</p>
+<p>在绑定的对象和函数的时候，我们只是简单地修改成员变量的值：</p>
+<pre><code class="language-javascript">void BindUFunction( UObject* InObject, const FName&amp; InFunctionName )
+{
+    UE_DELEGATES_MT_SCOPED_WRITE_ACCESS(AccessDetector);
+
+    Object = InObject;
+    FunctionName = InFunctionName;
+}
+</code></pre>
+<p>而我们在实际执行的时候，才使用反射机制去找到真的函数地址：</p>
+<pre><code class="language-javascript">//CORE_API void ProcessDelegate(void* Parameters) const;
+template &lt;class UObjectTemplate&gt;
+void ProcessDelegate( void* Parameters ) const
+{
+    UObjectTemplate* ObjectPtr;
+    UFunction* Function;
+
+    {	// to avoid MT access check if the delegate is deleted from inside of its callback, we don't cover the callback execution
+        // by access protection scope
+        UE_DELEGATES_MT_SCOPED_WRITE_ACCESS(AccessDetector);
+
+        checkf(Object.IsValid() != false, TEXT(&quot;ProcessDelegate() called with no object bound to delegate!&quot;));
+        checkf(FunctionName != NAME_None, TEXT(&quot;ProcessDelegate() called with no function name set!&quot;));
+
+        // Object was pending kill, so we cannot execute the delegate.  Note that it's important to assert
+        // here and not simply continue execution, as memory may be left uninitialized if the delegate is
+        // not able to execute, resulting in much harder-to-detect code errors.  Users should always make
+        // sure IsBound() returns true before calling ProcessDelegate()!
+        ObjectPtr = static_cast&lt;UObjectTemplate*&gt;(Object.Get());	// Down-cast
+        checkSlow(IsValid(ObjectPtr));
+
+        // Object *must* implement the specified function
+        Function = ObjectPtr-&gt;FindFunctionChecked(FunctionName);
+    }
+
+    // Execute the delegate!
+    ObjectPtr-&gt;ProcessEvent(Function, Parameters);
+}
+</code></pre>
+<h3 id="反射机制函数查找">反射机制：函数查找</h3>
+<p>我们试图通过函数名称找到函数地址，这应用了反射机制（在<code>Class.h</code>中）。而这里反射的本质是：</p>
+<pre><code class="language-javascript">/** Map of all functions by name contained in this class */
+TMap&lt;FName, UFunction*&gt; FuncMap;
+</code></pre>
+<p>就仅仅是用<code>TMap</code>去存储和查找函数名和函数指针的对应关系！</p>
+<p>此外还用了一个<code>TArray</code>去保存接口：</p>
+<pre><code class="language-javascript">public:
+    /**
+     * The list of interfaces which this class implements, along with the pointer property that is located at the offset of the interface's vtable.
+     * If the interface class isn't native, the property will be null.
+     */
+    TArray&lt;FImplementedInterface&gt; Interfaces;
+</code></pre>
+<hr />
+<p>可以学习一下通过函数名找到函数地址的这个调用栈：</p>
+<pre><code class="language-javascript">void ProcessDelegate( void* Parameters ) const;//class TScriptDelegate
+UFunction* FindFunctionChecked(FName InName) const;//class UClass
+UFunction* UObject::FindFunctionChecked( FName InName ) const;//class UObject
+UFunction* FindFunction( FName InName ) const;//class UObject
+UFunction* FindFunctionByName(FName InName, EIncludeSuperFlag::Type IncludeSuper = EIncludeSuperFlag::IncludeSuper) const;//class UClass
+
+UFunction* UClass::FindFunctionByName(FName InName, EIncludeSuperFlag::Type IncludeSuper) const
+{
+	LLM_SCOPE(ELLMTag::UObject);
+
+	UFunction* Result = nullptr;
+	{
+		FReadScopeLock ScopeLock(FuncMapLock);
+		Result = FuncMap.FindRef(InName);
+	}
+
+	if (Result == nullptr &amp;&amp; IncludeSuper == EIncludeSuperFlag::IncludeSuper)
+	{
+		UClass* SuperClass = GetSuperClass();
+		if (SuperClass || Interfaces.Num() &gt; 0)
+		{
+			bool bFoundInSuperFuncMap = false;
+			{
+				FReadScopeLock ScopeLock(SuperFuncMapLock);
+				if (UFunction** SuperResult = SuperFuncMap.Find(InName))
+				{
+					Result = *SuperResult;
+					bFoundInSuperFuncMap = true;
+				}
+			}
+
+			if (!bFoundInSuperFuncMap)
+			{
+				for (const FImplementedInterface&amp; Inter : Interfaces)
+				{
+					Result = Inter.Class ? Inter.Class-&gt;FindFunctionByName(InName) : nullptr;
+					if (Result)
+					{
+						break;
+					}
+				}
+
+				if (SuperClass &amp;&amp; Result == nullptr)
+				{
+					Result = SuperClass-&gt;FindFunctionByName(InName);
+				}
+
+				FWriteScopeLock ScopeLock(SuperFuncMapLock);
+				SuperFuncMap.Add(InName, Result);
+			}
+		}
+	}
+
+	return Result;
+}
+</code></pre>
+<p>如果在当前类中没有找到函数（<code>Result == nullptr</code>），并且 <code>IncludeSuper</code> 标志指示要在父类和接口中查找（<code>IncludeSuper == EIncludeSuperFlag::IncludeSuper</code>），则进入以下逻辑。</p>
+<h4 id="一级函数指针缓存">一级函数指针缓存</h4>
+<p>上面提到，每个<code>UClass</code>都有一个<code>TMap</code>用于存储函数名到函数指针的映射，但我们也希望在子类查询不到的时候去父类的成员函数找。在实际查找时，可能从继承n次的子类找到基类，这会耗费时间，因此UE采用了一个结构相同的<code>SuperFuncMap</code>作为父类的<code>FuncMap</code>缓存，且采用惰性更新策略：每去父类查找一次，就缓存一个映射。<strong>注意，这会同时缓存成功和失败的情况。</strong></p>
+<pre><code class="language-javascript">/** A cache of all functions by name that exist in a parent (superclass or interface) context */
+mutable TMap&lt;FName, UFunction*&gt; SuperFuncMap;
+</code></pre>
+<pre><code class="language-javascript">//continue..
+{
+    UClass* SuperClass = GetSuperClass();
+    if (SuperClass || Interfaces.Num() &gt; 0)
+    {
+        bool bFoundInSuperFuncMap = false;
+        {
+            FReadScopeLock ScopeLock(SuperFuncMapLock);
+            if (UFunction** SuperResult = SuperFuncMap.Find(InName))
+            {
+                Result = *SuperResult;
+                bFoundInSuperFuncMap = true;
+            }
+        }
+        if (!bFoundInSuperFuncMap)
+        {
+            for (const FImplementedInterface&amp; Inter : Interfaces)
+            {
+                Result = Inter.Class ? Inter.Class-&gt;FindFunctionByName(InName) : nullptr;
+                if (Result)
+                {
+                    break;
+                }
+            }
+
+            if (SuperClass &amp;&amp; Result == nullptr)
+            {
+                Result = SuperClass-&gt;FindFunctionByName(InName);
+            }
+
+            FWriteScopeLock ScopeLock(SuperFuncMapLock);
+            SuperFuncMap.Add(InName, Result);
+        }
+    }
+}
+</code></pre>
+<p><strong>注意，这里要单独查找接口。这是因为接口函数的定义和实现是通过接口类来管理的，而不是直接在实现类的成员函数映射（<code>FuncMap</code>）中。</strong></p>
+<ul>
+<li>
+<p>首先获取父类和接口</p>
+</li>
+<li>
+<p>如果有父类，从父类<code>Map</code>缓存中查找</p>
+</li>
+<li>
+<p>没找到的话，去接口里找</p>
+</li>
+<li>
+<p>没找到的话，递归调用父类的该函数去找</p>
+</li>
+</ul>
+<p>关于在Object内执行<code>ProcessEvent</code>，此处暂时不展开。</p>
+<h2 id="tmulticastscriptdelegate">TMulticastScriptDelegate</h2>
+<p>结构：</p>
+<p><img src="media/5bef7ba20cbe0e3deaca.webp" width="926" height="1045" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>其实没有什么特别之处。不过我们可以看看Add机制（Remove很简单）。</p>
+<p>Add分为两种：<code>Add</code>和<code>AddUnique</code>，这两个函数是由压缩操作和下面的函数组成的：</p>
+<pre><code class="language-javascript">    /**
+     * Adds a function delegate to this multi-cast delegate's invocation list
+     *
+     * @param  InDelegate Delegate to add
+    */
+    void AddInternal( const TScriptDelegate&lt;TWeakPtr&gt;&amp; InDelegate )
+    {
+#if !(UE_BUILD_SHIPPING || UE_BUILD_TEST)
+       // Verify same function isn't already bound
+       const int32 NumFunctions = InvocationList.Num();
+       for( int32 CurFunctionIndex = 0; CurFunctionIndex &lt; NumFunctions; ++CurFunctionIndex )
+       {
+          (void)ensure( InvocationList[ CurFunctionIndex ] != InDelegate );
+       }
+#endif // !(UE_BUILD_SHIPPING || UE_BUILD_TEST)
+       InvocationList.Add( InDelegate );
+    }
+
+    /**
+     * Adds a function delegate to this multi-cast delegate's invocation list, if a delegate with that signature
+     * doesn't already exist
+     *
+     * @param  InDelegate Delegate to add
+     */
+    void AddUniqueInternal( const TScriptDelegate&lt;TWeakPtr&gt;&amp; InDelegate )
+    {
+       // Add the item to the invocation list only if it is unique
+       InvocationList.AddUnique( InDelegate );
+    }
+</code></pre>
+<p>它们的主要区别在检查重复性：</p>
+<ol>
+<li>
+<p><strong>调试检查（Debug Check）</strong>：</p>
+<ul>
+<li>
+<p><code>AddInternal</code> 在非发布和非测试构建中会进行调试检查，确保没有重复的委托被添加，<strong>但最终仍然会添加重复的委托。</strong></p>
+</li>
+<li>
+<p><code>AddUniqueInternal</code> 没有调试检查，而是依赖于 <code>AddUnique</code> 方法来确保唯一性。</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>添加行为</strong>：</p>
+<ul>
+<li>
+<p><code>AddInternal</code> 最终会无条件地将 <code>InDelegate</code> 添加到 <code>InvocationList</code> 中，即使在调试模式中发现重复。</p>
+</li>
+<li>
+<p><code>AddUniqueInternal</code> 只会在 <code>InDelegate</code> 不存在于 <code>InvocationList</code> 中时才添加，从而<strong>保证了调用列表中的委托是唯一的。</strong></p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>性能考虑</strong>：</p>
+<ul>
+<li>
+<p><code>AddInternal</code> 进行了额外的遍历和检查，在调试模式下可能会影响性能。</p>
+</li>
+<li>
+<p><code>AddUniqueInternal</code> 直接调用 <code>AddUnique</code>，性能上可能更高效，因为它避免了额外的遍历和检查。</p>
+</li>
+</ul>
+</li>
+</ol>
+<h2 id="委托触发全流程以属性变化为例">委托触发全流程——以属性变化为例</h2>
+<h2 id="factivegameplayeffectscontainer">FActiveGameplayEffectsContainer</h2>
+<p>这个类主要用于存储激活的GE，并且根据UE官方给出的注释，这个类应当只被<code>UAbilitySystemComponent</code>使用。</p>
+<p>此外提一嘴：官方建议的遍历方式是：</p>
+<pre><code class="language-javascript">for (const FActiveGameplayEffect&amp; Effect : this) {}
+//or
+for (auto It = CreateConstIterator(); It; ++It) {}
+</code></pre>
+<hr />
+<p>这个类有如下变量和成员：</p>
+<pre><code class="language-javascript">#define DECLARE_MULTICAST_DELEGATE_OneParam( DelegateName, Param1Type ) FUNC_DECLARE_MULTICAST_DELEGATE( DelegateName, void, Param1Type )
+#define FUNC_DECLARE_MULTICAST_DELEGATE( MulticastDelegateName, ReturnType, ... ) \
+	typedef TMulticastDelegate&lt;ReturnType(__VA_ARGS__)&gt; MulticastDelegateName;
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnGameplayAttributeValueChange, const FOnAttributeChangeData&amp;);
+
+TMap&lt;FGameplayAttribute, FOnGameplayAttributeValueChange&gt; AttributeValueChangeDelegates;
+</code></pre>
+<p>存储了属性和关联到该属性上的多播类。这意味着当属性变化时，这个多播类的委托们将被触发。</p>
+<h3 id="绑定">绑定</h3>
+<pre><code class="language-javascript">// attr change delegate
+this-&gt;GetGameplayAttributeValueChangeDelegate(UFGAttributeSet::GetCurMpAttribute()).AddUObject(this, &amp;ThisClass::OnAttrChanged);
+this-&gt;GetGameplayAttributeValueChangeDelegate(UFGAttributeSet::GetCurHpAttribute()).AddUObject(this, &amp;ThisClass::OnAttrChanged);
+</code></pre>
+<p><strong>GetGameplayAttributeValueChangeDelegate</strong></p>
+<pre><code class="language-javascript">FOnGameplayAttributeValueChange&amp; UAbilitySystemComponent::GetGameplayAttributeValueChangeDelegate(FGameplayAttribute Attribute)
+{
+    bIsNetDirty = true;
+    return ActiveGameplayEffects.GetGameplayAttributeValueChangeDelegate(Attribute);
+}
+
+FOnGameplayAttributeValueChange&amp; FActiveGameplayEffectsContainer::GetGameplayAttributeValueChangeDelegate(FGameplayAttribute Attribute)
+{
+	return AttributeValueChangeDelegates.FindOrAdd(Attribute);
+}
+
+TMap&lt;FGameplayAttribute, FOnGameplayAttributeValueChange&gt; AttributeValueChangeDelegates;
+</code></pre>
+<p><code>AddUObject</code>上文已经介绍过了，是多播类的成员函数。</p>
+<h3 id="触发">触发</h3>
+<p>有一个函数用于接收服务器传过来的同步数据（？）：</p>
+<pre><code class="language-javascript">void FActiveGameplayEffectsContainer::SetBaseAttributeValueFromReplication(const FGameplayAttribute&amp; Attribute, float ServerValue, float OldValue)
+{
+	FAggregatorRef* RefPtr = AttributeAggregatorMap.Find(Attribute);
+	if (RefPtr &amp;&amp; RefPtr-&gt;Get())
+	{
+		FAggregator* Aggregator = RefPtr-&gt;Get();
+		
+		FScopedAggregatorOnDirtyBatch::GlobalFromNetworkUpdate = true;
+		OnAttributeAggregatorDirty(Aggregator, Attribute);
+		FScopedAggregatorOnDirtyBatch::GlobalFromNetworkUpdate = false;
+	}
+	else
+	{
+		// No aggregators on the client but still broadcast the dirty delegate
+		PRAGMA_DISABLE_DEPRECATION_WARNINGS
+		if (FOnGameplayAttributeChange* LegacyDelegate = AttributeChangeDelegates.Find(Attribute))
+		{
+			LegacyDelegate-&gt;Broadcast(ServerValue, nullptr);
+		}
+		PRAGMA_ENABLE_DEPRECATION_WARNINGS
+
+		if (FOnGameplayAttributeValueChange* Delegate = AttributeValueChangeDelegates.Find(Attribute))
+		{
+			FOnAttributeChangeData CallbackData;
+			CallbackData.Attribute = Attribute;
+			CallbackData.NewValue = ServerValue;
+			CallbackData.OldValue = OldValue;
+			CallbackData.GEModData = nullptr;
+
+			Delegate-&gt;Broadcast(CallbackData);
+		}
+	}
+}
+</code></pre>
+<h3 id="回调执行">回调执行</h3>
+<p>传入的函数是接收<code>Attribute</code>变化数据的。来看看这个函数干了什么：</p>
+<pre><code class="language-javascript">void UFGAbilitySystemComponent::OnAttrChanged(const FOnAttributeChangeData&amp; Data)
+{
+    if (Data.Attribute == UFGAttributeSet::GetMaxHpAttribute() || Data.Attribute == UFGAttributeSet::GetDefAttribute() || Data.Attribute == UFGAttributeSet::GetAdAttribute() || Data.Attribute == UFGAttributeSet::GetApAttribute())
+    {
+       if (AFGPlayerState* OwnedPS = Cast&lt;AFGPlayerState&gt;(GetOwnerActor()))
+       {
+          if (OwnedPS-&gt;HasAuthority())
+          {
+             GetWorld()-&gt;GetSubsystem&lt;UFGTeamSubSystem&gt;()-&gt;UpdateTeamAttrInfo(OwnedPS-&gt;GetTeamID());
+          }
+       }
+    }
+
+    if (Data.Attribute == UFGAttributeSet::GetCurMpAttribute())
+    {
+       float CurrMP = GetNumericAttribute(Data.Attribute);
+       if (OnMPUpdateDelegate.IsBound())
+       {
+          OnMPUpdateDelegate.Broadcast(CurrMP);
+       }
+    }
+    if (Data.Attribute == UFGAttributeSet::GetMaxMpAttribute())
+    {
+       float MaxMP = GetNumericAttribute(Data.Attribute);
+       if (OnMaxMPUpdateDelegate.IsBound())
+       {
+          OnMaxMPUpdateDelegate.Broadcast(MaxMP);
+       }
+    }
+    if (Data.Attribute == UFGAttributeSet::GetCurHpAttribute())
+    {
+       float CurrHP = GetNumericAttribute(Data.Attribute);
+       if (OnHPUpdateDelegate.IsBound())
+       {
+          OnHPUpdateDelegate.Broadcast(CurrHP);
+       }
+
+       if (AFGPlayerState* OwnedPS = Cast&lt;AFGPlayerState&gt;(GetOwnerActor()))
+       {
+          if (OwnedPS-&gt;HasAuthority())
+          {
+             GetWorld()-&gt;GetSubsystem&lt;UFGTeamSubSystem&gt;()-&gt;UpdateTeamInfo(OwnedPS-&gt;GetTeamID());
+          }
+       }
+    }
+    if (Data.Attribute == UFGAttributeSet::GetMaxHpAttribute())
+    {
+       float MaxHP = GetNumericAttribute(Data.Attribute);
+       if (OnMaxHPUpdateDelegate.IsBound())
+       {
+          OnMaxHPUpdateDelegate.Broadcast(MaxHP);
+       }
+    }
+}
+</code></pre>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#引">引</a></li>
+<li><a href="#委托实例">委托实例</a></li>
+<li><a href="#fdelegatehandle委托句柄">FDelegateHandle——委托句柄</a></li>
+<li><a href="#概述uml一览">概述&amp;UML一览</a></li>
+<li><a href="#idelegateinstance委托实例接口">IDelegateInstance——委托实例接口</a></li>
+<li><a href="#ibasedelegateinstance">IBaseDelegateInstance</a></li>
+<li><a href="#tdelegatebase">TDelegateBase</a></li>
+<li><a href="#tdelegate">TDelegate</a></li>
+<li><a href="#静态多播委托">静态多播委托</a></li>
+<li><a href="#tmulticastdelegatebase">TMulticastDelegateBase</a></li>
+<li><a href="#tmulticastdelegate">TMulticastDelegate</a></li>
+<li><a href="#动态委托">动态委托</a></li>
+<li><a href="#tscriptdelegate">TScriptDelegate</a></li>
+<li><a href="#tmulticastscriptdelegate">TMulticastScriptDelegate</a></li>
+<li><a href="#委托触发全流程以属性变化为例">委托触发全流程——以属性变化为例</a></li>
+<li><a href="#factivegameplayeffectscontainer">FActiveGameplayEffectsContainer</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

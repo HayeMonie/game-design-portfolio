@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>复杂模板类的应用机制——以UE委托机制为例 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">复杂模板类的应用机制——以UE委托机制为例</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="引">引</h2>
+<p>首先看看应用背景：</p>
+<p>多播委托的注册是注册函数。这意味着为了实现多播委托，<strong>我们需要一种机制来表示和存储回调函数的类型，包括它们的参数和返回值。这就涉及到函数类型的模板参数。</strong></p>
+<p>本篇内容涉及到：</p>
+<ul>
+<li>
+<p>普通的模板类</p>
+</li>
+<li>
+<p>涉及函数签名的模板类</p>
+</li>
+<li>
+<p>模板元编程工具</p>
+</li>
+</ul>
+<hr />
+<h2 id="函数签名模板类">函数签名模板类</h2>
+<p>在<code>DelegateSignatureImpl.inl</code>中，有基本&amp;特化的<code>TMulticastDelegate</code>模板类：</p>
+<pre><code class="language-javascript">template &lt;typename DelegateSignature, typename UserPolicy = FDefaultDelegateUserPolicy&gt;
+class TMulticastDelegate
+{
+	static_assert(sizeof(DelegateSignature) == 0, &quot;Expected a function signature for the delegate template parameter&quot;);
+};
+
+template &lt;typename RetValType, typename... ParamTypes, typename UserPolicy&gt;
+class TMulticastDelegate&lt;RetValType(ParamTypes...), UserPolicy&gt;
+{
+	static_assert(sizeof(RetValType) == 0, &quot;The return type of a multicast delegate must be void&quot;);
+};
+
+template &lt;typename... ParamTypes, typename UserPolicy&gt;
+class TMulticastDelegate&lt;void(ParamTypes...), UserPolicy&gt; : public UserPolicy::FMulticastDelegateExtras
+{
+    //a lot of things...
+}
+</code></pre>
+<ul>
+<li>
+<p>第一个 <code>TMulticastDelegate</code> 是基本模板声明，用于捕捉所有不匹配特化模板的情况。<strong>它也可以用于提供默认行为或错误提示。</strong></p>
+</li>
+<li>
+<p>后面的两个 <code>TMulticastDelegate</code> 是<strong>特化模板</strong>声明，用于处理具体的函数签名类型。</p>
+</li>
+</ul>
+<h2 id="typename">typename...</h2>
+<p><code>typename...</code> 是用于声明可变参数模板（Variadic Templates）的关键字（<strong>注意，typename是关键字，typename...是和前者不同的关键字！</strong>）。可变参数模板允许模板接受任意数量的模板参数，因此，它可以用于接受委托函数的参数。</p>
+<pre><code class="language-cpp">template &lt;typename RetValType, typename... ParamTypes, typename UserPolicy&gt;
+</code></pre>
+<ul>
+<li>
+<p><strong><code>typename RetValType</code></strong>：表示回调函数的返回类型。</p>
+</li>
+<li>
+<p><strong><code>typename... ParamTypes</code></strong>：表示回调函数的参数列表，使用可变参数模板（variadic templates）。</p>
+</li>
+<li>
+<p><strong><code>typename UserPolicy</code></strong>：表示用户策略，用于定制多播委托的行为。</p>
+</li>
+</ul>
+<hr />
+<blockquote>
+<p><strong>为什么类名后有括号</strong></p>
+<p>这是模板特化的语法。<strong>注意模板特化不像继承，它只能一级，不能嵌套。</strong></p>
+<p>_单个类型全特化：</p>
+<pre><code class="language-javascript">#include &lt;iostream&gt;
+#include &lt;cstring&gt;
+#include &lt;cmath&gt;
+// general version
+template&lt;class T&gt;
+class Compare
+{
+};
+
+// specialize for float
+template&lt;&gt;
+class Compare&lt;float&gt;
+{
+};
+</code></pre>
+<p>_偏特化</p>
+<pre><code class="language-javascript">template&lt;class T1, class T2&gt;
+class A
+{
+}
+      
+template&lt;class T1&gt;
+class A&lt;T1, int&gt;
+{
+}
+</code></pre>
+</blockquote>
+<h2 id="特化版本的模板参数怎么比基础模板还多">特化版本的模板参数怎么比基础模板还多？</h2>
+<p>注意到基础模板的模板参数是2个：</p>
+<pre><code class="language-javascript">template &lt;typename DelegateSignature, typename UserPolicy = FDefaultDelegateUserPolicy&gt;
+</code></pre>
+<p>而第一个特化是3个：</p>
+<pre><code class="language-javascript">template &lt;typename RetValType, typename... ParamTypes, typename UserPolicy&gt;
+</code></pre>
+<p>这看起来并不符合特化逻辑，怎么回事呢？</p>
+<p>事实上，对于第二个模板类，如果我们传入的是函数签名，比如这样：</p>
+<pre><code class="language-javascript">TMulticastDelegate&lt;void(int, float), MyPolicy&gt; MyDelegate;
+</code></pre>
+<p>编译器知道你传入的是函数签名，<strong>这对编译器来说是一个特殊类型</strong>。所以编译器会<strong>自动尝试拆分函数签名</strong>（返回值在前，参数列表在后），并匹配到第一个特化模板，这<strong>仅仅是一种更细粒度的匹配</strong>，并不是改变了模板参数的数量。</p>
+<h2 id="两个特化的意义">两个特化的意义</h2>
+<p>这里为什么有一个基本模板类和两个特化？</p>
+<p><strong>这里设计的意义是检错。</strong></p>
+<ul>
+<li>
+<p>特化1的匹配是在基础模板基础上，传入的第一个模板参数为函数签名。</p>
+</li>
+<li>
+<p>特化2的匹配是在基础模板基础上，传入的第一个模板参数为函数签名，且函数返回类型为void。</p>
+</li>
+</ul>
+<p>正常情况下，编译器会经历：</p>
+<ul>
+<li>
+<p>匹配基础版本，成功</p>
+</li>
+<li>
+<p>编译器发现传入的是函数签名，匹配特化1，成功</p>
+</li>
+<li>
+<p>编译器发现传入的函数签名中，返回值类型为void，继续匹配特化2，成功</p>
+</li>
+<li>
+<p>发现特化2比特化1更匹配，更具体，最终匹配到特化2</p>
+</li>
+</ul>
+<p>这一切发生在匹配-编译过程。如果发生错误，那么会在编译阶段调用<code>static_assert</code>阻止后续编译过程。</p>
+<ul>
+<li>
+<p>如果返回类型不为void，那么只能匹配到特化1，不能匹配到特化2，报错</p>
+</li>
+<li>
+<p>如果传入的第一个参数不为函数签名，那么只能匹配到基础模板，匹配不到特化2，报错</p>
+</li>
+</ul>
+<h2 id="模板元编程部分">模板元编程部分</h2>
+<p>使用场景：</p>
+<pre><code class="language-javascript">// attr change delegate
+this-&gt;GetGameplayAttributeValueChangeDelegate(UFGAttributeSet::GetCurMpAttribute()).AddUObject(this, &amp;ThisClass::OnAttrChanged);
+</code></pre>
+<pre><code class="language-javascript">template &lt;typename UserClass, typename... VarTypes&gt;
+inline FDelegateHandle AddUObject(UserClass* InUserObject, typename TMemFunPtrType&lt;false, UserClass, void (ParamTypes..., std::decay_t&lt;VarTypes&gt;...)&gt;::Type InFunc, VarTypes&amp;&amp;... Vars)
+{
+    static_assert(!TIsConst&lt;UserClass&gt;::Value, &quot;Attempting to bind a delegate with a const object pointer and non-const member function.&quot;);
+
+    return Add(FDelegate::CreateUObject(InUserObject, InFunc, Forward&lt;VarTypes&gt;(Vars)...));
+}
+
+template &lt;typename UserClass, typename... VarTypes&gt;
+inline FDelegateHandle AddUObject(const UserClass* InUserObject, typename TMemFunPtrType&lt;true, UserClass, void (ParamTypes..., std::decay_t&lt;VarTypes&gt;...)&gt;::Type InFunc, VarTypes&amp;&amp;... Vars)
+{
+    return Add(FDelegate::CreateUObject(InUserObject, InFunc, Forward&lt;VarTypes&gt;(Vars)...));
+}
+
+template &lt;typename UserClass, typename... VarTypes&gt;
+inline FDelegateHandle AddUObject(TObjectPtr&lt;UserClass&gt; InUserObject, typename TMemFunPtrType&lt;false, UserClass, void (ParamTypes..., std::decay_t&lt;VarTypes&gt;...)&gt;::Type InFunc, VarTypes&amp;&amp;... Vars)
+{
+    static_assert(!TIsConst&lt;UserClass&gt;::Value, &quot;Attempting to bind a delegate with a const object pointer and non-const member function.&quot;);
+
+    return Add(FDelegate::CreateUObject(InUserObject, InFunc, Forward&lt;VarTypes&gt;(Vars)...));
+}
+
+template &lt;typename UserClass, typename... VarTypes&gt;
+inline FDelegateHandle AddUObject(TObjectPtr&lt;UserClass&gt; InUserObject, typename TMemFunPtrType&lt;true, UserClass, void (ParamTypes..., std::decay_t&lt;VarTypes&gt;...)&gt;::Type InFunc, VarTypes&amp;&amp;... Vars)
+{
+    return Add(FDelegate::CreateUObject(InUserObject, InFunc, Forward&lt;VarTypes&gt;(Vars)...));
+}
+</code></pre>
+<p>这些都是<code>TMulticastDelegate</code>的成员模板函数。我们使用的：</p>
+<pre><code class="language-javascript">// attr change delegate
+this-&gt;GetGameplayAttributeValueChangeDelegate(UFGAttributeSet::GetCurMpAttribute()).AddUObject(this, &amp;ThisClass::OnAttrChanged);
+</code></pre>
+<p>将会匹配到第一个模板函数上。我们再来看看这个非常复杂的匹配过程，我们首先理解<code>TMemFunPtrType</code>是什么。</p>
+<h2 id="什么是模板元编程">什么是模板元编程？</h2>
+<p><strong>模板元编程是一种通过模板在编译时进行计算和类型操作的编程方式。<strong>它利用C++的模板机制来在编译时进行复杂的</strong>类型推导</strong>和<strong>编译时计算</strong>，从而生成高效的代码。模板元编程通常用于实现泛型编程、类型安全、以及编译时的优化。</p>
+<p>下面的例子就是一个简单的模板元编程例子。它利用<strong>模板特化</strong>（template specialization）来在编译时根据条件生成不同的类型。这种技术可以用来简化代码和提高类型安全性。</p>
+<h2 id="tmemfunptrtype">TMemFunPtrType</h2>
+<p>在 C++ 模板编程中，当我们需要定义一个模板函数以接受成员函数指针时，涉及到函数指针类型的推导和匹配变得相对复杂。</p>
+<p>**<code>TMemFunPtrType</code> 是一种模板元编程工具，用于处理成员函数指针的类型推导和生成。**这种工具可以处理 <code>const</code> 和 <code>non-const</code> 成员函数，并生成相应的类型定义。</p>
+<p>在<code>DelegateInstanceInterface.h</code>中：</p>
+<pre><code class="language-javascript">template &lt;bool Const, typename Class, typename FuncType&gt;
+struct TMemFunPtrType;
+
+template &lt;typename Class, typename RetType, typename... ArgTypes&gt;
+struct TMemFunPtrType&lt;false, Class, RetType(ArgTypes...)&gt;
+{
+	typedef RetType (Class::* Type)(ArgTypes...);
+};
+
+template &lt;typename Class, typename RetType, typename... ArgTypes&gt;
+struct TMemFunPtrType&lt;true, Class, RetType(ArgTypes...)&gt;
+{
+	typedef RetType (Class::* Type)(ArgTypes...) const;
+};
+</code></pre>
+<p>第一个模板声明了一个主模板 <code>TMemFunPtrType</code>，但因为没有具体实现，不能直接使用。</p>
+<p>第二个模板定义了一个部分特化，其中Const为false，并将 <code>FuncType</code> 分解成返回类型 <code>RetType</code> 和参数类型 <code>ArgTypes...</code>。第三个同理。</p>
+<p>在这个特化中，定义了一个类型别名 <code>Type</code>，表示非 <code>const</code> 成员函数指针类型。具体来说，<code>Type</code> 是一个指向 <code>Class</code> 类的成员函数的指针，该成员函数返回类型为 <code>RetType</code>，参数类型为 <code>ArgTypes...</code>。</p>
+<p>这样一来，我们就可以方便获取到特定条件下的类型：</p>
+<pre><code class="language-javascript">class MyClass {
+public:
+    void NonConstFunc(int) {}
+    void ConstFunc(int) const {}
+};
+
+TMemFunPtrType&lt;false, MyClass, void(int)&gt;::Type ptr1 = &amp;MyClass::NonConstFunc;
+TMemFunPtrType&lt;true, MyClass, void(int)&gt;::Type ptr2 = &amp;MyClass::ConstFunc;
+</code></pre>
+<h3 id="httpsprivateinvalid">[](链接已移除</h3>
+<p><strong>普通函数指针和成员函数指针的不同是由C++语法规定的。这些区别是为了反映和处理普通函数与成员函数在性质和使用上的差异。</strong></p>
+<p>普通函数指针用于指向非成员函数（即全局函数或静态成员函数）。其定义形式如下：</p>
+<pre><code class="language-cpp">RetType (*FuncPtr)(ArgTypes...);
+</code></pre>
+<p>成员函数指针用于指向类的成员函数。其定义形式如下：</p>
+<pre><code class="language-cpp">RetType (Class::* FuncPtr)(ArgTypes...);
+</code></pre>
+<p>这里<code>Class::*</code> 表示这是一个指向 <code>Class</code> 类的成员的指针。</p>
+<p><strong>语法规定的原因</strong></p>
+<ol>
+<li>
+<p><strong>对象实例的关联</strong>：</p>
+<ul>
+<li>
+<p>普通函数独立于任何对象，不需要通过对象实例来调用。</p>
+</li>
+<li>
+<p>成员函数属于类的实例，通常需要通过具体的对象来调用，以访问对象的成员变量和其他成员函数。</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>调用方式的不同</strong>：</p>
+<ul>
+<li>
+<p>普通函数指针直接调用即可，因为它们不需要对象实例。</p>
+</li>
+<li>
+<p>成员函数指针需要通过特定的对象实例来调用，语法上体现为 <code>(obj.*ptr)(args...)</code>，其中 <code>obj</code> 是对象实例，<code>ptr</code> 是成员函数指针。</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>指针表示法的不同</strong>：</p>
+<ul>
+<li>
+<p>普通函数指针仅需要函数类型即可。</p>
+</li>
+<li>
+<p>成员函数指针需要指明它是属于哪个类的成员，因此使用 <code>Class::*</code> 语法。</p>
+</li>
+</ul>
+</li>
+</ol>
+<h2 id="其他部分">其他部分</h2>
+<ul>
+<li><strong><code>std::decay_t&lt;VarTypes&gt;...</code></strong>：<code>std::decay</code> 是一个类型转换工具，<strong>用于将参数类型转换为其基本类型。</strong> 例如，它可以将数组类型转换为指针类型，将函数类型转换为函数指针类型，并移除 <code>const</code>、<code>volatile</code> 修饰符。使用 <code>std::decay_t</code> 可以确保参数类型的一致性。</li>
+</ul>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#引">引</a></li>
+<li><a href="#函数签名模板类">函数签名模板类</a></li>
+<li><a href="#typename">typename...</a></li>
+<li><a href="#特化版本的模板参数怎么比基础模板还多">特化版本的模板参数怎么比基础模板还多？</a></li>
+<li><a href="#两个特化的意义">两个特化的意义</a></li>
+<li><a href="#模板元编程部分">模板元编程部分</a></li>
+<li><a href="#什么是模板元编程">什么是模板元编程？</a></li>
+<li><a href="#tmemfunptrtype">TMemFunPtrType</a></li>
+<li><a href="#其他部分">其他部分</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5.5 PCG Graph 利用 DataTable 控制参数 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5.5 PCG Graph 利用 DataTable 控制参数</h1></header>
+      <div class="article-shell single">
+        <article class="prose original" lang="zh-CN"><h3 id="问题">问题</h3>
+<p>在使用 <code>UE5</code> 的 <code>PCG</code> 工作流中，静态网格体生成器是实现批量场景元素部署的核心工具。正如 官方 <code>PCG</code> 教程 <code>ElectricDreamsEnv</code> 所展示的，该工具中大量树木、石块正是通过静态网格体生成器实现程序化布置。</p>
+<p>如下图所示的基础蓝图配置，能够在 <code>PCG Volume</code> 覆盖的地形表面实现指定 <code>Mesh</code> 的批量生成：</p>
+<p><img src="media/cb779a1f92f95fc8658a.webp" width="1067" height="256" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>在静态网格体生成器中需要指定生成的 <code>Mesh</code> 资产：</p>
+<p><img src="media/2cba714bdedccc569708.webp" width="1156" height="537" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>然而，要想实现类似 <code>PCG Graph</code> 的复用，修改节点参数的需求非常常见。 一种方式是让 <code>PCG Graph</code> 编写人员直接修改内部节点参数，但这种做法效率很低，当 <code>PCG Graph</code> 变得复杂时，这种参数硬编码方式既耗时又容易出错。</p>
+<p><strong>一种更好的方式是将网格体资产路径、缩放系数等参数暴露为 <code>DataTable</code> 字段，<code>PCG Graph</code> 自动读取属性，最终形成可配置、易维护的程序化生成模板。</strong></p>
+<p>另外，对于静态网格体生成器的网格体资产参数，除了使用静态网格加权选择器，通过加号添加需要的静态网格体，<code>UE</code> 也提供另一种方式，按属性选择网格，要求输入一个属性名，从采样点读取数据：</p>
+<p><img src="media/0f6be779c60cd4ea2762.webp" width="1540" height="219" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>我们可以利用这种方式配置属性，实现外部配置资产。</p>
+<h3 id="实现难点">实现难点</h3>
+<p>在蓝图的使用方面，<code>UPCGMetadata</code> 中的 Attribute 只支持<strong>有限</strong>的一些类型，包括常见的浮点数、整数等，但对于网格体资产这种设置却并不支持：</p>
+<p><img src="media/04b61c19b7110a690b67.webp" width="1323" height="616" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>因此，对于支持的数据类型，可以直接通过读取 <code>DataTable</code> 的行数据进行参数传递：</p>
+<p><img src="media/9c1ac435fc5489760fbe.webp" width="1540" height="1318" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>但是，对于静态网格体数据，<code>UE 5.5</code> 则会报 <code>Warning</code> 说不支持属性类型，导致传参失败： (经测试， <code>UE 5.3</code> 不会报 <code>Warning</code>，但是当传入多个<code>Mesh</code> 字符串时，只能读取到第一个字符串)</p>
+<p><img src="media/c21d23074620eb916efd.webp" width="1540" height="451" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>解决该问题的基本思想是：<strong>利用执行蓝图 <code>PCGBluePrintElement</code> 解析 <code>DataTable</code>，输入采样点集，为传入的每一个点生成 <code>Mesh</code> 字符串属性，属性值来源于 <code>DataTable</code> 配置的网格体数组的随机采样，输出带有 <code>Mesh</code> 属性的点集</strong></p>
+<h3 id="具体实现">具体实现</h3>
+<h4 id="pcg-graph-配置"><code>PCG Graph</code> 配置</h4>
+<p>由于无法通过 <code>PCG Graph</code> 自带节点实现静态网格体资产的参数传递，需要我们自定义节点利用蓝图来解析 <code>DataTable</code>，首先需要定义一个 <code>UE PCG</code> 支持的蓝图类型：<code>PCGBlueprintElement</code>：</p>
+<p><img src="media/270c5611b7f688269c51.webp" width="1540" height="325" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>首先需要对该蓝图进行基本配置（打开刚创建的蓝图，点击”类默认值“）：</p>
+<p><img src="media/61eaa4d574569af4bf00.webp" width="759" height="1332" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol>
+<li>
+<p>自定义输入：根据基本思想，我们希望定义一个蓝图节点，输入为点集，因此首先需要自定义输入引脚，定义引脚标签为 &quot;In&quot;（这里名字可自定义，但在蓝图内部需要根据该名字寻找输入，所以是有意义的），将允许的类型修改为”点“；</p>
+</li>
+<li>
+<p>自定义输出：该蓝图节点旨在输出一堆带有 <code>Mesh</code> 属性的点集，因此也需要将允许的类型修改为”点“；</p>
+</li>
+<li>
+<p>取消默认输入、输出引脚：由于前面步骤定义了自定义输入/输出，因此这里需要取消勾选”拥有默认输入/输出引脚“</p>
+</li>
+<li>
+<p>公开到库：勾选公开到库，这样才能在 <code>PCG Graph</code> 中访问到该节点</p>
+</li>
+</ol>
+<p>至此，在 <code>PCG Graph</code> 中便可调用该执行蓝图：</p>
+<p><img src="media/d90083aec0661d3fb2dc.webp" width="1535" height="1306" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>只是现在的 <code>PCGBlueprintElement</code> 还没有任何内容，需要进行重载。</p>
+<h4 id="pcgblueprintelement-编写"><code>PCGBlueprintElement</code> 编写</h4>
+<p>打开 <code>PCGBlueprintElement</code>，“随上下文执行”（<code>Excute With Context</code>） 函数控制着该节点的执行逻辑，需要首先重载该函数：</p>
+<p><img src="media/c83e350e47985c32e4ff.webp" width="1013" height="638" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>重新理一下我们的实现方案，<code>Excute With Context</code>函数需要完成一下步骤：</p>
+<ol>
+<li>
+<p>获取所有输入点，创建字符串属性 <code>Mesh</code>，用于指定待生成的网格体资产</p>
+</li>
+<li>
+<p>为每一个点的 <code>Mesh</code> 属性赋值，值来自于<code>DataTable</code>中定义好的网格体资产列表，随机选择一个资产，生成字符串（也可以根据权重进行选择，这里为简化节点，先不考虑采样权重）</p>
+</li>
+<li>
+<p>在所有点都具有 <code>Mesh</code> 属性值后，输出所有点</p>
+</li>
+</ol>
+<h5 id="获取输入点创建属性">获取输入点，创建属性</h5>
+<p><img src="media/3c08da98bab1b46cd986.webp" width="1540" height="299" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>首先获取到输入点集，利用 <code>Get Inputs by Pin Label</code> 节点，这里需要定义好标签，与之前定义的输入引脚名称对应； 随后进入到点循环中，中间步骤主要是为了做类型转换（将输入参数类型 <code>PCGTaggedData</code> 转为 <code>PCGSpatialData</code>） <code>UPCGSpatialData</code> 是 <code>UPCGMetadata</code> 的派生类，作为 <code>PCG</code> 中的数据载体，<code>UPCGSpatialData</code> 通常用于传递有特定意义的、具有空间属性的 <code>UPCGMetadata</code> 数据，如 <code>Point</code>、<code>LandScape</code>、<code>Spline</code>等。 最后利用 <code>Create String Attribute</code> 节点创建属性，至此点集新增了 <code>Mesh</code> 属性，局部变量 <code>Spatial Data</code> 用于存放所有点，用于后续赋予属性值</p>
+<p>（需要注意的是，这里的 <code>For Each Loop</code> 其实并不是遍历每一个采样点，整个循环只会执行一遍，这里更多的是为了适应输入输出，即 <code>Break PCGTaggedData</code> 要求输入为单个元素，但 <code>Get Inputs by Pin Label</code> 输出了数组，因此利用 <code>For Each Loop</code> 得到单个元素）</p>
+<h5 id="mesh-属性赋值"><code>Mesh</code> 属性赋值</h5>
+<p>这一步通过重载接口函数 <code>Variable Loop Body</code> 进行逐点操作，<code>Excute with Context</code> 逻辑增加为：</p>
+<p><img src="media/cd24160b697959057c47.webp" width="1540" height="544" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><code>Variable Loop Body</code>中进行属性赋值操作，并输出赋值好的点，并与现有局部变量 <code>PCG Tagged Data</code> 进行叠加（即 <code>PCG Tagged Data</code> 一开始为空值，每完成一个点的遍历，就将这个点加入到 <code>PCG Tagged Data</code> 中，当遍历完所有点后，<code>PCG Tagged Data</code>就保存了所有具有 <code>Mesh</code> 属性的点）</p>
+<p>（再补充一点，关于 <code>Variable Loop Body</code> 和 <code>Point Loop Body</code> 的差异，两者的返回值不同，前者返回点集，后者返回单个点，本文一开始尝试重载 <code>Point Loop Body</code>，但由于 <code>Point Loop Body</code> 仅返回一个点，难以将每个点的属性给存储下来，而 <code>Variable Loop Body</code> 能够返回点集，正好用于最终返回值）</p>
+<p>这里对接口函数 <code>Variable Loop Body</code> 进行了重载：</p>
+<p><img src="media/75501edf9c7c8d9a2952.webp" width="430" height="291" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>重载内容如下：</p>
+<p><img src="media/243b716b5ea1ff60fabc.webp" width="1540" height="249" loading="lazy" decoding="async" alt="文章配图"></p>
+<h5 id="输出点">输出点</h5>
+<p>最终的 <code>Excute with Context</code> 函数如下，为了适应输出类型，最后需要将 <code>PCG Tagged Data</code> 打包成 <code>PCGData Collection</code>：</p>
+<p><img src="media/dbc4df7241a0b8396324.webp" width="1540" height="733" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="结果验证">结果验证</h3>
+<p>本文在 <code>DataTable</code> 中定义了两种资产：</p>
+<p><img src="media/479a56e491fd729ac84a.webp" width="1540" height="345" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>将 <code>PCG Graph</code> 拖入场景，定义一定范围的 <code>PCG Volume</code>，最终实现了在地形上撒点，生成了 <code>DataTable</code> 中定义的两种资产：</p>
+<p><img src="media/9eca0a12e19dbaee3e93.webp" width="1214" height="992" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="参考文献">参考文献</h3>
+<p>[1] [UE5.2_PCG蓝图公开Static Mesh变量；快速替换模型资产 | 无需编辑图表 - 哔哩哔哩](<a href="https://www.bilibili.com/opus/858985990274940928">www.bilibili.com/opu...</a>)
+[2] [UE5中的PCG —— PCG in UE5 - 知乎](<a href="https://zhuanlan.zhihu.com/p/636291504">zhuanlan.zhihu.com/p...</a>)</p>
+</article>
+        
+      </div>
+    </main>
+</body>
+</html>

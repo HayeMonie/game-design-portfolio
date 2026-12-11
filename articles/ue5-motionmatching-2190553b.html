@@ -1,0 +1,1260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>源码分析UE5的MotionMatching · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">源码分析UE5的MotionMatching</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><p>丨 导语：
+MotionMatching，中文名是动作匹配，是2016年育碧在GDC上提出的新一代动画技术，旨在解决动画状态机的逻辑爆炸难以维护的缺点。现在越来越多的大作，例如最后的生还者2、控制、黑神话悟空等，都使用了这项技术来支撑他们的动作。UE5和Unity两大游戏引擎也都官方支持了这项技术，甚至UE5也将其视为其下一代动作框架UAF的核心功能。本文将深入UE5的源码，分析UE5是如何实现MotionMatching的。</p>
+<h2 id="引言">引言</h2>
+<p>MotionMatching，中文名是动作匹配，是2016年育碧在GDC上提出的新一代动画技术，旨在解决动画状态机的逻辑爆炸难以维护的缺点。现在越来越多的大作，例如最后的生还者2、控制、黑神话悟空等，都使用了这项技术来支撑他们的动作。UE5和Unity两大游戏引擎也都官方支持了这项技术，甚至UE5也将其视为其下一代动作框架UAF的核心功能。本文将深入UE5的源码，分析UE5是如何实现MotionMatching的。</p>
+<p>本文分析的引擎源码版本是5.6.1。</p>
+<p>友情提示，浏览时切换到宽屏模式，看代码效果会更好~</p>
+<h2 id="motionmatching是什么">MotionMatching是什么</h2>
+<p>先简单介绍一下MotionMatching技术。</p>
+<h2 id="与传统动作状态机的对比">与传统动作状态机的对比</h2>
+<p>MotionMatching，顾名思义，动作匹配，是一种根据当前动作在数据库中查找最匹配的下一个动作的技术。其核心思想是将所有的动作按照采样率，拆分为不同的姿势Pose，并根据预先的定义，将每个Pose分解为不同的维度上的数据（例如位置、速度、未来轨迹等）。这样，动作问题就变成了一个纯数学问题，从多维数据矩阵中找到与当前数据最接近的那个姿势。</p>
+<p>传统的动作状态机，动画师需要根据玩家的输入或者当前的一些逻辑状态信息，来决定什么状态下使用什么动作，并自己使用BlendSpace、MotionWarping等技术来处理不同维度的动作的融合。当需要新增动作时，这个动作怎么用？何时用？都需要修改动画状态机，在某些时刻进行跳转。随着逻辑越来越复杂，需要的状态也会越来越多，状态机将不可避免地快速膨胀。</p>
+<p>而相比于动作状态机，MotionMatching的实质，是数据驱动。<strong>其需要的匹配特征已经包含在了动作数据本身之中</strong>。新增动作只需要将动作添加至参与匹配的数据库，就能自动将自己加入到可选动画中，动画师不再需要关心怎么用何时用！（其实也并不绝对）</p>
+<p>MotionMatching技术与传统状态机的对比并不是本文的重点。这里放一张元宝生成的表格来做对比：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th style="text-align:center">特性</th>
+<th style="text-align:center">​<strong>​传统状态机(StateMachine)​</strong>​</th>
+<th style="text-align:center">​<strong>​MotionMatching​</strong>​</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">​<strong>​工作原理​</strong>​</td>
+<td style="text-align:center">动画师​<strong>​手动预设​</strong>​所有可能的动画过渡规则（例如：从“行走”可以切换到“奔跑”，但不能直接切换到“后空翻”）。</td>
+<td style="text-align:center">​<strong>​自动搜索​</strong>​整个动画数据库，找到​<strong>​任何​</strong>​能平滑过渡的下一帧，没有预设规则的限制。</td>
+</tr>
+<tr>
+<td style="text-align:center">​<strong>​决策方式​</strong>​</td>
+<td style="text-align:center">基于​<strong>​当前播放的动画状态​</strong>​（例如：现在正在“行走”）。</td>
+<td style="text-align:center">基于角色的​<strong>​精确当前状态​</strong>​，包括：  &lt;br&gt;1. ​<strong>​骨骼姿势​</strong>​（Pose）  &lt;br&gt;2. ​<strong>​运动速度​</strong>​和​<strong>​方向​</strong>​  &lt;br&gt;3. ​<strong>​未来轨迹​</strong>​（Trajectory）</td>
+</tr>
+<tr>
+<td style="text-align:center">​<strong>​优势​</strong>​</td>
+<td style="text-align:center">控制精准，性能开销小，逻辑清晰可控。</td>
+<td style="text-align:center">​<strong>​极其流畅和真实​</strong>​的动画过渡，能产生开发者未曾预设的、“涌现”出的动画序列。大大减少了动画师手动拼接的工作量。</td>
+</tr>
+<tr>
+<td style="text-align:center">​<strong>​劣势​</strong>​</td>
+<td style="text-align:center">难以处理大量动画，过渡需要手动制作，容易产生重复和断裂感。灵活性差。</td>
+<td style="text-align:center">​<strong>​对动画数据质量和数量要求极高​</strong>​。计算开销较大（需要每帧搜索数据库）。像一个“黑盒”，调试和控制稍显困难。</td>
+</tr>
+</tbody>
+</table></div><h2 id="基本步骤">基本步骤</h2>
+<p>前面说过，MotionMatching的本质是将动作姿势采样之后，生成一个多维矩阵，每一行是一个姿势，每一列是当前姿势的不同维度的数据。每次查询都会计算出当前姿势在不同纬度的数据，然后再多维矩阵中查找离当前数据距离最近的那个姿势。这样，问题就简化成为了一个纯数学问题。</p>
+<p>具体说来，就是（<em>斜体字表示可选步骤</em>）</p>
+<p>构建步骤：</p>
+<ol>
+<li>
+<p>将数据库中的所有动作按照采样率和一些特殊配置进行采样，得到所有Pose。</p>
+</li>
+<li>
+<p>计算每个Pose在不同维度上的数据。</p>
+</li>
+<li>
+<p><em>对多个维度进行PCA降维，得到降维之后的数据</em>。</p>
+</li>
+<li>
+<p>将每一个维度进行去中心化和归一化（计算加权马氏距离），得到一个可以将多个不同维度同时进行比较的归一化权重数组。</p>
+</li>
+<li>
+<p><em>使用多维数据矩阵构建KDTree或者PATree</em>。</p>
+</li>
+</ol>
+<p>查询步骤：</p>
+<ol>
+<li>
+<p>计算当前姿势在多个维度上的数据</p>
+</li>
+<li>
+<p><em>对当前姿势的多维数据进行PCA降维，得到降维之后的数据</em></p>
+</li>
+<li>
+<p>将多维数据传入KDTree，查找其在多维空间的最近邻点，作为最佳匹配姿势</p>
+</li>
+</ol>
+<p>更详细的介绍，可以参考：</p>
+<ul>
+<li>
+<p><a href="https://zhuanlan.zhihu.com/p/468756512">新一代动画技术：Motion Matching - 知乎</a></p>
+</li>
+<li>
+<p><a href="https://www.gdcvault.com/play/1023280/Motion-Matching-and-The-Road">GDC Vault - Motion Matching and The Road to Next-Gen Animation</a></p>
+</li>
+</ul>
+<h2 id="ue5的实现">UE5的实现</h2>
+<p>我们将前文所述的基本步骤进行拆解，并以UE5官方展示MotionMatching技术的<a href="https://www.fab.com/listings/880e319a-a59e-4ed2-b268-b32dac7fa016">Game Animation Sample（简称GASP）</a>工程为例，依次来看UE5是如何实现MotionMatching的各个步骤的。</p>
+<h2 id="posesearch基本概念介绍">PoseSearch基本概念介绍</h2>
+<p>在UE5中，MotionMatching的主要逻辑，是由一个<code>PoseSearch</code>插件实现的。其与MotionMatching有关的主要概念包括：</p>
+<h3 id="posesearchfeaturechannel">PoseSearchFeatureChannel</h3>
+<p>简单来说，FeatureChannel是一个配置向的概念。它从Feature的角度来定义参与动作匹配的维度，例如骨骼位置、角色速度、角色朝向等等。实际在定义域哪些维度参与匹配时，我们都是配置Channel，由每个Channel内部自行决定哪些维度参与匹配以及如何计算各个维度的值。一个Channel可能会包含多个SubChannel，方便统一进行配置。</p>
+<p>每个Channel包含的总维度数，会在Finalize函数中写入<code>ChannelCardinality</code>变量中。</p>
+<p>举个例子，这是一个关于Position的Channel，我们会关注<code>foot_l</code>骨骼的XYZ三个方向的位置。因此，这个Channel会记录foot_l骨骼在XYZ三个轴上的位置，作为三个维度上的数据记录下来。</p>
+<p><img src="media/5f59ec5becb582eda571.webp" width="1333" height="724" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>内部则是在BuildQuery函数中，利用Helper函数（对于PositionChannel就是FFeatureVectorHelper::EncodeVector函数），来将对应的值记录到矩阵中。</p>
+<pre><code class="language-cpp">void UPoseSearchFeatureChannel_Position::BuildQuery(UE::PoseSearch::FSearchContext&amp; SearchContext) const
+{
+	// ... 异常检查
+	
+	// 获取SearchContext中的指定骨骼在对应时间的位置
+	FVector BonePosition = SearchContext.GetSamplePosition(SampleTimeOffset, OriginTimeOffset, SchemaBoneIdx, SchemaOriginBoneIdx, SampleRole, OriginRole, PermutationTimeType);
+	if (bNormalizeDisplacement)
+	{
+		BonePosition = BonePosition.GetClampedToMaxSize(1.f);
+	}
+	// 将维度数据进行编码，写入矩阵
+	FFeatureVectorHelper::EncodeVector(SearchContext.EditFeatureVector(), ChannelDataOffset, BonePosition, ComponentStripping, false);
+}
+
+void FFeatureVectorHelper::EncodeVector(TArrayView&lt;float&gt; Values, int32 DataOffset, const FVector&amp; Vector, EComponentStrippingVector ComponentStrippingVector, bool bNormalize)
+{
+	// ...
+	switch (ComponentStrippingVector)
+	{
+	// 根据传入的Strip类型，决定需要写入几个维度的数据
+	case EComponentStrippingVector::None:
+		Values[DataOffset + 0] = Vector.X;
+		Values[DataOffset + 1] = Vector.Y;
+		Values[DataOffset + 2] = Vector.Z;
+		break;
+	case EComponentStrippingVector::StripXY:
+		Values[DataOffset + 0] = Vector.Z;
+		break;
+	case EComponentStrippingVector::StripZ:
+		Values[DataOffset + 0] = Vector.X;
+		Values[DataOffset + 1] = Vector.Y;
+		break;
+	default:
+		checkNoEntry();
+		break;
+	}
+}
+</code></pre>
+<h3 id="posesearchschema">PoseSearchSchema</h3>
+<p>上一段说了Channel，PoseSearchSchema资源（简称PSS），就是用于决定哪些Channel可以参与匹配的配置，以及一些全局的匹配配置（骨架、归一化配置等）。下图是UE官方的GameAnimationSample工程中移动时的匹配定义（PSS_Default资源）。</p>
+<p><img src="media/b2df62f9a1d2fc1b53f8.webp" width="1540" height="1078" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="posesearchdatabase">PoseSearchDatabase</h3>
+<p>PoseSearchDatabase资源（简称PSD），用于配置参与匹配的动画。理论上，它是一个动画集合，在这个动画集合中的所有动画，参与匹配时，会共用相同的PoseSearchSchema来进行匹配。</p>
+<p>在典型应用中，MotionMatching动画节点可以配置一个PSD资源，就能直接进行动作匹配之后，输出一个姿势。</p>
+<p><img src="media/95f7743f5646454abe42.webp" width="643" height="677" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>UE5也支持多个PSD同时进行匹配。这种情况需要在MotionMatching节点的<code>OnUpdate</code>函数中，调用<code>SetDatabasesToSearch</code>，来传入多个PSD资源。GASP项目就使用了这种方式。</p>
+<p><img src="media/9a7485e8cb14d1667800.webp" width="1540" height="819" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>还有一个概念需要明确的是，<strong>PSS资源必须与PSD资源搭配起来才会真正发挥作用</strong>。这是因为多个维度的数据需要进行归一化之后，才能放在一起比较。但是归一化需要统计所有姿势的偏移。后文会详细说明。</p>
+<h3 id="posesearchnormalizationset">PoseSearchNormalizationSet</h3>
+<p>如果使用多个PSD资源进行匹配时，不同的动作集如何使用相对统一的归一化权重（加权马氏距离）来进行匹配？由于权重归一化是需要预计算所有动作（后续会详细分析），不同动作集，得到的不同维度的归一化相对权重可能也是不一样的。这就造成如果想用多个不同的动作集来进行匹配的话，没有一个合理的归一化权重来进行匹配。</p>
+<p>PoseSearchNormalizationSet（简称PSN）就是为了解决这个问题。每个PSD可以配置一个<code>NormalizedSet</code>，PSN资源内只是简单地列举出可能共同参与匹配的所有PSD资源。这样在计算归一化权重时，会使用PSN内引用的所有PSD资源的所有动作资源，来共同进行权重归一化。</p>
+<p>下图是GASP项目中的PSN资源。后续会详细介绍PSN生效的机制。</p>
+<p><img src="media/1ecac133a8d2728f38b2.webp" width="1540" height="810" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="posesearchanimnotifystate">PoseSearchAnimNotifyState</h3>
+<p>构建数据库的第一步，就是得到参与匹配的所有姿势。UE5并没有简单粗暴地直接使用动作的所有姿势进行匹配，而是通过PSD上的配置和AnimNotifyState来共同决定参与匹配的动作范围。另外，也可以通过AnimNotifyState来指定当前姿势的CostBias（决定是更易选中还是更难选中）等属性。</p>
+<p>所有可用的PoseSearchAnimNotifyState如下：</p>
+<p><img src="media/7930cccfcf5ae5fbc584.webp" width="968" height="566" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="ue5-motionmatching源码分析">UE5 MotionMatching源码分析</h2>
+<p>接下来会从源码层面详细解析整个MotionMatching从数据构建到执行查询的过程。UE5默认支持多种搜索方式，包括暴力搜索、PCAKDTree、VPTree、基于事件的搜索，其中后两种都是实验性功能。本文全部会基于最成熟的PCAKDTree来进行讲解，至于后两种会在后文中简单带过。</p>
+<p>让我们首先从最基础的入口找起，何时构建动作集数据？</p>
+<h3 id="何时构建psd动作集数据">何时构建PSD动作集数据？</h3>
+<p>前文说过，PSS和PSD是相辅相成的，只有在有PSD资源时，PSS才有意义。因此，PSS并没有单独的构建流程，仅仅是作为配置存储。PSD的构建入口函数是<code>FAsyncPoseSearchDatabasesManagement::RequestAsyncBuildIndex</code>。</p>
+<p>这个函数是一个纯编辑器函数，所有定义和调用均用<code>WITH_EDITOR</code>宏进行包裹，会在各个使用PSD数据之前的代码中自行调用。整体思路是<strong>LazyBuild</strong>，只有当真正使用到其数据之前才会进行构建，包括编辑器面板查看、PSD添加删除修改动作、PostLoad等。这也是为了保证编辑器下修改资源响应的及时性。例如，以下是编辑器下选中某个动作之后的代码，算是一个非常典型的LazyBuild的应用。</p>
+<pre><code class="language-cpp">int32 FDatabaseViewModel::SetSelectedNode(int32 PoseIdx, bool bClearSelection, bool bDrawQuery, TConstArrayView&lt;float&gt; InQueryVector)
+{
+	// ...变量初始化
+
+	if (const UPoseSearchDatabase* Database = GetPoseSearchDatabase())
+	{
+		if (EAsyncBuildIndexResult::Success == FAsyncPoseSearchDatabasesManagement::RequestAsyncBuildIndex(Database, ERequestAsyncBuildFlag::ContinueRequest))
+		{
+			// ...执行动作播放
+		}
+	}
+}
+</code></pre>
+<h3 id="构建流程控制">构建流程控制</h3>
+<p>整个构建交由一个统一的构建管理器类单例<code>FAsyncPoseSearchDatabasesManagement</code>进行调度。对于每个PSD资源，都会有一个专门的<code>FPoseSearchDatabaseAsyncCacheTask</code>实例负责其构建，并存储在<code>Tasks</code>数组中。</p>
+<p>前面说过，如果想要对多个PSD同时进行匹配，需要有一个PSN来配置所有可能参与同时匹配的PSD，以计算统一的归一化权重。因此，在Build任意PSD资源时，都需要将其关联的PSN资源上的PSD也全部Build一遍。</p>
+<pre><code class="language-cpp">EAsyncBuildIndexResult FAsyncPoseSearchDatabasesManagement::RequestAsyncBuildIndex(const UPoseSearchDatabase* Database, ERequestAsyncBuildFlag Flag)
+{
+	if (GVarMotionMatchReindexAllReferencedDatabases)
+	{
+		// 递归遍历PSN上配置的所有PSD，获取所有需要构建的DatabaseSet
+		FDatabaseSet DatabaseSet;
+		RecursivePopulateDependentDatabases(Database, DatabaseSet);
+
+		for (FDatabaseSet::TConstIterator Iter = DatabaseSet.CreateConstIterator(); Iter; ++Iter)
+		{
+			const UPoseSearchDatabase* DependentDatabase = *Iter;
+			if (DependentDatabase != Database)
+			{
+				// 构建所有参与计算归一化权重的PSD
+				RequestAsyncBuildIndexInternal(DependentDatabase, ERequestAsyncBuildFlag::ContinueRequest);
+			}
+		}
+	}
+
+	// 最后再构建当前PSD
+	return RequestAsyncBuildIndexInternal(Database, Flag);
+}
+</code></pre>
+<p>由于构建是编辑器操作，因此这部分代码与DDC高度耦合。其内部构建逻辑在获取到DDC缓存之后的函数<code>FPoseSearchDatabaseAsyncCacheTask::OnGetComplete()</code>中。这个函数中全是流程代码，逻辑简单，因此不再列出源码，而改用流程图来展示其内部逻辑。其内部逻辑如下：</p>
+<p><a class="long-media" href="media/ad4cde5f4b5ee899d5bc.webp" target="_blank" rel="noopener"><img src="media/ad4cde5f4b5ee899d5bc.webp" width="1000" height="2798" loading="lazy" decoding="async" alt="文章配图"><span>查看完整长图 ↗</span></a></p>
+<h3 id="采样所有姿势并计算多维数据">采样所有姿势并计算多维数据</h3>
+<p>动作匹配的数据基础是矩阵，矩阵的每一行都是一个姿势，每一列则是这个姿势在各个维度上的数据。整个动作匹配的数据准备阶段的核心目的，就是计算出这个矩阵。当然，除了矩阵之外，也需要存储一些其它的数据供整个构建过程使用。</p>
+<p>UE5使用了一个结构体<code>FSearchIndexBase</code>来存储所有所需的这些数据。</p>
+<pre><code class="language-cpp">struct FSearchIndexBase
+{
+	// 多维数据矩阵，本质是一个二维数组，由于二维数组的内存连续，这里直接用一个一维数组来存储。
+	TAlignedArray&lt;float&gt; Values;
+	// 如果开启了重复姿势剔除功能，那某个姿势很可能会对应多个动画。因此需要记录这些重复的姿势对应的所有动画
+	FSparsePoseMultiMap&lt;int32&gt; ValuesVectorToPoseIndexes;
+	// 每个姿势的元数据数组
+	TAlignedArray&lt;FPoseMetadata&gt; PoseMetadata;
+	// 是否有任意的姿势无法进入，用于加速查找
+	bool bAnyBlockTransition = false;
+	// 记录所有的原始动作资源
+	TAlignedArray&lt;FSearchIndexAsset&gt; Assets;
+	// 如果开启了事件驱动则会使用。
+	FEventData EventData;
+	// 记录所有姿势的最小额外Cost，用于加速查找
+	float MinCostAddend = -MAX_FLT;
+	// 编辑器下使用的统计数据
+	UE_DEPRECATED(5.6, &quot;this property will become editor only. wrap its usage with #if WITH_EDITORONLY_DATA&quot;)
+	FSearchStats Stats;
+}
+</code></pre>
+<p><strong>从程序角度来看，整个采样计算的核心，就是填充这个<code>FSearchIndexBase</code>结构体内的数据。</strong></p>
+<p>我这里直接把UE5的实现步骤大致描述一下，也方便大家对着这些步骤去阅读源码。</p>
+<p>既然我们需要计算矩阵，而矩阵的实质是一个M*N的二维数组，其内存是连续的。并且由于每一行都是一个姿势，因此可以明确知道这个姿势在二维矩阵中的偏移量，这样当我采样出一个姿势的同时，就能顺便计算出其多维数据。</p>
+<p>因此，每个姿势除了多维数据之外，还需要存储一些维度数据之外的信息，例如偏移量、Cost等等。这部分数据UE5全部使用了一个64位的结构体<code>FPoseMetadata</code>来存储。</p>
+<pre><code class="language-cpp">/**
+ * This is kept for each pose in the search index along side the feature vector values and is used to influence the search.
+ */
+struct FPoseMetadata
+{
+	// 注意这个结构体使用了位域，总共是64bit
+private:
+	enum { ValueOffsetNumBits = 27 };
+	enum { AssetIndexNumBits = 20 };
+	enum { BlockTransitionNumBits = 1 };
+
+	uint32 ValueOffset : ValueOffsetNumBits = 0;	// 当前姿势在Value矩阵中的偏移量
+	uint32 AssetIndex : AssetIndexNumBits = 0;		// 当前姿势所对应的动画资源在Asset数组中的索引
+	bool bBlockTransition : BlockTransitionNumBits = 0;	// 当前姿势是否禁止被选择
+	FFloat16 CostAddend = 0.f;		// 当前姿势的额外Cost
+}
+</code></pre>
+<p>概括而言的话，提取姿势的步骤也很简单，就是在一定的时间范围之内，按照采样率对动画进行采样。UE5中，有一个专门的类<code>FAssetIndexer</code>用于采样。以下会展示其主要的采样函数。</p>
+<pre><code class="language-cpp">#if WITH_EDITOR
+class FAssetIndexer
+{
+	// ...其它数据定义和函数
+	
+	// 获取指定时间的某个曲线的值
+	POSESEARCH_API bool GetSampleCurveValue(float&amp; OutCurveValue, float SampleTimeOffset, int32 SampleIdx, const FName&amp; CurveName, const FRole&amp; SampleRole);
+
+	// 获取指定时间的某根骨骼SchemaSampleBoneIdx相对于另一根骨骼SchemaOriginBoneIdx的旋转
+	POSESEARCH_API bool GetSampleRotation(FQuat&amp; OutSampleRotation, float SampleTimeOffset, float OriginTimeOffset, int32 SampleIdx, int8 SchemaSampleBoneIdx, int8 SchemaOriginBoneIdx, const FRole&amp; SampleRole, const FRole&amp; OriginRole, EPermutationTimeType PermutationTimeType = EPermutationTimeType::UseSampleTime, int32 SamplingAttributeId = INDEX_NONE);
+
+	// 获取指定时间的某根骨骼SchemaSampleBoneIdx相对于另一根骨骼SchemaOriginBoneIdx的位置
+	POSESEARCH_API bool GetSamplePosition(FVector&amp; OutSamplePosition, float SampleTimeOffset, float OriginTimeOffset, int32 SampleIdx, int8 SchemaSampleBoneIdx, int8 SchemaOriginBoneIdx, const FRole&amp; SampleRole, const FRole&amp; OriginRole, EPermutationTimeType PermutationTimeType = EPermutationTimeType::UseSampleTime, int32 SamplingAttributeId = INDEX_NONE);
+
+	// 获取指定时间的某根骨骼SchemaSampleBoneIdx相对于另一根骨骼SchemaOriginBoneIdx的速度
+	POSESEARCH_API bool GetSampleVelocity(FVector&amp; OutSampleVelocity, float SampleTimeOffset, float OriginTimeOffset, int32 SampleIdx, int8 SchemaSampleBoneIdx, int8 SchemaOriginBoneIdx, const FRole&amp; SampleRole, const FRole&amp; OriginRole, bool bUseCharacterSpaceVelocities = true, EPermutationTimeType PermutationTimeType = EPermutationTimeType::UseSampleTime, int32 SamplingAttributeId = INDEX_NONE);
+}
+#endif
+</code></pre>
+<p>我们以这其中最复杂的采样速度的函数<code>GetSampleVelocity</code>为例:</p>
+<pre><code class="language-cpp">// 内部使用的获取位置的函数
+bool FAssetIndexer::GetSamplePositionInternal(FVector&amp; OutSamplePosition, float SampleTime, float OriginTime, bool&amp; bClamped, int8 SchemaSampleBoneIdx, int8 SchemaOriginBoneIdx, const FRole&amp; SampleRole, const FRole&amp; OriginRole, int32 SamplingAttributeId)
+{
+	using namespace UE::PoseSearch;
+
+	// ... 处理UAnimNotifyState_PoseSearchSamplingAttribute的特殊情况
+
+	bool bUnused;
+	// 获取Root骨骼的Transform
+	const FTransform RootBoneTransform = GetTransform(OriginTime, OriginRole, bUnused, RootSchemaBoneIdx);
+	// 获取Sample骨骼的Transform
+	const FTransform SampleBoneTransform = GetTransform(SampleTime, SampleRole, bClamped, SchemaSampleBoneIdx);
+	if (SchemaOriginBoneIdx == RootSchemaBoneIdx)
+	{
+		// 如果Origin骨骼就是Root骨骼，直接返回相对位置
+		OutSamplePosition = RootBoneTransform.InverseTransformPosition(SampleBoneTransform.GetTranslation());
+		return true;
+	}
+
+	bool bOriginClamped;
+	// 获取Origin骨骼的Transform
+	const FTransform OriginBoneTransform = GetTransform(OriginTime, OriginRole, bOriginClamped, SchemaOriginBoneIdx);
+	bClamped |= bOriginClamped;
+	// 计算相对位置
+	const FVector DeltaBoneTranslation = SampleBoneTransform.GetTranslation() - OriginBoneTransform.GetTranslation();
+	OutSamplePosition = RootBoneTransform.InverseTransformVector(DeltaBoneTranslation);
+	return true;
+}
+
+bool FAssetIndexer::GetSampleVelocity(FVector&amp; OutSampleVelocity, float SampleTimeOffset, float OriginTimeOffset, int32 SampleIdx, int8 SchemaSampleBoneIdx, int8 SchemaOriginBoneIdx, const FRole&amp; SampleRole, const FRole&amp; OriginRole, bool bUseCharacterSpaceVelocities, EPermutationTimeType PermutationTimeType, int32 SamplingAttributeId)
+{
+	float PermutationSampleTimeOffset = 0.f;
+	float PermutationOriginTimeOffset = 0.f;
+	UPoseSearchFeatureChannel::GetPermutationTimeOffsets(PermutationTimeType, CalculatePermutationTimeOffset(), PermutationSampleTimeOffset, PermutationOriginTimeOffset);
+
+	const float Time = CalculateSampleTime(SampleIdx);
+	const float SampleTime = Time + SampleTimeOffset + PermutationSampleTimeOffset;
+	const float OriginTime = Time + OriginTimeOffset + PermutationOriginTimeOffset;
+	
+	// ... 处理UAnimNotifyState_PoseSearchSamplingAttribute的特殊情况
+
+	bool bUnused, bClampedPast;
+	FVector BonePositionPast, BonePositionPresent;
+	// 获取上一次采样时间和当前采样时间的骨骼位置
+	if (GetSamplePositionInternal(BonePositionPast, SampleTime - FiniteDelta, bUseCharacterSpaceVelocities ? OriginTime - FiniteDelta : OriginTime, bClampedPast, SchemaSampleBoneIdx, SchemaOriginBoneIdx, SampleRole, OriginRole, INDEX_NONE) &amp;&amp;
+		GetSamplePositionInternal(BonePositionPresent, SampleTime, OriginTime, bUnused, SchemaSampleBoneIdx, SchemaOriginBoneIdx, SampleRole, OriginRole, INDEX_NONE))
+	{
+		if (!bClampedPast)
+		{
+			// 如果上次采样的位置没有被Clamp，那么直接根据公式 速度=(当前位置-过去位置)/时间差，计算出速度
+			OutSampleVelocity = (BonePositionPresent - BonePositionPast) / FiniteDelta;
+			return true;
+		}
+
+		// 如果上次采样的位置是被Clamp过的，那么补能使用上次的，改为使用下次采样位置
+		FVector BonePositionFuture;
+		if (GetSamplePositionInternal(BonePositionFuture, SampleTime + FiniteDelta, bUseCharacterSpaceVelocities ? OriginTime + FiniteDelta : OriginTime, bUnused, SchemaSampleBoneIdx, SchemaOriginBoneIdx, SampleRole, OriginRole, INDEX_NONE))
+		{
+			// 计算速度
+			OutSampleVelocity = (BonePositionFuture - BonePositionPresent) / FiniteDelta;
+			return true;
+		}
+	}
+
+	OutSampleVelocity = FVector::ZeroVector;
+	return false;
+}
+</code></pre>
+<p>另外，在获取姿势之后，每个通道自身，根据姿势的元数据，可以拿到姿势在Value矩阵中的偏移量，再叠加自身记录的维度偏移量，就能精确将计算出来的数据写入到矩阵之中。</p>
+<p>我们以<code>UPoseSearchFeatureChannel_Position</code>为例，首先我们来看其初始化函数:</p>
+<pre><code class="language-cpp">bool UPoseSearchFeatureChannel_Position::Finalize(UPoseSearchSchema* Schema)
+{
+	using namespace UE::PoseSearch;
+
+	// 记录本通道的数据偏移。注意，由于所有Channel是在一个for循环中调用Finalize函数，而SchemaCardinality在每个函数中都会进行累加，因此可以直接认为当前的SchemaCardinality就是本通道的偏移量
+	ChannelDataOffset = Schema-&gt;SchemaCardinality;
+	// 记录当前通道的总维度数量
+	ChannelCardinality = UE::PoseSearch::FFeatureVectorHelper::GetVectorCardinality(ComponentStripping);
+	// 累加维度。很重要！
+	Schema-&gt;SchemaCardinality += ChannelCardinality;
+
+	SchemaBoneIdx = Schema-&gt;AddBoneReference(Bone, SampleRole, bDefaultWithRootBone);
+	SchemaOriginBoneIdx = Schema-&gt;AddBoneReference(OriginBone, OriginRole, bDefaultWithRootBone);
+	
+	return SchemaBoneIdx != InvalidSchemaBoneIdx &amp;&amp; SchemaOriginBoneIdx != InvalidSchemaBoneIdx;
+}
+</code></pre>
+<p>初始化完成之后，其维度计算逻辑就特别简单了</p>
+<pre><code class="language-cpp">bool UPoseSearchFeatureChannel_Position::IndexAsset(UE::PoseSearch::FAssetIndexer&amp; Indexer) const
+{
+	using namespace UE::PoseSearch;
+
+	FVector BonePosition;
+	// 遍历所有姿势的索引
+	for (int32 SampleIdx = Indexer.GetBeginSampleIdx(); SampleIdx != Indexer.GetEndSampleIdx(); ++SampleIdx)
+	{
+		// 根据姿势索引，就能计算出当前姿势的具体时间
+		// 获取当前姿势的Position
+		if (Indexer.GetSamplePosition(BonePosition, SampleTimeOffset, OriginTimeOffset, SampleIdx, SchemaBoneIdx, SchemaOriginBoneIdx, SampleRole, OriginRole, PermutationTimeType, SamplingAttributeId))
+		{
+			if (bNormalizeDisplacement)
+			{
+				BonePosition = BonePosition.GetClampedToMaxSize(1.f);
+			}
+			// 调用工具函数，将Position写入Values矩阵
+			FFeatureVectorHelper::EncodeVector(Indexer.GetPoseVector(SampleIdx), ChannelDataOffset, BonePosition, ComponentStripping, false);
+		}
+		else
+		{
+			return false;
+		}
+	}
+	return true;
+}
+</code></pre>
+<p>上述工具函数，都会在<code>FAssetIndexer::Process()</code>函数被调用。这个函数也同时负责整个采样和计算多维数据的流程。它会在工作线程调用，支持并行调用来加快采样速度。也就是说，采样、计算多维数据、计算姿势元数据，这些工作都会在<code>FAssetIndexer::Process()</code>中执行。</p>
+<pre><code class="language-cpp">void FAssetIndexer::Process(int32 AssetIdx)
+{
+	// ... 变量初始化
+	
+	// ... 计算PoseMetadata数据
+	for (int32 SampleIdx = GetBeginSampleIdx(); SampleIdx != GetEndSampleIdx(); ++SampleIdx)
+	{
+		const float SampleTime = FMath::Min(CalculateSampleTime(SampleIdx), PlayLength);
+		float CostAddend = SamplingContext.BaseCostBias;
+		bool bBlockTransition = false;
+
+		// 查看是否有影响PoseMetadata数据的AnimNotifyState配置
+		AssetSamplers.ExtractAnimNotifyStates(SampleTime, PreAllocatedNotifyContext, [&amp;bBlockTransition, &amp;CostAddend](const UAnimNotifyState* AnimNotifyState)
+			{
+				if (AnimNotifyState-&gt;GetClass()-&gt;IsChildOf&lt;UAnimNotifyState_PoseSearchBlockTransition&gt;())
+				{
+					bBlockTransition = true;
+				}
+				else if (AnimNotifyState-&gt;GetClass()-&gt;IsChildOf&lt;UAnimNotifyState_PoseSearchModifyCost&gt;())
+				{
+					const UAnimNotifyState_PoseSearchModifyCost* ModifyCostNotifyState = Cast&lt;const UAnimNotifyState_PoseSearchModifyCost&gt;(AnimNotifyState);
+					check(ModifyCostNotifyState);
+					CostAddend = ModifyCostNotifyState-&gt;CostAddend;
+				} 
+				return true;
+			});
+
+		if (AssetSamplers.IsLoopable())/
+		{
+			CostAddend += SamplingContext.LoopingCostBias;
+		}
+
+		// 计算ValueOffset
+		const int32 VectorIdx = GetVectorIdx(SampleIdx);
+		const int32 PoseIdx = StartPoseIdx + VectorIdx;
+		const int32 ValueOffset = PoseIdx * Schema.SchemaCardinality;
+		check(ValueOffset &gt;= 0 &amp;&amp; AssetIdx &gt;= 0);
+		
+		PoseMetadata[VectorIdx] = FPoseMetadata(ValueOffset, AssetIdx, bBlockTransition, CostAddend);
+	}
+
+	// 计算所有姿势的多维数据
+	if (Schema.SchemaCardinality &gt; 0)
+	{
+		for (const TObjectPtr&lt;UPoseSearchFeatureChannel&gt;&amp; ChannelPtr : Schema.GetChannels())
+		{
+			if (!ChannelPtr-&gt;IndexAsset(*this))
+			{
+				bProcessFailed = true;
+				break;
+			}
+		}
+	}
+
+	// ...
+}
+</code></pre>
+<h3 id="不同维度权重归一化">不同维度权重归一化</h3>
+<p>在上面的步骤中，我们已经提取出了所有姿势在各个维度的数据。理论上，动作匹配就是计算当前姿势在各个维度上的数据，然后从所有姿势的数据中寻找一个最匹配的。但是，不同维度的数据意义不同，有的是距离，有的是朝向，有的是归一化的朝向。如何去比较不同姿势的差异性呢？</p>
+<p>如果数据只有三个维度，那么我们会很自然想到计算其在三维空间上的欧氏距离。这也是最简单的方案。欧氏距离本身也可以扩展到高维空间。但是，不同维度的数据意义不同，直接用欧氏距离，无法准确表示不同维度的数据意义。总不可能维度A相差了30度，和维度B相差了30cm，他们的权重是相同的吧？</p>
+<p>另外，这些数据我们都会直接放进矩阵中进行计算。我们知道，矩阵运算非常高效，但是是纯数学的，对于所有矩阵中的数据一视同仁，不会认为不同维度的数据有不同的处理逻辑。那么，不同维度的数据究竟是否可以直接放在一起进行比较呢？</p>
+<p>为了方便大家理解，我举个具体一点的例子。如果我们需要实现攀爬功能，需要通过动作匹配选取攀爬动作。我们设定了两个维度，一个是当前角色距离攀爬点的距离，整个动作涵盖了距离攀爬点从0m到5m之间的整个片段，所有姿势的均值是2.5m，另一个是左脚和右脚之间的距离，整体在0.2m到1.2m之间，所有姿势的均值是0.5m。某个时刻，当前角色距离攀爬点是1.5m，而左右脚间距是1m。那是否能说明当前角色距离攀爬点的距离的影响一定比左右脚之间的距离的影响要更大？</p>
+<p>答案肯定是否定的。左右脚的距离是1m的时候，已经是相当大间距了。而距离攀爬点是1.5m，甚至可以认为距离攀爬点已经很近了。这种情况，肯定左右脚间距的影响比攀爬点距离更大才对。</p>
+<p>基于此，为了让不同维度的数据有一个相对公平的比较权重，<strong>我们需要计算一个所有维度的归一化权重，这样才能不保证不同维度的数据对于最后结果的影响的权重是公平的</strong>。</p>
+<p>UE5采样的方案也特别简单，就是归一化。既然不同维度有不同的含义，那我直接统计出每个维度最小值和最大值之间的范围，就能知道归一化之后该维度数据的归一化权重。在最终计算时，将姿势数据乘以归一化权重矩阵，即可得到加权维度数据矩阵。</p>
+<p>其公式为：</p>
+<p><img src="media/934b76232fd1e791e89e.webp" width="366" height="81" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>UE5在计算距离时，使用平均绝对偏差（mean absolute deviation）来代替标准差（standard deviation）</strong>，因为标准差有平方操作，会放大异常值的影响。</p>
+<p>其计算偏差的核心函数在<code>FMeanDeviationCalculator::CalculateEntriesMeanDeviation()</code>函数中，会计算单个Channel的所有通道的平均绝对偏差。</p>
+<pre><code class="language-cpp">static float CalculateEntriesMeanDeviation(const FEntries&amp; Entries, TConstArrayView&lt;FSearchIndexBase&gt; SearchIndexBases, TConstArrayView&lt;const UPoseSearchSchema*&gt; Schemas)
+{
+	// 注意，这个函数使用平均绝对距离(mean absolute deviation)来代替标准差(standard deviation)，因为标准差会放大异常值的影响
+	
+	// ... 变量初始化
+
+	// 计算样本数量
+	int32 TotalNumValuesVectors = 0;
+	for (int32 EntryIdx = 0; EntryIdx &lt; EntriesNum; ++EntryIdx)
+	{
+		const FEntry&amp; Entry = Entries[EntryIdx];
+		check(Cardinality == Entry.Channel-&gt;GetChannelCardinality());
+
+		const int32 DataSetIdx = Entry.SchemaIndex;
+		const UPoseSearchSchema* Schema = Schemas[DataSetIdx];
+		const FSearchIndexBase&amp; SearchIndexBase = SearchIndexBases[DataSetIdx];
+
+		// 内部逻辑是Values.Num / Cardinality，即统计每个维度上的样本数量
+		TotalNumValuesVectors += SearchIndexBase.GetNumValuesVectors(Schema-&gt;SchemaCardinality);
+	}
+
+	// 接下来构造中心化矩阵。中心化矩阵行表示样本，列表示当前Channel的多个维度，例如一个向量有X/Y/Z三个维度
+	int32 AccumulatedNumValuesVectors = 0;
+	RowMajorMatrix CenteredSubPoseMatrix(TotalNumValuesVectors, Cardinality);
+	for (int32 EntryIdx = 0; EntryIdx &lt; EntriesNum; ++EntryIdx)
+	{
+		const FEntry&amp; Entry = Entries[EntryIdx];
+		const int32 DataSetIdx = Entry.SchemaIndex;
+
+		const UPoseSearchSchema* Schema = Schemas[DataSetIdx];
+		const FSearchIndexBase&amp; SearchIndexBase = SearchIndexBases[DataSetIdx];
+
+		// 得到样本数量
+		const int32 NumValuesVectors = SearchIndexBase.GetNumValuesVectors(Schema-&gt;SchemaCardinality);
+
+		// 构造Eigen库需要的原始矩阵对象，得到一个 NumValuesVectors * 当前Schema NumDimensions 的矩阵
+		RowMajorMatrixMapConst PoseMatrixSourceMap(SearchIndexBase.Values.GetData(), NumValuesVectors, Schema-&gt;SchemaCardinality);
+
+		// 拷贝通道矩阵，得到一个 NumValuesVectors * 当前Channel NumDimensions 的矩阵
+		CenteredSubPoseMatrix.block(AccumulatedNumValuesVectors, 0, NumValuesVectors, Cardinality) = PoseMatrixSourceMap.block(0, Entry.Channel-&gt;GetChannelDataOffset(), NumValuesVectors, Cardinality);
+		AccumulatedNumValuesVectors += NumValuesVectors;
+	}
+
+	// 计算当前Channel矩阵每一个维度的平均值
+	RowMajorVector SampleMean = CenteredSubPoseMatrix.colwise().mean();
+	// 中心化，将所有数据减去均值
+	CenteredSubPoseMatrix = CenteredSubPoseMatrix.rowwise() - SampleMean;
+
+	// 中心化之后，可以直接用距离原点的欧氏距离来表示原始样本距离平均值的距离
+	// 这里我们分别计算每个样本的欧氏距离，最后取平均值，作为平均绝对偏差
+	const float FeatureMeanDeviation = CenteredSubPoseMatrix.rowwise().norm().mean();
+
+	return FeatureMeanDeviation;
+}
+</code></pre>
+<p>上面的代码中我们得到了单个Channel的平均绝对偏差，接下来只需要遍历所有Channel，依次调用即可。这段代码<code>FMeanDeviationCalculator::Calculate()</code>中，也只是遍历维度调用而已。</p>
+<pre><code class="language-cpp">static TArray&lt;float&gt; Calculate(TConstArrayView&lt;FSearchIndexBase&gt; SearchIndexBases, TConstArrayView&lt;const UPoseSearchSchema*&gt; Schemas)
+{
+	// 注意，这个函数使用平均绝对距离(mean absolute deviation)来代替标准差(standard deviation)，因为标准差会放大异常值的影响
+
+	// ... 变量初始化
+
+	const EPoseSearchDataPreprocessor DataPreprocessor = ThisSchema-&gt;DataPreprocessor;
+	if (SearchIndexBases[ThisSchemaIndex].GetNumPoses() &gt; 0 &amp;&amp; (DataPreprocessor != EPoseSearchDataPreprocessor::None))
+	{
+		FEntriesGroup EntriesGroup;
+
+		// 分析Schema，填充不同维度的数据到EntriesGroup中
+		AnalyzeSchemas(Schemas, EntriesGroup);
+
+		for (const FEntries&amp; Entries : EntriesGroup)
+		{
+			for (const FEntry&amp; Entry : Entries)
+			{
+				if (Entry.Channel-&gt;GetChannelCardinality() &gt; 0 &amp;&amp; Entry.SchemaIndex == ThisSchemaIndex)
+				{
+					// 计算出单一向量的平均绝对偏差
+					const float FeatureMeanDeviation = CalculateEntriesMeanDeviation(Entries, SearchIndexBases, Schemas);
+
+					// 将计算出来的偏差填入到MeanDeviationMap矩阵该向量的所有维度。不过如果偏差太小，由于最后偏差是作为分母的除法，为了避免过于放大权重，会忽略当前维度，将其设为1
+					MeanDeviationsMap.segment(Entry.Channel-&gt;GetChannelDataOffset(), Entry.Channel-&gt;GetChannelCardinality()).setConstant(FeatureMeanDeviation &gt; MinFeatureMeanDeviation ? FeatureMeanDeviation : 1.f);
+				}
+			}
+		}
+	}
+
+	return MeanDeviations;
+}
+</code></pre>
+<p>平均偏差矩阵会传递给<code>PreprocessSearchIndexWeights()</code>函数，用于计算相对权重。最终计算完成的相对权重会记录在<code>FSearchIndex::WeightsSqrt</code>中。</p>
+<p>注意，这里存储的值是权重开方之后的值<code>WeightsSqrt</code>，而不是直接存储权重。这是因为计算差异时，数学上的差异定义应该是：</p>
+<p><img src="media/e582c0dd646e9d2dc6ed.webp" width="465" height="62" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>不过工程上，(VA-VB)可能是一个比较大的向量，直接平方再与权重相乘，可能会导致精度损失。因此，UE5这里使用了另一个公式来代替</p>
+<p><img src="media/a8fb1e9a0da228ba7514.webp" width="474" height="70" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>由于是小于1的值，因此也是小于1的值，与(VA-VB)相乘之后，不会放大这个数，能减少精度损失。在这里计算权重时，就预先将其开方进行存储，避免后续再反复开方计算。</p>
+<pre><code class="language-cpp">static void PreprocessSearchIndexWeights(FSearchIndex&amp; SearchIndex, const UPoseSearchSchema* Schema, TConstArrayView&lt;float&gt; Deviation)
+{
+	// ... debug代码
+
+	const int32 NumDimensions = Schema-&gt;SchemaCardinality;
+	SearchIndex.WeightsSqrt.Init(1.f, NumDimensions);
+
+	// 各个Channel填充用户配置的权重。这就类似于马氏距离和加权马氏距离，可以让用户自由配置每个Channel的权重
+	for (const TObjectPtr&lt;UPoseSearchFeatureChannel&gt;&amp; ChannelPtr : Schema-&gt;GetChannels())
+	{
+		ChannelPtr-&gt;FillWeights(SearchIndex.WeightsSqrt);
+	}
+
+	EPoseSearchDataPreprocessor DataPreprocessor = Schema-&gt;DataPreprocessor;
+	if (DataPreprocessor == EPoseSearchDataPreprocessor::Normalize || DataPreprocessor == EPoseSearchDataPreprocessor::NormalizeWithCommonSchema)
+	{
+		// 对用户权重进行归一化
+		RowMajorVectorMap MapWeights(SearchIndex.WeightsSqrt.GetData(), 1, NumDimensions);
+		const float WeightsSum = MapWeights.sum();
+		if (!FMath::IsNearlyZero(WeightsSum))
+		{
+			MapWeights *= (1.f / WeightsSum);
+		}
+	}
+
+	// 将权重开方。
+	// 计算差异时，数学上的差异定义应该是
+	// ((VA - VB).square() * VW).sum()
+	// 不过工程上，(VA-VB)可能是一个比较大的向量，直接平方再与权重相乘，可能会导致精度损失。因此，UE5这里使用了另一个公式来代替
+	// ((VA - VB) * VWSqrt).square().sum()
+	// 由于VW是小于1的值，因此VWSqrt也是小于1的值，与(VA-VB)相乘之后，不会放大这个数，能减少精度损失。这里提前将Weight开方之后存储
+	for (int32 Dimension = 0; Dimension != NumDimensions; ++Dimension)
+	{
+		SearchIndex.WeightsSqrt[Dimension] = FMath::Sqrt(SearchIndex.WeightsSqrt[Dimension]);
+	}
+
+	if (DataPreprocessor != EPoseSearchDataPreprocessor::None)
+	{
+		for (int32 Dimension = 0; Dimension != NumDimensions; ++Dimension)
+		{
+			// the idea here is to pre-multiply the weights by the inverse of the variance (proportional to the square of the deviation) to have a &quot;weighted Mahalanobis&quot; distance
+			// 将归一化的用户权重除以之前计算出来的平均偏差，即得到最终加权之后的每个维度的权重
+			SearchIndex.WeightsSqrt[Dimension] /= Deviation[Dimension];
+		}
+	}
+}
+</code></pre>
+<p>这个权重在后续构建PCAKDTree和计算当前姿势的距离时，都会使用到。</p>
+<h3 id="构建pcakdtree">构建PCAKDTree</h3>
+<p>前面说过，整个动作匹配的实质，是在一个多维矩阵中找到某个数据的最近邻点。而KDTree就是传统数据算法中最常见的处理这种情况的数据结构。网上已经有太多的KDTree的原理介绍，因此我这里也不再多展开。</p>
+<blockquote>
+<p>推荐一个非常短小的视频，非常清晰的展示了KD树的原理：<a href="https://www.bilibili.com/video/BV188tYezEDu">《游戏中的空间划分》四叉树、KD树如何优化游戏性能_哔哩哔哩_bilibili</a>。<br />
+也可以搭配wiki来看：<a href="https://oi-wiki.org/ds/kdt/">K-D Tree - OI Wiki</a>、<a href="https://en.wikipedia.org/wiki/K-d_tree">k-d tree - Wikipedia</a></p>
+</blockquote>
+<p>需要注意的是，网上大多数KDTree的图解或视频，都是用二维数组。但是其实KDTree是支持多维的，其树上的每一层节点都会用其中的一个维度来进行划分，在查询时也只是比较这个维度上的数值大小而已。由于在查询阶段会向上进行回溯进行剪枝，也能保证最终能找到一个最优点。</p>
+<p>但是，在高纬度下，KDTree的性能会急剧下降。可以这么理解，维度越高，单一维度所包含的信息量就越少，导致KDTree的剪枝概率就越低。在超高维度下，KDTree的查询时间复杂度，就会从退化为近似。</p>
+<p>为了解决性能问题，UE5引入了一种常用于统计学的降维技术：PCA（<a href="https://en.wikipedia.org/wiki/Principal_component_analysis">Principal component analysis - Wikipedia</a>）。</p>
+<p>在信号处理中，认为：</p>
+<ul>
+<li>
+<p>一组数据的方差越大，越能保留更多的信息量。</p>
+</li>
+<li>
+<p>不同维度之间的相关性越小，越能保留更多的信息量。</p>
+</li>
+</ul>
+<p>因此，PCA降维的大致原理，就是将原始的N维数据，重新映射到其它维度，并使得方差尽可能大（主成分分析）。最后再保留方差最大的几个维度（主成分），以尽可能保留更多的信息量。</p>
+<blockquote>
+<p>推荐一个视频，非常清晰地展示了PCA是什么以及干了些什么：<a href="https://www.bilibili.com/video/BV1dqikY5EBi/">【官方双语】一个视频带你理解PCA（主成分分析）！_哔哩哔哩_bilibili</a>。</p>
+</blockquote>
+<p>而这个步骤转变为数学思路，就是：</p>
+<ol>
+<li>
+<p>计算原始矩阵的协方差矩阵</p>
+</li>
+<li>
+<p>计算出其特征值和特征向量，理论上N*N的矩阵，可以计算出N个特征值和对应的特征向量</p>
+</li>
+<li>
+<p>保留特征值最大的几个维度</p>
+</li>
+</ol>
+<blockquote>
+<p>本文是源码分析，数学证明不是本文的重点。对于PCA与协方差矩阵的关系有疑问的可以看这篇文章：<a href="https://blog.csdn.net/a10767891/article/details/80288463">PCA 原理：为什么用协方差矩阵_pca协方差矩阵-CSDN博客</a></p>
+</blockquote>
+<p>好了，知道了原理，接下来用代码实现就简单了。UE5的整个PCA降维过程，写在了<code>PreprocessSearchIndexPCAData()</code>函数中。注意，MotionMatching所涉及的所有矩阵相关的运算，UE5都使用了一个高性能数学库插件<code>Eigen</code>来完成。</p>
+<pre><code class="language-cpp">// it calculates Mean, PCAValues, and PCAProjectionMatrix
+static Eigen::ComputationInfo PreprocessSearchIndexPCAData(FSearchIndex&amp; SearchIndex, int32 NumDimensions, int32 NumberOfPrincipalComponents, EPoseSearchMode PoseSearchMode)
+{
+	// ... Debug代码
+
+	// ... 初始化变量
+
+	Eigen::ComputationInfo ComputationInfo = Eigen::Success;
+	if (PoseSearchMode == EPoseSearchMode::PCAKDTree &amp;&amp; NumDimensions &gt; 0 &amp;&amp; NumPoses &gt; 0 &amp;&amp; NumberOfPrincipalComponents &gt; 0)
+	{
+		// ... 初始化矩阵数据
+
+		// 构造一些Eigen数学库所需要的变量，以方便调用Eigen函数来进行计算
+		const RowMajorVectorMapConst MapWeightsSqrt(SearchIndex.WeightsSqrt.GetData(), 1, NumDimensions);
+		const RowMajorMatrixMapConst MapValues(AllValuesWithDuplicateData.GetData(), NumPoses, NumDimensions);
+		// 将原始数据进行加权，得到加权之后的数据
+		const RowMajorMatrix WeightedValues = MapValues.array().rowwise() * MapWeightsSqrt.array();
+		RowMajorMatrixMap MapPCAValues(SearchIndex.PCAValues.GetData(), NumPoses, NumberOfPrincipalComponents);
+
+		// 计算加权之后的数据在每个维度上的平均值
+		RowMajorVectorMap MapMean(SearchIndex.Mean.GetData(), 1, NumDimensions);
+		MapMean = WeightedValues.colwise().mean();
+
+		// 对于加权之后的数据进行去中心化（计算协方差矩阵必备）
+		const RowMajorMatrix CenteredValues = WeightedValues.rowwise() - MapMean;
+
+		// 计算协方差矩阵
+		// formula: https://en.wikipedia.org/wiki/Covariance_matrix#Estimation
+		// details: https://en.wikipedia.org/wiki/Estimation_of_covariance_matrices
+		const ColMajorMatrix CovariantMatrix = (CenteredValues.transpose() * CenteredValues) / float(NumPoses - 1);
+		// 计算协方差矩阵的特征值和特征向量
+		const Eigen::SelfAdjointEigenSolver&lt;ColMajorMatrix&gt; EigenSolver(CovariantMatrix);
+
+		ComputationInfo = EigenSolver.info();
+		if (ComputationInfo == Eigen::Success)
+		{
+			// 提取特征向量
+			const ColMajorMatrix EigenVectors = EigenSolver.eigenvectors().real();
+
+			// ... Debug代码
+
+			// 提取特征值
+			const RowMajorVector EigenValues = EigenSolver.eigenvalues().real();
+			// 对特征值进行排序
+			TArray&lt;int32&gt; Indexer;
+			Indexer.Reserve(NumDimensions);
+			for (int32 DimensionIndex = 0; DimensionIndex &lt; NumDimensions; ++DimensionIndex)
+			{
+				Indexer.Push(DimensionIndex);
+			}
+			Indexer.Sort([&amp;EigenValues](int32 a, int32 b)
+				{
+					return EigenValues[a] &gt; EigenValues[b];
+				});
+
+			// 将特征值最高的几个特征向量填充至PCA降维之后的投影矩阵（PCAProjectionMatrix）中
+			ColMajorMatrixMap PCAProjectionMatrix(SearchIndex.PCAProjectionMatrix.GetData(), NumDimensions, NumberOfPrincipalComponents);
+			float AccumulatedVariance = 0.f;
+			for (int32 PCAComponentIndex = 0; PCAComponentIndex &lt; NumberOfPrincipalComponents; ++PCAComponentIndex)
+			{
+				PCAProjectionMatrix.col(PCAComponentIndex) = EigenVectors.col(Indexer[PCAComponentIndex]);
+				AccumulatedVariance += EigenValues[Indexer[PCAComponentIndex]];
+			}
+
+			// ...
+			// 计算降维之后的解释率。解释率即降维之后的特征值之和占据全部特征值之和的比例，表示低维度降维之后数据展示原始高维度数据的程度
+			const float TotalVariance = EigenValues.sum();
+			SearchIndex.PCAExplainedVariance = TotalVariance &gt; UE_KINDA_SMALL_NUMBER ? AccumulatedVariance / TotalVariance : 0.f;
+			// ...
+
+			// 将去中心化的数据乘以PCA投影矩阵，得到降维之后的PCA矩阵
+			MapPCAValues = CenteredValues * PCAProjectionMatrix;
+
+			// ... Debug代码
+		}
+	}
+
+	return ComputationInfo;
+}
+</code></pre>
+<p>PCA降维之后，剩下的就是建树了。UE5的KDTree也使用了一个第三方库<code>nanoflann</code>作为底层实现，而上层则用了一个结构体<code>FKDTree</code>进行包装。</p>
+<pre><code class="language-cpp">FKDTree::FKDTree(AccessorType Count, AccessorType Dim, const float* Data, AccessorType MaxLeafSize)
+	: DataSource(Count, Dim, Data)
+	, KDTreeImplementation(nullptr)
+{
+#if UE_POSE_SEARCH_USE_NANOFLANN
+	if (Count &gt; 0 &amp;&amp; Dim &gt; 0 &amp;&amp; Data)
+	{
+		// FKDTreeImplementation就是nanoflann库中的KDTree实现
+		KDTreeImplementation = new FKDTreeImplementation(Dim, DataSource, nanoflann::KDTreeSingleIndexAdaptorParams(MaxLeafSize));
+	}
+#endif // UE_POSE_SEARCH_USE_NANOFLANN
+}
+</code></pre>
+<p>而真正建树的逻辑就比较简单了，放在了<code>PreprocessSearchIndexKDTree()</code>函数中。</p>
+<pre><code class="language-cpp">static void PreprocessSearchIndexKDTree(FSearchIndex&amp; SearchIndex, const UPoseSearchDatabase* Database)
+{
+	const int32 NumDimensions = Database-&gt;Schema-&gt;SchemaCardinality;
+	const EPoseSearchMode PoseSearchMode = Database-&gt;PoseSearchMode;
+
+	SearchIndex.KDTree.Reset();
+	if (NumDimensions &gt; 0 &amp;&amp; PoseSearchMode == EPoseSearchMode::PCAKDTree)
+	{
+		const uint32 NumberOfPrincipalComponents = Database-&gt;GetNumberOfPrincipalComponents();
+		const int32 KDTreeMaxLeafSize = Database-&gt;KDTreeMaxLeafSize;
+
+		const int32 NumPCAValuesVectors = SearchIndex.GetNumPCAValuesVectors(NumberOfPrincipalComponents);
+		// 使用降维后的PCA矩阵数据创建KDTree
+		SearchIndex.KDTree.Construct(NumPCAValuesVectors, NumberOfPrincipalComponents, SearchIndex.PCAValues.GetData(), KDTreeMaxLeafSize);
+
+		// ... Debug代码
+	}
+}
+</code></pre>
+<p>完成数据的构建之后，所有离线处理的部分就完成了。所有需要的数据都已经存储在了<code>UPoseSearchDatabase::SearchIndexPrivate</code>变量中。因此，在保存资源时只需要序列化这个变量即可。</p>
+<pre><code class="language-cpp">void UPoseSearchDatabase::Serialize(FArchive&amp; Ar)
+{
+	Super::Serialize(Ar);
+
+	if (!IsTemplate())
+	{
+		const bool bSavingCooked = Ar.IsSaving() &amp;&amp; Ar.IsCooking();
+		const bool bLoadingCooked = Ar.IsLoadingFromCookedPackage();
+		if (bSavingCooked || bLoadingCooked)
+		{
+			// 只序列化了一个结构体，包含了所有MotionMatching需要的数据
+			Ar &lt;&lt; SearchIndexPrivate;
+			UpdateCachedProperties();
+		}
+	}
+}
+</code></pre>
+<h3 id="动作轨迹预测">动作轨迹预测</h3>
+<p>在MotionMatching中，由于并不会像传统状态机方案一样，根据输入的方向来选择动画，而是需要将<strong>动作的趋势</strong>编码到可进行数据匹配的通道中，因此，有两个点特别重要。</p>
+<ol>
+<li>
+<p>需要预测当前的动作轨迹。</p>
+</li>
+<li>
+<p>所有的动作，都需要启用RootMotion。</p>
+</li>
+</ol>
+<p>第二点非常好理解，因为这样才有可能根据未来的动作轨迹来匹配动作。而第一点则是各家动作匹配方案有各自的实现。在UE5中，轨迹数据是一个<code>FTransformTrajectorySample</code>数组，数组中每个元素包含朝向、位置、时间三个数据。</p>
+<pre><code class="language-cpp">USTRUCT(BlueprintType, Category=&quot;Trajectory&quot;)
+struct FTransformTrajectorySample
+{
+	GENERATED_BODY()
+
+	// 朝向
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = &quot;Trajectory&quot;)
+	FQuat Facing = FQuat::Identity;
+
+	// 当位置
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = &quot;Trajectory&quot;)
+	FVector Position = FVector::ZeroVector;
+
+	// 当前姿势的时间
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = &quot;Trajectory&quot;)
+	float TimeInSeconds = 0.f;
+};
+
+USTRUCT(BlueprintType, Category = &quot;Trajectory&quot;)
+struct FTransformTrajectory
+{
+	GENERATED_BODY()
+	
+	// 轨迹样本数组，包含:
+	// 历史样本数据，长度为NumHistorySamples，样本时间&lt;0
+	// 当前样本数据，长度为1，样本时间==0
+	// 未来预测样本数据，长度为NumPredictionSamples，样本时间&gt;0
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = &quot;Trajectory&quot;)
+	TArray&lt;FTransformTrajectorySample&gt; Samples;
+};
+</code></pre>
+<p>从程序角度来看，<strong>轨迹预测的目的就是填充上述数组</strong>。<code>FPoseHistory::GenerateTrajectory()</code>就是一个典型的轨迹预测的逻辑。</p>
+<pre><code class="language-cpp">void FPoseHistory::GenerateTrajectory(const UObject* AnimContext, float DeltaTime, const FPoseSearchTrajectoryData&amp; TrajectoryData, const FPoseSearchTrajectoryData::FSampling&amp; TrajectoryDataSampling)
+{
+	// @todo: Synchronize the FPoseSearchQueryTrajectorySample::AccumulatedSeconds of the generated trajectory with the FPoseHistoryEntry::AccumulatedSeconds of the captured poses
+	FPoseSearchTrajectoryData::FDerived TrajectoryDataDerived;
+	// 从CharacterMovement上更新所需要的数据，例如速度、加速度、摩擦力等
+	if (TrajectoryData.UpdateData(DeltaTime, AnimContext, TrajectoryDataDerived, TrajectoryDataState))
+	{
+		// 初始化轨迹样本数组
+		UPoseSearchTrajectoryLibrary::InitTrajectorySamples(Trajectory, TrajectoryDataDerived.Position, TrajectoryDataDerived.Facing, TrajectoryDataSampling, DeltaTime);
+		// 更新历史数据
+		UPoseSearchTrajectoryLibrary::UpdateHistory_TransformHistory(Trajectory, TrajectoryDataDerived.Position, TrajectoryDataDerived.Velocity, TrajectoryDataSampling, DeltaTime);
+		// 预测未来轨迹
+		UPoseSearchTrajectoryLibrary::UpdatePrediction_SimulateCharacterMovement(Trajectory, TrajectoryData, TrajectoryDataDerived, TrajectoryDataSampling, DeltaTime);
+		
+		// ...
+	}
+}
+</code></pre>
+<p><code>UpdateData()</code>、<code>InitTrajectorySamples()</code>、<code>UpdateHistory_TransformHistory()</code>三个函数的实现都比较简单，我们重点来看<code>UpdatePrediction_SimulateCharacterMovement()</code>这个函数，来看看是如何预测未来轨迹的。</p>
+<p>实际上UE5预测未来轨迹也比较简单。它做了两个假设：<strong>接收到的输入加速度和地面摩擦力不变</strong>，那么我们就可以通过两帧之间的时间，计算出来受摩擦力影响的加速度，进而计算出来下一帧的速度。那再循环迭代，我们就能计算出来未来若干帧之内的速度和位置。</p>
+<p>实际上，这种预测确实是比较简单的，它也提供了更精细的预测配置，可以自己配置加速度和摩擦力的曲线。</p>
+<p>每次计算下一帧的速度的函数是<code>StepCharacterMovementGroundPrediction</code>，综合考虑了地面上运动时的摩擦力和减速度。代码如下：</p>
+<pre><code class="language-cpp">FVector FPoseSearchTrajectoryData::StepCharacterMovementGroundPrediction(
+	float DeltaTime,
+	const FVector&amp; InVelocity,
+	const FVector&amp; InAcceleration,
+	const FDerived&amp; TrajectoryDataDerived) const
+{
+	FVector OutVelocity = InVelocity;
+
+	// 减速逻辑
+	// Braking logic is copied from UCharacterMovementComponent::ApplyVelocityBraking()
+	if (InAcceleration.IsZero())
+	{
+		if (InVelocity.IsZero())
+		{
+			return FVector::ZeroVector;
+		}
+
+		const bool bZeroFriction = (TrajectoryDataDerived.Friction == 0.f);
+		const bool bZeroBraking = (TrajectoryDataDerived.BrakingDeceleration == 0.f);
+
+		// 如果摩擦力和制动力均为0，保持原速度
+		if (bZeroFriction &amp;&amp; bZeroBraking)
+		{
+			return InVelocity;
+		}
+
+		float RemainingTime = DeltaTime;
+		const float MaxTimeStep = FMath::Clamp(TrajectoryDataDerived.BrakingSubStepTime, 1.0f / 75.0f, 1.0f / 20.0f);
+
+		const FVector PrevLinearVelocity = OutVelocity;
+		// 计算减速度（制动方向与速度相反）
+		const FVector RevAccel = (bZeroBraking ? FVector::ZeroVector : (-TrajectoryDataDerived.BrakingDeceleration * OutVelocity.GetSafeNormal()));
+
+		// 通过子步长迭代来求最终速度
+		while (RemainingTime &gt;= UCharacterMovementComponent::MIN_TICK_TIME)
+		{
+			// 计算子步长时间。如果没有摩擦力，减速度恒定，直接一次迭代即可
+			const float dt = ((RemainingTime &gt; MaxTimeStep &amp;&amp; !bZeroFriction) ? FMath::Min(MaxTimeStep, RemainingTime * 0.5f) : RemainingTime);
+			RemainingTime -= dt;
+
+			// 应用摩擦力和制动力：速度变化 = (摩擦力*速度 + 制动力) * 时间。
+			// 这里Friction的单位是1/s，表示每秒速度的变化比例
+			OutVelocity = OutVelocity + ((-TrajectoryDataDerived.Friction) * OutVelocity + RevAccel) * dt;
+
+			// 如果计算出来的速度方向和上一次速度方向相反，认为速度已经归零
+			if ((OutVelocity | PrevLinearVelocity) &lt;= 0.f)
+			{
+				OutVelocity = FVector::ZeroVector;
+				return OutVelocity;
+			}
+		}
+
+		// 当速度低于阈值时，认为速度归零
+		const float VSizeSq = OutVelocity.SizeSquared();
+		if (VSizeSq &lt;= KINDA_SMALL_NUMBER || (!bZeroBraking &amp;&amp; VSizeSq &lt;= FMath::Square(UCharacterMovementComponent::BRAKE_TO_STOP_VELOCITY)))
+		{
+			OutVelocity = FVector::ZeroVector;
+		}
+	}
+	// 加速逻辑
+	// Acceleration logic is copied from  UCharacterMovementComponent::CalcVelocity
+	else
+	{
+		const FVector AccelDir = InAcceleration.GetSafeNormal();
+		const float VelSize = OutVelocity.Size();
+		
+		// 调整速度方向：使当前速度逐渐转向加速度方向（受摩擦力影响）
+		OutVelocity = OutVelocity - (OutVelocity - AccelDir * VelSize) * FMath::Min(DeltaTime * TrajectoryDataDerived.Friction, 1.f);
+
+		// 应用加速度，并限制最大速度
+		OutVelocity += InAcceleration * DeltaTime;
+		OutVelocity = OutVelocity.GetClampedToMaxSize(TrajectoryDataDerived.MaxSpeed);
+	}
+
+	return OutVelocity;
+}
+</code></pre>
+<p>已经能够预测下一帧的速度之后，位置信息也能根据当前位置和速度计算出来。那只需要循环迭代就能预测出未来若干帧的速度和位置（因为假设加速度和摩擦力不变）。核心代码如下:</p>
+<pre><code class="language-cpp">void UPoseSearchTrajectoryLibrary::UpdatePrediction_SimulateCharacterMovement(FTransformTrajectory&amp; Trajectory,
+	const FPoseSearchTrajectoryData&amp; TrajectoryData, const FPoseSearchTrajectoryData::FDerived&amp; TrajectoryDataDerived,
+	const FPoseSearchTrajectoryData::FSampling&amp; TrajectoryDataSampling, float DeltaTime)
+{
+	// 得到当前的位置。允许通过曲线来映射当前的位置
+	FVector CurrentPositionWS = TrajectoryDataDerived.Position;
+	FVector CurrentVelocityWS = RemapVectorMagnitudeWithCurve(TrajectoryDataDerived.Velocity, TrajectoryData.bUseSpeedRemappingCurve, TrajectoryData.SpeedRemappingCurve);
+	FVector CurrentAccelerationWS = RemapVectorMagnitudeWithCurve(TrajectoryDataDerived.Acceleration, TrajectoryData.bUseAccelerationRemappingCurve, TrajectoryData.AccelerationRemappingCurve);
+
+	// 根据BendVelocityTowardsAcceleration配置，来将当前速度方向更快速地向加速度方向改变
+	// Bending CurrentVelocityWS towards CurrentAccelerationWS
+	if (TrajectoryData.BendVelocityTowardsAcceleration &gt; UE_KINDA_SMALL_NUMBER &amp;&amp; !CurrentAccelerationWS.IsNearlyZero())
+	{
+		const float CurrentSpeed = CurrentVelocityWS.Length();
+		// 得到长度与速度相同，方向为加速度方向的新的向量
+		const FVector VelocityWSAlongAcceleration = CurrentAccelerationWS.GetUnsafeNormal() * CurrentSpeed;
+		if (TrajectoryData.BendVelocityTowardsAcceleration &lt; 1.f - UE_KINDA_SMALL_NUMBER)
+		{
+			// 在两个相同长度但是不同方向的向量之间进行Lerp
+			CurrentVelocityWS = FMath::Lerp(CurrentVelocityWS, VelocityWSAlongAcceleration, TrajectoryData.BendVelocityTowardsAcceleration);
+
+			const float NewLength = CurrentVelocityWS.Length();
+			if (NewLength &gt; UE_KINDA_SMALL_NUMBER)
+			{
+				// 将已经改变朝向之后的速度恢复的原始长度
+				CurrentVelocityWS *= CurrentSpeed / NewLength;
+			}
+			else
+			{
+				// @todo: consider setting the CurrentVelocityWS = VelocityWSAlongAcceleration if vel and acc are in opposite directions
+			}
+		}
+		else
+		{
+			CurrentVelocityWS = VelocityWSAlongAcceleration;
+		}
+	}
+
+	// ...变量初始化
+
+	// 开始迭代计算未来轨迹
+	const int32 LastIndex = Trajectory.Samples.Num() - 1;
+	if (NumHistorySamples &lt;= LastIndex)
+	{
+		for (int32 Index = NumHistorySamples; ; ++Index)
+		{
+			Trajectory.Samples[Index].Position = CurrentPositionWS;
+			Trajectory.Samples[Index].Facing = CurrentFacingWS;
+			Trajectory.Samples[Index].TimeInSeconds = AccumulatedSeconds;
+
+			if (Index == LastIndex)
+			{
+				break;
+			}
+
+			// 根据最新的预测速度和间隔时间，计算最新的位置。位置 += 速度 * 时间步长
+			CurrentPositionWS += CurrentVelocityWS * SecondsPerPredictionSample;
+			AccumulatedSeconds += SecondsPerPredictionSample;
+
+			// 如果处于地面，需要考虑地面摩擦力
+			if (TrajectoryDataDerived.bStepGroundPrediction)
+			{
+				CurrentAccelerationWS = RemapVectorMagnitudeWithCurve(ControllerRotationPerStep * CurrentAccelerationWS,
+					TrajectoryData.bUseAccelerationRemappingCurve, TrajectoryData.AccelerationRemappingCurve);
+				// 通过StepCharacterMovementGroundPrediction函数，计算出下一帧的速度
+				const FVector NewVelocityWS = TrajectoryData.StepCharacterMovementGroundPrediction(SecondsPerPredictionSample, CurrentVelocityWS, CurrentAccelerationWS, TrajectoryDataDerived);
+				CurrentVelocityWS = RemapVectorMagnitudeWithCurve(NewVelocityWS, TrajectoryData.bUseSpeedRemappingCurve, TrajectoryData.SpeedRemappingCurve);
+
+				// 应用控制器旋转到角色朝向
+				CurrentFacingWS = ControllerRotationPerStep * CurrentFacingWS;
+				if (TrajectoryDataDerived.bOrientRotationToMovement &amp;&amp; !CurrentAccelerationWS.IsNearlyZero())
+				{
+					// 如果启用了bOrientRotationToMovement，将加速度转换到组件空间，并使用RotateTowardsMovementSpeed来差值，将CurrentFacingWS旋转朝向加速度方向
+					const FVector CurrentAccelerationCS = TrajectoryDataDerived.MeshCompRelativeRotation.RotateVector(CurrentAccelerationWS);
+					CurrentFacingWS = FMath::QInterpConstantTo(CurrentFacingWS, CurrentAccelerationCS.ToOrientationQuat(), SecondsPerPredictionSample, TrajectoryData.RotateTowardsMovementSpeed);
+				}
+			}
+		}
+	}
+}
+</code></pre>
+<p>此时我们基于加速度和地面摩擦力，完成了最基本的轨迹预测。但是还有一个问题，如果角色处于空中，受到重力影响时，怎么办？</p>
+<p>UE5将重力对于轨迹的预测放到了另一个函数<code>HandleTransformTrajectoryWorldCollisions()</code>中。在这个函数中，会假设角色未来的轨迹点都受重力影响，并向下打射线来检测地面，并根据检测到的结果来直接修正轨迹点。但是，目前它并没有加入角色移动方向的碰撞检测，因此还无法很好地处理角色在墙体旁边的轨迹。UE5官方的直播中，也说过会在将来进一步优化表现。由于当前版本的函数也算是临时版本，这里不再贴出代码。</p>
+<p>我们可以通过设置<code>DarwDebugType</code>，并开启绘制Trajectory，来观察其射线检测修正对于轨迹的影响。</p>
+<p><img src="media/32c338f9d4a49dad2f7f.webp" width="1540" height="953" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>轨迹预测完成之后，在后续的动作匹配查询中，就能方便的通过时间来从轨迹信息获取任意时间的位置和速度信息。注意，这个轨迹预测节点是强制性每帧都要运行的！在GASP项目中，会在动画蓝图上每个Tick调用<code>PoseSearchGenerateTrajectory</code>函数。</p>
+<p><img src="media/7a7724d8b6a8cec4839b.webp" width="1300" height="850" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>我们也可以用最简单的方式，直接拖一个<code>PoseHistory</code>节点即可，所有的参数使用默认。</p>
+<p><img src="media/49e621eb6a149a3ac0a5.webp" width="454" height="299" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="动作匹配查询">动作匹配查询</h3>
+<p>UE5会更加鼓励在动作匹配时尽量使用同样的姿势。因此，它提供了一个<code>ContinuingPoseCostBias</code>的属性，允许用户单独对当前姿势的得分进行调整。因此，它会单独计算当前姿势并叠加<code>ContinuingPoseCostBias</code>的得分，再计算在数据库中的最匹配姿势，一起进行比较，选择最佳姿势。</p>
+<p>PoseSearch插件支持在动画蓝图和普通蓝图中调用动作匹配函数。在动画蓝图中是<code>AnimNode_MotionMatching</code>节点，在普通蓝图中则是<code>UPoseSearchLibrary::MotionMatch()</code>函数。蓝图调用的版本允许传入一个数组，可以是PSD数据，也可以是动画序列。例如，GASP项目的翻越逻辑，就是通过Chooser选择了多个动作，然后通过调用<code>MotionMatch</code>函数来进行选择最匹配的动作。这样可以更加精确地对动作逻辑进行控制。</p>
+<p>不管是哪种调用方式，核心函数都是一样。<code>CompareFeatureVectors()</code>函数负责计算两个姿势之间的差异得分，<code>UPoseSearchDatabase::Search()</code>和<code>UPoseSearchDatabase::SearchContinuingPose()</code>这两个函数负责计算出最匹配的姿势。</p>
+<p>外层函数的大概流程是：</p>
+<p><img src="media/114d28b23d5118cf27bd.webp" width="866" height="1110" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>我们先从<code>CompareFeatureVectors</code>这个函数讲起，来看看它是如何计算不同姿势的差异的。</p>
+<pre><code class="language-cpp">template &lt;bool bAlignedAndPadded&gt;
+static FORCEINLINE float CompareFeatureVectors(TConstArrayView&lt;float&gt; A, TConstArrayView&lt;float&gt; B, TConstArrayView&lt;float&gt; WeightsSqrt)
+{
+	// 计算差异时，数学上的差异定义应该是
+	// ((VA - VB).square() * VW).sum()
+	// 不过工程上，(VA-VB)可能是一个比较大的向量，直接平方再与权重相乘，可能会导致精度损失。因此，UE5这里使用了另一个公式来代替
+	// ((VA - VB) * VWSqrt).square().sum()
+	// 由于VW是小于1的值，因此VWSqrt也是小于1的值，与(VA-VB)相乘之后，不会放大这个数，能减少精度损失
+
+	// 注意，这里区分了是否对齐，由外部传入。简单来说，就是如果数组长度是4的倍数，就认为已经对齐
+	if (bAlignedAndPadded)
+	{
+		// 一系列check来检查是否满足对齐条件
+		check(A.Num() == B.Num() &amp;&amp; A.Num() == WeightsSqrt.Num());
+		check(A.Num() % 4 == 0);
+		check(IsAligned(A.GetData(), alignof(VectorRegister4Float)));
+		check(IsAligned(B.GetData(), alignof(VectorRegister4Float)));
+		check(IsAligned(WeightsSqrt.GetData(), alignof(VectorRegister4Float)));
+		check(A.GetData() != B.GetData() &amp;&amp; A.GetData() != WeightsSqrt.GetData());
+
+		const int32 NumVectors = A.Num() / 4;
+
+		const VectorRegister4Float* RESTRICT VA = reinterpret_cast&lt;const VectorRegister4Float*&gt;(A.GetData());
+		const VectorRegister4Float* RESTRICT VB = reinterpret_cast&lt;const VectorRegister4Float*&gt;(B.GetData());
+		// 这里实际上是VWSqrt
+		const VectorRegister4Float* RESTRICT VW = reinterpret_cast&lt;const VectorRegister4Float*&gt;(WeightsSqrt.GetData());
+
+		// 如果对齐，那么使用SIMD指令，可以一条指令计算四条数据
+		VectorRegister4Float PartialCost = VectorZero();
+		for (int32 VectorIdx = 0; VectorIdx &lt; NumVectors; ++VectorIdx, ++VA, ++VB, ++VW)
+		{
+			// VA - VB
+			const VectorRegister4Float Diff = VectorSubtract(*VA, *VB);
+			// (VA - VB) * VWSqrt
+			const VectorRegister4Float WeightedDiff = VectorMultiply(Diff, *VW);
+			// ((VA - VB) * VWSqrt)^2 = (VA - VB)^2 * VW
+			PartialCost = VectorMultiplyAdd(WeightedDiff, WeightedDiff, PartialCost);
+		}
+		
+		// 这下面的代码都是在尽可能高效地通过SIMD指令计算PartialCost的XYZW之和
+		// calculating PartialCost.X + PartialCost.Y + PartialCost.Z + PartialCost.W
+		VectorRegister4Float Swizzle = VectorSwizzle(PartialCost, 1, 0, 3, 2);	// (Y, X, W, Z) of PartialCost
+		PartialCost = VectorAdd(PartialCost, Swizzle);							// (X + Y, Y + X, Z + W, W + Z)
+		Swizzle = VectorSwizzle(PartialCost, 2, 3, 0, 1);						// (Z + W, W + Z, X + Y, Y + X)
+		PartialCost = VectorAdd(PartialCost, Swizzle);							// (X + Y + Z + W, Y + X + W + Z, Z + W + X + Y, W + Z + Y + X)
+		float Cost;
+		VectorStoreFloat1(PartialCost, &amp;Cost);
+
+		return Cost;
+	}
+	else
+	{
+		// 如果没有对齐，那么直接使用Eigen库的矩阵计算
+		check(A.Num() == B.Num() &amp;&amp; A.Num() == WeightsSqrt.Num());
+
+		Eigen::Map&lt;const Eigen::ArrayXf&gt; VA(A.GetData(), A.Num());
+		Eigen::Map&lt;const Eigen::ArrayXf&gt; VB(B.GetData(), B.Num());
+		Eigen::Map&lt;const Eigen::ArrayXf&gt; VW(WeightsSqrt.GetData(), WeightsSqrt.Num());
+
+		return ((VA - VB) * VW).square().sum();
+	}
+}
+</code></pre>
+<p><code>SearchContinuingPose</code>比较简单，主要就是计算当前姿势的得分。我们这里重点来看<code>PCAKDTree</code>模式下<code>Search</code>函数的核心函数<code>SearchPCAKDTree</code>。</p>
+<p>这里需要事先明确的是，UE5的KDTree搜索，做了一个最大搜索次数<code>KNNQueryNumNeighbors</code>的限制。由于KDTree搜索是先向下找到叶子节点，再向上查找并剪枝。大部分情况，能够找到一个最佳的节点，但是极端情况下，可能搜索到了上限之后，依然找不到最佳节点（KDTree的性质决定），因此这里其实并无法保证找到最佳姿势，只是找到一个“近似最佳”的姿势。</p>
+<p>另外，由于使用了第三方库<code>nanoflann</code>的KDTree，内置的距离函数和过滤都与UE5的MotionMatching定义不一致，因此UE5只是通过<code>nanoflann</code>的<code>FindNeighbors()</code>函数找出多个邻居节点，之后还会遍历一遍这些节点，调用<code>EvaluatePoseKernel()</code>函数进行Cost计算和姿势过滤逻辑。</p>
+<pre><code class="language-cpp">UE::PoseSearch::FSearchResult UPoseSearchDatabase::SearchPCAKDTree(UE::PoseSearch::FSearchContext&amp; SearchContext) const
+{
+	// 一系列变量初始化逻辑
+
+	// 先明确一下公式，FinalCost = SearchCost + CostAddend，其中SearchCost一定大于0
+	// 可以通过MinCostAddend来判断是否有必要开启搜索。如果当前Cost比MinCostAddend更小，那么FinalCost也一定比当前Cost更大，就没必要继续搜索了
+	if (!GetSkipSearchIfPossible() || SearchContext.GetCurrentBestTotalCost() &gt; SearchIndex.MinCostAddend)
+	{
+		// ... 变量初始化
+	
+		// 在非Debug模式下，这个DynamicWeightsSqrt就是预先计算好的WeightsSqrt
+		TArrayView&lt;float&gt; DynamicWeightsSqrtBuffer((float*)FMemory_Alloca(NumDimensions * sizeof(float)), NumDimensions);
+		const TConstArrayView&lt;float&gt; DynamicWeightsSqrt = CalculateDynamicWeightsSqrt(DynamicWeightsSqrtBuffer);
+
+		// 这里会计算当前姿势在各个维度上的数据。
+		// 注意，每个通道内部在计算数据时，会视情况使用当前缓存的当帧姿势的数据
+		TConstArrayView&lt;float&gt; QueryValues = SearchContext.GetOrBuildQuery(Schema);
+		check(QueryValues.Num() == NumDimensions);
+
+		// 输出所有可选择的姿势（可能是外部传入的特定动作）。如果为空，那么认为是数据库中的所有姿势
+		FSelectableAssetIdx SelectableAssetIdx;
+		PopulateSelectableAssetIdx(SelectableAssetIdx, SearchContext.GetAssetsToConsider());
+
+		// 输出所有不可选择的姿势，包括三种:
+		// 1. PSD中被禁用的姿势
+		// 2. MotionMatching节点中传入的PoseJumpThresholdTime范围以内的姿势
+		// 3. 在PoseHistory中曾经被当前PSD所选中过的姿势（为了尽量少选择重复的姿势）
+		FNonSelectableIdx NonSelectableIdx;
+		PopulateNonSelectableIdx(NonSelectableIdx, SearchContext, /**...**/);
+
+		// 如果PCAValue需要去重，那么我们在搜索KDTree时不会开启NonSelectable过滤，而是在后续的SearchFilter中再进行过滤。
+		// 如果不需要去重的话，那么我们直接在搜索KDTree时就开启NonSelectable过滤，后续不再进行过滤
+		bool bRunNonSelectableIdxPostKDTree = bArePCAValuesPruned;
+		// ... 变量初始化
+
+		// 将当前姿势数据矩阵与PCA投影矩阵相乘，得到PCA降维之后的PCA数据矩阵
+		TConstArrayView&lt;float&gt; PCAQueryValues = SearchIndex.PCAProject(QueryValues, ProjectedQueryValues);
+		check(PCAQueryValues.Num() == ClampedNumberOfPrincipalComponents);
+
+		// ... 变量初始化
+
+		// 调用KDTree.FindNeighbors，进行多维矩阵的最近邻点搜索。注意，不可选择的姿势的过滤逻辑直接放在了FFilteredKNNMaxHeapResultSet::addPoint函数中
+		if (bRunNonSelectableIdxPostKDTree || NonSelectableIdx.IsEmpty())
+		{
+			FKDTree::FKNNMaxHeapResultSet ResultSet(Results);
+			NumResults = SearchIndex.KDTree.FindNeighbors(ResultSet, PCAQueryValues);
+		}
+		else
+		{
+			FKDTree::FFilteredKNNMaxHeapResultSet ResultSet(Results, NonSelectableIdx);
+			NumResults = SearchIndex.KDTree.FindNeighbors(ResultSet, PCAQueryValues);
+		}
+		// 需要注意的是，由于使用了第三方库`nanoflann`的KDTree，内置的距离函数和过滤都与UE5的MotionMatching定义不一致，
+		// 因此UE5只是通过`nanoflann`的`FindNeighbors()`函数找出多个邻居节点，之后还会遍历一遍这些节点，进行Cost计算和姿势过滤逻辑。
+
+		// ... Debug逻辑
+
+		// 创建SearchFilters对象。
+		// 如果PCAValue需要去重，那么我们在搜索KDTree时并未开启NonSelectable过滤，因此在这里的SearchFilter需要进行过滤
+		// 如果PCAValue不需要去重，那么我们直接在搜索KDTree时已经开启NonSelectable过滤，这里不再进行过滤
+		const FSearchFilters SearchFilters(Schema, bRunNonSelectableIdxPostKDTree ? NonSelectableIdx : TConstArrayView&lt;int32&gt;(), SelectableAssetIdx, false);
+		
+		// 处理KDTree搜索到的结果，计算其Cost
+		if (bArePCAValuesPruned)
+		{
+			// ... 如果开启了PCA数据去重，那么一个数据有可能对应多个姿势，需要单独再遍历PCAValuesVectorToPoseIndexes，去计算原始姿势的Cost。这里略过
+		}
+		else if (SearchIndex.IsValuesEmpty())
+		{
+			// 如果Values数据为空，那么需要重建PoseValuesBuffer，此时不管是否对齐，都强制使用Eigen版本的函数
+			TArrayView&lt;float&gt; ReconstructedPoseValuesBuffer((float*)FMemory_Alloca(NumDimensions * sizeof(float)), NumDimensions);
+			check(IsAligned(ReconstructedPoseValuesBuffer.GetData(), alignof(VectorRegister4Float)));
+			for (int32 ResultIndex = 0; ResultIndex &lt; NumResults; ++ResultIndex)
+			{
+				EvaluatePoseKernel&lt;true, false&gt;(Result, SearchIndex, QueryValues, ReconstructedPoseValuesBuffer, Results[ResultIndex].Index, INDEX_NONE, SearchFilters, ContinuingPoseCostAddend, ContinuingInteractionCostAddend, SearchContext, this, DynamicWeightsSqrt, true, /*...*/);
+			}
+		}
+		// 如果维度是4的倍数，可以使用SIMD版本的函数
+		else if (NumDimensions % 4 == 0)
+		{
+			for (int32 ResultIndex = 0; ResultIndex &lt; NumResults; ++ResultIndex)
+			{
+				EvaluatePoseKernel&lt;false, true&gt;(Result, SearchIndex, QueryValues, TArrayView&lt;float&gt;(), Results[ResultIndex].Index, INDEX_NONE, SearchFilters, ContinuingPoseCostAddend, ContinuingInteractionCostAddend, SearchContext, this, DynamicWeightsSqrt, true, /*...*/);
+			}
+		}
+		// 如果维度不是4的倍数，使用Eigen版本的函数
+		else
+		{
+			for (int32 ResultIndex = 0; ResultIndex &lt; NumResults; ++ResultIndex)
+			{
+				EvaluatePoseKernel&lt;false, false&gt;(Result, SearchIndex, QueryValues, TArrayView&lt;float&gt;(), Results[ResultIndex].Index, INDEX_NONE, SearchFilters, ContinuingPoseCostAddend, ContinuingInteractionCostAddend, SearchContext, this, DynamicWeightsSqrt, true, /*...*/);
+			}
+		}
+	}# 
+		Result.Database = this;
+	}
+
+	check(Result.DebugValidate());
+	return Result;
+}
+</code></pre>
+<p>而<code>EvaluatePoseKernel&lt;bool bReconstructPoseValues, bool bAlignedAndPadded&gt;()</code>函数内部实现很简单，就是计算Cost，如果小于<code>Result.PoseCost</code>，则更新。</p>
+<h3 id="源码的其它">源码的其它</h3>
+<p>至此，我们已经完成了整个MotionMatching所有核心逻辑代码的分析。除此之外，<strong>UE5还有大量大量对于易用性、工作流的优化和开发（笔者认为这才是商业引擎相对于自研方案的核心优势！）</strong>。例如大量的PoseSearchAnimNotify、Debug信息绘制、RewindDebugger的接入、PoseSearchDatabase界面、动画相关的BlendStack功能作为MotionMatching的底层混合机制，甚至包括GameAnimationSample项目的使用范例，等等等等。这部分代码虽然并不是MotionMatching的核心逻辑，但是决定了这套MotionMatching方案是否真正能被各个项目使用，是否可用，好用，易用！</p>
+<p>需要注意的是，UE5官方依然在非常快速地更新<code>PoseSearch</code>插件的代码，为其添加新的逻辑。</p>
+<p>例如，现在依然是实验性的<code>VPTree</code>，其实质也是一颗二叉树（<a href="https://en.wikipedia.org/wiki/Vantage-point_tree">Vantage-point tree - Wikipedia</a>），但是使用距离来代替每一个维度来建树。对比KDTree，高维空间每个维度包含的信息量减少，会让树的查询不那么精确。UE5之前的做法是使用PCA降维，但是PCA降维之后，虽然提升了效率，但是在极端情况下的解释率可能并不高，这种情况查询到的姿势可能并不能最准确地接近原始数据。而VPTree由于使用距离来建树，距离会包含所有维度的信息，因此能更有效进行搜索。在高维空间下，对比KDTree，可以大大优化查找效率，对比PCAKDTree，在极端情况下，可以大大提升查找准确度。唯一需要注意的是每次距离计算的开销。</p>
+<p>再比如，现在依然是实验性的<code>Event</code>查找，使用事件的方式，彻底将MotionMatching从Tick中解放出来，动画师可以在动画上通过AnimNotify配置事件，只有接收到事件，才会进行动作匹配，从本质上优化了性能。</p>
+<p>UE5官方在直播中也承认，依然在不停改进<code>PoseSearch</code>插件的代码。例如轨迹预测目前还无法很好处理轨迹的碰撞信息，在后续也会进行优化。</p>
+<p>同时，这也是UE下一代的动画框架<code>UAF(Unreal Anim Framework)</code>的一部分。代表着全新的动画思路。</p>
+<h2 id="结语">结语</h2>
+<p>本文从源码层面分析了UE5的MotionMatching的实现。从PSD动作集数据的构建、姿势采样、多维数据距离计算，到权重归一化、PCA降维、构建KDTree，再到运行时的动作轨迹预测和动作匹配查询，基本囊括了所有MotionMatching的核心逻辑。</p>
+<p>UE5官方对于MotionMatching的态度，并不是将所有动作一股脑全部丢进一个大而全的PSD中让其自行匹配，而是将其视为提升动作表现的方案，会非常注重动画师的主观意愿。这也从它设置了各种可以影响匹配查找结果的功能可以看出来（例如可以有多种手段来调整动画的CostBias，有多种手段来让某个时间段的动画参与或者不参与匹配等）。其官方的GASP项目，更是先使用Chooser进行了一次PSD分选，选择了合适的PSD或者合适的动作序列（翻越动画）之后再进行动作匹配。</p>
+<p>当然，对于大部分项目来说，UE5的MotionMatching是一项开箱即用的功能，不需要你了解源码即可无缝使用。欢迎看笔者的另一篇文章《[深入分析UE5的动画技术应用 - GameAnimationSample - 腾讯游戏知识库 - KM平台](链接已移除。</p>
+<p>最后再推荐一些笔者在学习MotionMatching中的视频和文章，在笔者学习的过程中非常有帮助。</p>
+<h2 id="httpsprivateinvalid">[](链接已移除</h2>
+<ol>
+<li>
+<p><a href="https://www.fab.com/listings/880e319a-a59e-4ed2-b268-b32dac7fa016">Game Animation Sample | Fab</a>（实践永远是最好的学习资料）</p>
+</li>
+<li>
+<p><a href="https://github.com/EpicGames/UnrealEngine">EpicGames/UnrealEngine: Unreal Engine source code</a>（源码也是最好的学习资料）</p>
+</li>
+<li>
+<p><a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/motion-matching-in-unreal-engine">Motion Matching in Unreal Engine | Unreal Engine 5.6 Documentation | Epic Developer Community</a></p>
+</li>
+<li>
+<p><a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/game-animation-sample-project-in-unreal-engine">Game Animation Sample Project in Unreal Engine | Unreal Engine 5.6 Documentation | Epic Developer Community</a></p>
+</li>
+<li>
+<p><a href="https://www.youtube.com/watch?v=mhVp_cC9MLc">Game Animation Sample Walkthrough | Inside Unreal</a></p>
+</li>
+<li>
+<p><a href="https://www.youtube.com/watch?v=3RlnclPo-3U">Game Animation Sample Project 5.5 Updates | Inside Unreal</a></p>
+</li>
+<li>
+<p><a href="https://www.youtube.com/watch?v=u9Z8CK561_Y">Unreal Engine 5.4: Animation Deep Dive | GDC 2024</a></p>
+</li>
+<li>
+<p><a href="https://www.bilibili.com/video/BV1mQ4y1j7a5/?vd_source=64954c68d3a6e464563f51ce8e4de805">[UFSH2023]虚幻引擎5 Motion Matching实践简介 | 王远明 祖龙娱乐_哔哩哔哩_bilibili</a></p>
+</li>
+<li>
+<p><a href="https://www.bilibili.com/video/BV188tYezEDu">《游戏中的空间划分》四叉树、KD树如何优化游戏性能_哔哩哔哩_bilibili</a></p>
+</li>
+<li>
+<p><a href="https://www.bilibili.com/video/BV1dqikY5EBi/">【官方双语】一个视频带你理解PCA（主成分分析）！_哔哩哔哩_bilibili</a></p>
+</li>
+<li>
+<p><a href="https://blog.csdn.net/a10767891/article/details/80288463">PCA 原理：为什么用协方差矩阵_pca协方差矩阵-CSDN博客</a></p>
+</li>
+</ol>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#引言">引言</a></li>
+<li><a href="#motionmatching是什么">MotionMatching是什么</a></li>
+<li><a href="#与传统动作状态机的对比">与传统动作状态机的对比</a></li>
+<li><a href="#基本步骤">基本步骤</a></li>
+<li><a href="#ue5的实现">UE5的实现</a></li>
+<li><a href="#posesearch基本概念介绍">PoseSearch基本概念介绍</a></li>
+<li><a href="#ue5-motionmatching源码分析">UE5 MotionMatching源码分析</a></li>
+<li><a href="#结语">结语</a></li>
+<li><a href="#httpsprivateinvalid">[](https://private.invalid</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

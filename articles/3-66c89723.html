@@ -1,0 +1,2166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>《崩坏3》拆解——系统分析 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="analysis">游戏拆解</span><h1 lang="zh-CN" class="original">《崩坏3》拆解——系统分析</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="崩坏3系统分析报告">《崩坏3》系统分析报告</h2>
+<h2 id="1-简要结论">1 简要结论</h2>
+<h3 id="11-游戏特点">1.1 游戏特点</h3>
+<p><strong>核心定位：</strong> 3D全视角卡通渲染动作游戏，面向二次元用户群体</p>
+<p><strong>战斗特色：</strong></p>
+<ul>
+<li>基于《猎天使魔女》等经典ACT简化搓招机制，降低操作门槛的同时保留深度</li>
+<li>独特的分支攻击和连招系统，战斗流畅度和打击感强</li>
+<li>多角色切换机制带来战术多样性</li>
+</ul>
+<p><strong>内容特色：</strong></p>
+<ul>
+<li>沉浸式二次元关卡剧情，剧情与人设深度结合</li>
+<li>世界观庞大，涵盖数万年的故事线</li>
+</ul>
+<h3 id="12-付费特点">1.2 付费特点</h3>
+<p><strong>收入特征：</strong></p>
+<ul>
+<li>强版本依赖模式：收入随版本内容和角色强度波动明显</li>
+<li>典型的&quot;版本驱动型&quot;付费设计，新角色/新版本是主要收入增长点</li>
+</ul>
+<p><strong>付费结构：</strong></p>
+<ul>
+<li><strong>卡池体系：</strong> 通过角色+武器+圣痕三大卡池拉收
+<ul>
+<li>扩充补给：角色卡池</li>
+<li>精准补给：装备卡池</li>
+<li>家园补给：新手专属</li>
+</ul>
+</li>
+<li>多卡池设计优化不同需求玩家的付费体验，降低&quot;沉没成本&quot;感知</li>
+</ul>
+<p><strong>新手/回流设计：</strong></p>
+<ul>
+<li>针对新手及回流玩家开设专属商店和礼包</li>
+<li>存在高额付费回报设计（如首充双倍、新手礼包等）</li>
+<li>有效降低新用户付费门槛，提升转化率</li>
+</ul>
+<h3 id="13-细节设计亮点">1.3 细节设计亮点</h3>
+<h4 id="131-战斗系统">1.3.1 战斗系统</h4>
+<p><strong>核心设计理念：</strong> 基于端游ACT简化操作，兼顾打击感和易上手性</p>
+<p><strong>具体实现：</strong></p>
+<p><strong>(1) 战斗节奏设计</strong></p>
+<ul>
+<li>破盾机制：Boss护盾系统，破盾后进入虚弱状态，提供战术窗口</li>
+<li>蓄力分支攻击：连招变体系统，增加操作深度</li>
+<li>极限闪避：精准闪避触发时空断裂，创造反击机会</li>
+<li>QTE系统：角色切换触发特殊技能</li>
+<li>以上机制对伤害和战斗时长产生显著影响，有效提供了良好的战斗节奏和数值反馈</li>
+</ul>
+<p><strong>(2) 视觉表现优化</strong></p>
+<ul>
+<li>大招前摇期间采用慢镜头效果，充分展示女武神动作的炫酷感</li>
+<li>震屏特效配合攻击，提升打击感</li>
+<li>属性攻击的粒子效果增强视觉反馈</li>
+</ul>
+<p><strong>(3) 操作简化设计</strong></p>
+<ul>
+<li>攻击自动对准怪物：简化操作的同时减少动作落空的负反馈</li>
+<li>镜头面向优化：避免传统ACT中视角调整的繁琐操作</li>
+<li>这些设计降低了ACT门槛，吸引更广泛的玩家群体</li>
+</ul>
+<p><strong>(4) 角色协同机制</strong></p>
+<ul>
+<li>衔接技（QTE）和必杀技创造多角色间的职业分工</li>
+<li>形成输出型、辅助型、坦克型等定位差异</li>
+<li>有效促进多角色收集和培养</li>
+</ul>
+<h4 id="132-养成系统">1.3.2 养成系统</h4>
+<p><strong>设计理念：</strong> 适应长线养成机制，多货币/资源适应多PVE玩法验证模式</p>
+<p><strong>(1) 多元产出设计</strong></p>
+<ul>
+<li>多PVE玩法设置多种货币兑换集中性养成材料</li>
+<li>使得玩家体验任一玩法均可获得收益</li>
+<li>避免单一玩法的枯燥感，提供多样化选择</li>
+</ul>
+<p><strong>(2) 长线友好设计</strong></p>
+<ul>
+<li>所有女武神均可晋升至SSS等阶</li>
+<li>提供长线活跃养成出口</li>
+<li>平民玩家友好，非付费玩家也有明确的成长路径</li>
+<li>避免角色&quot;淘汰&quot;造成的资源浪费感</li>
+</ul>
+<h4 id="133-家园系统">1.3.3 家园系统</h4>
+<p><strong>设计定位：</strong> 补充核心玩法，满足厨力（角色喜爱）需求</p>
+<p><strong>(1) 宿舍装修</strong></p>
+<ul>
+<li>一键切换布置功能，剔除模拟经营的复杂放置设计</li>
+<li>更贴合ACT用户求快、便捷装饰的心理</li>
+<li>降低玩法门槛，提升参与率</li>
+</ul>
+<p><strong>(2) 角色互动</strong></p>
+<ul>
+<li>不同女武神放置于同一房间可触发微剧情对话</li>
+<li>提升玩家对角色的情感联结</li>
+<li>满足二次元用户&quot;为爱发电&quot;的核心诉求</li>
+</ul>
+<h4 id="134-社交系统">1.3.4 社交系统</h4>
+<p><strong>设计原则：</strong> 在舰团及好友外提供师徒社交，进一步沉淀用户</p>
+<p><strong>(1) 师徒系统设计</strong></p>
+<ul>
+<li>徒弟成就可为师父提供玩法货币奖励</li>
+<li>有利于高玩用户长线留存</li>
+<li>提升社交粘性</li>
+<li>低强制性设计，符合二次元用户偏好单机体验的习惯</li>
+</ul>
+<h3 id="14-存在的不足">1.4 存在的不足</h3>
+<h4 id="141-新手引导问题">1.4.1 新手引导问题</h4>
+<p><strong>问题描述：</strong></p>
+<ul>
+<li>新手指引强制内容过多，缺乏对付费用户教育</li>
+<li>活动开启节奏相对滞后</li>
+<li>强制性内容影响游戏初期体验</li>
+</ul>
+<p><strong>具体表现：</strong></p>
+<ul>
+<li>未留出足够空窗期，强制点击太多</li>
+<li>教学内容密集，玩家容易产生疲劳感</li>
+<li>缺乏&quot;探索式学习&quot;的设计</li>
+</ul>
+<h4 id="142-养成周期问题">1.4.2 养成周期问题</h4>
+<p><strong>问题描述：</strong></p>
+<ul>
+<li>角色养成周期长，迭代成本高</li>
+<li>新玩家追赶难度大</li>
+</ul>
+<p><strong>具体表现：</strong></p>
+<ul>
+<li>S级以前养成周期过长</li>
+<li>养成材料种类繁多，理解成本高</li>
+<li>后期养成线过深，容易产生疲劳</li>
+</ul>
+<h4 id="143-策略性影响">1.4.3 策略性影响</h4>
+<p><strong>问题描述：</strong></p>
+<ul>
+<li>大部分女武神拥有自身专属毕业武器/圣痕</li>
+<li>削弱了阵容搭配的策略性</li>
+</ul>
+<p><strong>具体表现：</strong></p>
+<ul>
+<li>&quot;最优解&quot;过于明显，减少玩家探索空间</li>
+<li>非毕业装备实用性低，资源利用率不足</li>
+<li>一定程度上限制了build多样性</li>
+</ul>
+<h4 id="144-货币体系问题">1.4.4 货币体系问题</h4>
+<p><strong>问题描述：</strong></p>
+<ul>
+<li>养成货币种类繁杂</li>
+<li>PVE玩法除深渊/记忆战场/万象虚境外，定位不明</li>
+<li>无法进行有效的游戏时长投入决策</li>
+</ul>
+<p><strong>具体表现：</strong></p>
+<ul>
+<li>多种玩法货币兑换资源趋同</li>
+<li>玩家难以判断哪个玩法&quot;性价比&quot;最高</li>
+<li>实质上要求玩家对所有玩法高度参与，增加肝度</li>
+</ul>
+<h3 id="15-改进建议">1.5 改进建议</h3>
+<h4 id="151-优化新手引导">1.5.1 优化新手引导</h4>
+<p><strong>前期新玩家调整：</strong></p>
+<ul>
+<li>酌情将强制性了解内容改为关卡探索性/弱指引性内容</li>
+<li>调整商业化卡池投放和新手活动开设顺序</li>
+<li>通过武器及圣痕强化教学教育用户养成的有用性</li>
+<li>反向促进其进行养成/抽卡活动</li>
+</ul>
+<p><strong>具体措施：</strong></p>
+<ul>
+<li>增加引导间的&quot;空窗期&quot;，让玩家自主探索</li>
+<li>将卡池体验前置，让新手感受抽卡乐趣</li>
+<li>优化奖励投放节奏，提升初期成就感</li>
+</ul>
+<h4 id="152-优化养成周期">1.5.2 优化养成周期</h4>
+<p><strong>中后期留存用户调整：</strong></p>
+<ul>
+<li>调减S级以前养成周期</li>
+<li>将更多养成投入放置于成型后期</li>
+<li>给高玩/长线留存用户追求的同时，吸收潜在留存用户</li>
+</ul>
+<p><strong>具体措施：</strong></p>
+<ul>
+<li>简化前期养成材料需求</li>
+<li>增加后期养成深度和选择性</li>
+<li>提供&quot;追赶机制&quot;给回流玩家</li>
+</ul>
+<h4 id="153-清晰化玩法定位">1.5.3 清晰化玩法定位</h4>
+<p><strong>PVE玩法优化：</strong></p>
+<ul>
+<li>清晰化各PVE玩法定位与产出</li>
+<li>可将开放世界冒险委托改为类MMO跑环任务投放</li>
+<li>提供奖励投放说明</li>
+<li>最终达成给玩家减负的目的</li>
+</ul>
+<p><strong>具体措施：</strong></p>
+<ul>
+<li>明确每个玩法的核心产出和定位</li>
+<li>减少&quot;不得不玩&quot;的强制感</li>
+<li>提供多样化的玩法选择路径</li>
+</ul>
+<hr />
+<h2 id="2-核心游戏体验分析">2 核心游戏体验分析</h2>
+<h3 id="21-核心体验定位">2.1 核心体验定位</h3>
+<p><strong>崩坏3核心游戏体验是基于二次元&quot;为爱发电&quot;诉求，对多角色收集养成及战斗体验的极端强化。</strong></p>
+<p><img src="media/3d84fba971d6962112e1.webp" width="722" height="537" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="22-为爱发电从养成机制及角色包装对厨力进行挖掘">2.2 为爱发电：从养成机制及角色包装对厨力进行挖掘</h3>
+<h4 id="221-养成机制设计">2.2.1 养成机制设计</h4>
+<p><strong>核心理念：</strong> 所有女武神均可晋升至SSS等阶，为&quot;为爱发电&quot;提供可能性</p>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>没有角色&quot;淘汰&quot;机制，玩家对喜爱的角色可以持续投入</li>
+<li>长线养成目标明确，避免因版本更新导致的角色贬值</li>
+<li>满足二次元用户对特定角色的情感需求</li>
+</ul>
+<h4 id="222-世界观构建">2.2.2 世界观构建</h4>
+<p><strong>核心设定：</strong></p>
+<ul>
+<li>以&quot;崩坏天灾&quot;概念出发，构建独特世界观</li>
+<li>介绍律者（崩坏意志的化身）和人类战士（女武神）两大阵营的对抗</li>
+<li>描写数万年间女武神保护人类的战斗史诗</li>
+</ul>
+<p><strong>剧情设计：</strong></p>
+<ul>
+<li>剧情人设成长线明显</li>
+<li>塑造坚韧而可爱的女武神形象</li>
+<li>核心理念：&quot;为世间所有美好而战&quot;</li>
+<li>通过剧情加深玩家对角色的情感联结</li>
+</ul>
+<h4 id="223-角色塑造">2.2.3 角色塑造</h4>
+<p><strong>多维度塑造策略：</strong></p>
+<p><strong>(1) 角色版本化</strong></p>
+<ul>
+<li>单独角色出具不同等阶版本（如琪亚娜·卡斯兰娜有多个形态）</li>
+<li>代表不同阶段人物故事及状态</li>
+<li>一方面节省美术资源（复用基础模型）</li>
+<li>一方面深化女武神形象（展现角色成长）</li>
+</ul>
+<p><strong>(2) 角色包装细节</strong></p>
+<ul>
+<li>声优配音：知名声优配音，增强代入感</li>
+<li>立绘设计：高质量立绘，展示角色魅力</li>
+<li>完整角色档案：背景故事、性格设定、人物关系等</li>
+<li>界面互动：角色界面的触摸反馈、语音等细节</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>多维度塑造形成&quot;立体化&quot;角色形象</li>
+<li>满足玩家对角色的多层面需求</li>
+<li>为&quot;厨力&quot;提供丰富素材</li>
+</ul>
+<h3 id="23-多角色收集养成纵向以女武神为核心深挖养成横向以机制玩法促进多角色收集">2.3 多角色收集养成：纵向以女武神为核心深挖养成，横向以机制玩法促进多角色收集</h3>
+<h4 id="231-纵向养成设计">2.3.1 纵向养成设计</h4>
+<p><strong>核心思路：</strong> 搭建以女武神为中心的集中且坑深的养成线</p>
+<p><strong>具体实现：</strong></p>
+<p><strong>(1) 女武神本养成</strong></p>
+<ul>
+<li>等级提升：基础属性成长</li>
+<li>等阶晋升：B→A→S→SS→SSS，每一阶提供技能强化</li>
+<li>技能升级：主动技能、被动技能、队长技能</li>
+</ul>
+<p><strong>(2) 武器养成</strong></p>
+<ul>
+<li>武器锻造：多品阶武器体系</li>
+<li>武器强化：等级提升</li>
+<li>武器进化：突破上限</li>
+<li>超限武器：后期养成线</li>
+</ul>
+<p><strong>(3) 圣痕养成</strong></p>
+<ul>
+<li>圣痕锻造：多等级圣痕体系</li>
+<li>圣痕强化：属性提升</li>
+<li>词缀培养：属性词条洗炼</li>
+</ul>
+<p><strong>策略性体现：</strong></p>
+<ul>
+<li>武器及圣痕养成提供多样化选择</li>
+<li>圣痕搭配存在策略性（上中下三件套、套装效果等）</li>
+<li>不同组合适配不同战斗场景</li>
+</ul>
+<h4 id="232-横向收集设计">2.3.2 横向收集设计</h4>
+<p><strong>核心思路：</strong> 通过机制设计促进多角色收集</p>
+<p><strong>具体实现：</strong></p>
+<p><strong>(1) 战斗机制驱动</strong></p>
+<ul>
+<li>属性克制：生物、异能、机械三属性循环克制</li>
+<li>技能combo：不同角色技能间的衔接配合</li>
+<li>团队定位：输出型、辅助型、坦克型等定位差异</li>
+</ul>
+<p><strong>(2) 玩法需求驱动</strong></p>
+<ul>
+<li>战斗PVE：深渊天气机制要求不同属性角色</li>
+<li>家园打工：不同女武神有不同特性需求</li>
+<li>多角色练度需求：部分玩法要求多角色参与</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>扩充玩家对角色数量的横向养成乐趣</li>
+<li>避免&quot;一个角色打天下&quot;的单调体验</li>
+<li>促进卡池抽卡和角色收集</li>
+</ul>
+<h3 id="24-pve战斗验证常驻玩法for剧情及基础养成材料收集挑战玩法助力长线验证">2.4 PVE战斗验证：常驻玩法for剧情及基础养成材料收集，挑战玩法助力长线验证</h3>
+<h4 id="241-常驻玩法">2.4.1 常驻玩法</h4>
+<p><strong>定位：</strong> 产出基础养成材料，满足剧情/材料刷本需求</p>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>提供稳定的资源产出渠道</li>
+<li>剧情与战斗结合，增强沉浸感</li>
+<li>适合日常活跃和长线养成</li>
+</ul>
+<h4 id="242-挑战玩法">2.4.2 挑战玩法</h4>
+<p><strong>定位：</strong> 多维度提供PVE验证，满足玩家排行/操作/验证&amp;养成角色需求</p>
+<p><strong>实现形式：</strong></p>
+<ul>
+<li>限时挑战：如深渊赛季制</li>
+<li>Roguelike：如往世乐土</li>
+<li>赛季排行：如记忆战场</li>
+<li>积分累计挑战：如深渊奖杯系统</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>提供长线追求目标</li>
+<li>满足不同类型玩家需求（竞技型、收集型、挑战型）</li>
+<li>为养成成果提供验证舞台</li>
+</ul>
+<hr />
+<h2 id="3-整体系统拆解">3 整体系统拆解</h2>
+<h3 id="31-系统框架及核心循环">3.1 系统框架及核心循环</h3>
+<h4 id="311-框架拆解">3.1.1 框架拆解</h4>
+<p><strong>五大核心系统：</strong></p>
+<ul>
+<li>养成系统：角色、武器、圣痕、人偶等</li>
+<li>家园系统：宿舍、打工、远征等</li>
+<li>战斗系统：核心玩法体验</li>
+<li>PVE系统：各类关卡和挑战玩法</li>
+<li>社交系统：好友、师徒、舰团等</li>
+</ul>
+<h4 id="312-核心循环">3.1.2 核心循环</h4>
+<p><strong>设计目的：</strong> 围绕<strong>战斗+养成+验证</strong>三大模块搭建循环</p>
+<p><strong>循环逻辑：</strong></p>
+<ol>
+<li>活跃支撑长线养成（日常玩法产出资源）</li>
+<li>养成提升角色强度</li>
+<li>角色在PVE玩法中进行验证（挑战玩法）</li>
+<li>验证结果促进进一步养成（获取奖励、发现问题等）</li>
+<li>循环往复</li>
+</ol>
+<p><strong>重点设计：</strong></p>
+<ul>
+<li>重点深化养成系统</li>
+<li>建立以活跃支撑长线养成的机制</li>
+<li>角色在PVE玩法中进行验证的核心循环</li>
+</ul>
+<p><img src="media/f1aa4a6d9fb3a66b6961.webp" width="1090" height="634" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/49a7a5cc704809cb6daa.webp" width="1090" height="1421" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="32-资源流转">3.2 资源流转</h3>
+<h4 id="321-总体评价">3.2.1 总体评价</h4>
+<p><strong>核心特点：</strong></p>
+<ul>
+<li>崩坏3的资源流转层级划分复杂</li>
+<li>主要是为了适应集中坑深的养成线和多维度PVE验证玩法</li>
+<li>建立了丰富的货币兑换体系作中转</li>
+<li>给玩家参与各个玩法都能获取养成收益的体验</li>
+</ul>
+<h4 id="322-活跃付费线">3.2.2 活跃/付费线</h4>
+<p><strong>主活跃线：</strong></p>
+<ul>
+<li>PVE刷关获取女武神碎片</li>
+<li>随玩法进度不断迭代武器/圣痕等养成材料</li>
+<li>通过日常玩法稳定产出资源</li>
+</ul>
+<p><strong>主付费线：</strong></p>
+<ul>
+<li>女武神/武器抽卡</li>
+<li>外显售卖（服装、特效等）</li>
+<li>付费为主要收入来源</li>
+</ul>
+<h4 id="323-长线玩法">3.2.3 长线玩法</h4>
+<p><strong>核心逻辑：</strong></p>
+<ul>
+<li>养成资源主属性放置于女武神/武器本身</li>
+<li>深渊及记忆战场玩法产出与养成材料及货币产出强挂钩</li>
+<li>被明显突出成为长线玩法</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>深渊产出水晶（一级货币），成为核心长线追求</li>
+<li>记忆战场产出多种养成材料，成为周常必玩</li>
+<li>清晰的长线玩法定位，引导玩家养成方向</li>
+</ul>
+<p><img src="media/099a4e689e6ad9903e81.webp" width="1090" height="666" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="33-货币分析">3.3 货币分析</h3>
+<h4 id="331-小结">3.3.1 小结</h4>
+<p><strong>货币体系特点：</strong></p>
+<ul>
+<li>崩坏3货币体系较其他游戏更为复杂</li>
+<li>除常规二级货币体系外，几乎为每种玩法建立专属货币兑换相应养成材料</li>
+</ul>
+<p><strong>设计评价：</strong></p>
+<p><strong>优势：</strong></p>
+<ul>
+<li>多玩法货币设计有利于资源控制</li>
+<li>玩家有玩各类玩法都能获得养成反馈的体验</li>
+</ul>
+<p><strong>劣势：</strong></p>
+<ul>
+<li>除深渊产出水晶以外，货币兑换资源的趋同并不能让玩家有清晰的玩法投入决策</li>
+<li>或者说，该货币体系设计的目的本身即是：通过多货币中转来对应多玩法验证</li>
+</ul>
+<p><strong>设计思路：</strong></p>
+<ul>
+<li>让玩家有玩各类玩法都能获得养成反馈的体验</li>
+<li>但实质上要求玩家对所有玩法高度参与</li>
+</ul>
+<h4 id="332-基础货币">3.3.2 基础货币</h4>
+<h5 id="水晶一级货币">水晶：一级货币</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>主要通过RMB充值获得</li>
+<li>深渊赛季结算奖励</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>卡池抽卡是游戏主要收入来源</li>
+<li>部分商店兑换</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>一级货币，连接付费与游戏内系统</li>
+<li>深渊产出水晶使其成为核心长线追求</li>
+</ul>
+<h5 id="礼包币直充货币">礼包币：直充货币</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>只能通过RMB充值获取</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>女武神服装外显购买</li>
+<li>人偶培养</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>专门用于外显和部分养成</li>
+<li>区分核心付费与外显付费</li>
+</ul>
+<h5 id="金币二级货币">金币：二级货币</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>主要通过PVE玩法获取</li>
+<li>不可用水晶兑换</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>低阶养成材料购买</li>
+<li>升级消耗</li>
+<li>不作主要消耗口</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>基础货币，满足日常消耗</li>
+<li>不可兑换设计避免通胀</li>
+</ul>
+<h4 id="333-玩法货币">3.3.3 玩法货币</h4>
+<h5 id="星石">星石</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>主要通过记忆战场累计积分获取</li>
+<li>委托任务定期结算获取</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>高阶武器/圣痕的锻造进化</li>
+<li>人偶养成</li>
+<li>作为长线货币进行设计</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>长线货币设计，稳定产出</li>
+<li>部分产出挂钩活跃活动，给予玩家长线动力</li>
+<li>覆盖面广泛，囊括了人偶养成</li>
+</ul>
+<h5 id="金徽纪念物">金徽纪念物</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>主要通过深渊/记忆战场/联机小队获取</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>女武神碎片兑换</li>
+<li>锻造及进化材料兑换</li>
+<li>圣痕词缀道具兑换</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>与星石功能趋同</li>
+<li>区别在于该货币挂钩家园神之键武器养成线</li>
+<li>覆盖面较星石窄，但产出更集中</li>
+</ul>
+<h5 id="远古意志远古传承">远古意志/远古传承</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>通过记忆战场产出</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>兑换女武神/人偶材料</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>记忆战场专属货币</li>
+<li>引导玩家参与该玩法</li>
+</ul>
+<h5 id="金花奖章">金花奖章</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>家园玩法产出</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>兑换女武神抽卡券</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>家园系统产出</li>
+<li>提升家园玩法的价值感</li>
+<li>提供非付费抽卡渠道</li>
+</ul>
+<h5 id="锈蚀之徽">锈蚀之徽</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>通过往世乐土玩法获取</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>兑换女武神晋升徽章</li>
+<li>装备进化锻造材料</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>往世乐土专属货币</li>
+<li>引导玩家参与该玩法</li>
+</ul>
+<h5 id="魂蚀玉">魂蚀玉</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>通过小队联机玩法产出</li>
+<li>可通过逆熵·虚数核心进行兑换</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>兑换武器进化材料</li>
+<li>人偶养成材料</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>小队联机专属货币</li>
+<li>引导社交玩法</li>
+</ul>
+<h5 id="督学勋章">督学勋章</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>导师玩法产出</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>兑换超限武器材料</li>
+<li>锻造进化材料</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>产出较少，鼓励但不强制社交</li>
+<li>师徒系统奖励</li>
+</ul>
+<h5 id="游骑兵声望">游骑兵声望</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>舰团玩法产出</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>兑换武器/圣痕材料</li>
+<li>家具</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>覆盖面广，但产出量少</li>
+<li>鼓励但不强制社交</li>
+<li>舰团系统奖励</li>
+</ul>
+<h4 id="334-资源回收型货币">3.3.4 资源回收型货币</h4>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>分解圣痕/武器获取</li>
+<li>抽取满阶女武神获取</li>
+<li>获取共鸣货币/溢余材料</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>兑换相应养成材料</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>有效回收养成资源</li>
+<li>节省肝度</li>
+<li>避免&quot;无用装备&quot;的浪费感</li>
+</ul>
+<h3 id="34-资源分析">3.4 资源分析</h3>
+<h4 id="341-小结">3.4.1 小结</h4>
+<p><strong>设计优势：</strong></p>
+<ul>
+<li>各类资源依照等级及养成练度需求逐级解锁</li>
+<li>使得留存用户逐渐适应玩法循环</li>
+<li>有利于长线驻留</li>
+<li>分解武器/圣痕设计有效回收养成资源，节省肝度</li>
+</ul>
+<p><strong>设计不足：</strong></p>
+<ul>
+<li>总体设计及分类依然较为繁杂</li>
+<li>部分材料在玩家通过相应养成阶段后缺乏实用性</li>
+<li>利用率不足，影响体验</li>
+</ul>
+<h4 id="342-养成资源">3.4.2 养成资源</h4>
+<p><strong>总体设计：</strong></p>
+<ul>
+<li>基础养成资源(升级/强化/低阶锻造)大部分为武器/圣痕公用</li>
+<li>缓解玩家肝度</li>
+<li>中后期资源种类繁杂，产出较为混乱，影响玩家体验</li>
+</ul>
+<h5 id="女武神养成资源">女武神养成资源</h5>
+<h6 id="女武神碎片">女武神碎片</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>抽卡（付费）：主要途径</li>
+<li>玩法货币兑换（活跃）：次要途径</li>
+<li>主线探索（少量）：补充途径</li>
+</ul>
+<p><strong>产出特点：</strong></p>
+<ul>
+<li>通过深渊/记忆战场投放高阶碎片</li>
+<li>引导长线养成</li>
+</ul>
+<p><strong>付费vs肝度：</strong></p>
+<ul>
+<li>在特定女武神卡池出现情况下，付费效益远大于肝</li>
+<li>这是典型的&quot;付费节省时间&quot;设计</li>
+</ul>
+<h6 id="学习芯片">学习芯片</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>主关卡</li>
+<li>材料活动</li>
+<li>金币兑换</li>
+<li>记忆战场&amp;深渊结算</li>
+</ul>
+<p><strong>等级划分：</strong></p>
+<ul>
+<li>分为绿、蓝白、蓝红、紫四个等级</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>给女武神及人偶升级</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>经验材料，通用性强</li>
+<li>多渠道产出降低肝度</li>
+</ul>
+<h5 id="武器养成资源">武器养成资源</h5>
+<p><strong>总体设计：</strong></p>
+<ul>
+<li>通过不同品阶划分</li>
+<li>给每一阶段刷关以数值验证追求</li>
+</ul>
+<h6 id="武器">武器</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>抽卡（付费）</li>
+<li>锻造（活跃）</li>
+<li>主线（低阶产出）</li>
+</ul>
+<p><strong>品阶划分：</strong></p>
+<ul>
+<li>普通武器（蓝/紫）</li>
+<li>真影武器</li>
+<li>悬赏武器</li>
+<li>超限武器</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>每一级武器所需材料存在品阶及种类不同</li>
+<li>超限武器需要消耗低一级的武器+超限材料</li>
+<li>养成坑度深</li>
+</ul>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>武器品阶</th>
+<th>锻造材料</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>普通武器(蓝)</td>
+<td>崩坏碎片</td>
+</tr>
+<tr>
+<td>普通武器(紫)</td>
+<td>逆熵·虚数核心</td>
+</tr>
+<tr>
+<td>真影武器</td>
+<td>崩坏碎片,以太燃素,空幻的晶体(紫/青/赤/灰)</td>
+</tr>
+<tr>
+<td>悬赏武器</td>
+<td>以太燃素,幽晦的晶体(紫/青/赤/灰)</td>
+</tr>
+<tr>
+<td>超限武器</td>
+<td>五星满级武器胚,爱因斯坦环磁机,纳米陶瓷,超导金属氢</td>
+</tr>
+</tbody>
+</table></div><h6 id="崩坏碎片">崩坏碎片</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>主线关卡</li>
+<li>金币商店</li>
+<li>材料副本</li>
+</ul>
+<p><strong>特点：</strong> 活跃产出</p>
+<p><strong>用途：</strong></p>
+<ul>
+<li>打造普通武器or圣痕(蓝)</li>
+<li>真影武器及悬赏武器锻造材料</li>
+</ul>
+<h6 id="以太燃素">以太燃素</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>万象虚境（主要产出玩法）</li>
+<li>小队联机产出</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>真影武器打造</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>引导玩家参与万象虚境玩法</li>
+</ul>
+<h6 id="晶体">晶体</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>万象虚境产出</li>
+</ul>
+<p><strong>品种划分：</strong></p>
+<ul>
+<li>空幻、幽晦、深邃、凝萃四个品种</li>
+<li>每个品种有紫/青/赤/灰四个颜色</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>高阶圣痕及武器的锻造</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>复杂的晶体系统增加养成深度</li>
+<li>万象虚境专属产出</li>
+</ul>
+<h6 id="逆熵虚数核心">逆熵·虚数核心</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>星石兑换</li>
+<li>金徽纪念物货币兑换</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>锻造普通紫武</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>货币中转设计</li>
+<li>提供多渠道获取方式</li>
+</ul>
+<h6 id="爱因斯坦环磁机纳米陶瓷超导金属氢">爱因斯坦环磁机/纳米陶瓷/超导金属氢</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>星石/金花奖章兑换</li>
+<li>战令</li>
+<li>记忆战场/超弦空间/开放世界委托</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>超限武器锻造及进化</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>后期养成线对应资源</li>
+<li>投入部分用于付费</li>
+<li>肝度周期长</li>
+</ul>
+<h5 id="圣痕养成资源">圣痕养成资源</h5>
+<p><strong>总体设计：</strong></p>
+<ul>
+<li>圣痕以活跃产出为主</li>
+<li>词缀刷新及更多层次品阶使得其坑度更高于武器</li>
+</ul>
+<h6 id="圣痕">圣痕</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>锻造（主要）</li>
+<li>补给卡池</li>
+<li>活动商店</li>
+</ul>
+<p><strong>品阶划分：</strong></p>
+<ul>
+<li>普通及G1-4六个等级</li>
+<li>主要靠活跃产出</li>
+</ul>
+<p><strong>升变机制：</strong></p>
+<ul>
+<li>有升变标记的圣痕需要消耗低一级的圣痕+材料</li>
+</ul>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>圣痕品阶</th>
+<th>锻造材料</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>普通圣痕(蓝)</td>
+<td>崩坏碎片</td>
+</tr>
+<tr>
+<td>普通圣痕(紫)</td>
+<td>天命·虚数核心</td>
+</tr>
+<tr>
+<td>G1</td>
+<td>崩坏碎片,以太燃素,天命·虚数核心,空幻的晶体(紫/青/赤/灰)</td>
+</tr>
+<tr>
+<td>G2(含升变)</td>
+<td>空间透镜,以太燃素,幽晦的晶体(紫/青/赤/灰)</td>
+</tr>
+<tr>
+<td>G3(含升变)</td>
+<td>聚能·空间透镜,以太燃素,深邃的晶体(紫/青/赤/灰)</td>
+</tr>
+<tr>
+<td>G4(均为升变)</td>
+<td>G3,聚能·空间透镜,以太燃素,凝萃的晶体(紫/青/赤/灰)</td>
+</tr>
+</tbody>
+</table></div><h6 id="天命虚数核心">天命·虚数核心</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>星石兑换（主要）</li>
+<li>金徽纪念物兑换</li>
+<li>远征探索</li>
+<li>开放世界冒险</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>普通圣痕(紫)及G1阶层的圣痕锻造</li>
+</ul>
+<h6 id="空间透镜">空间透镜</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>星石兑换（主要）</li>
+<li>金徽纪念物兑换</li>
+<li>开放世界冒险委托</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>G2阶层圣痕锻造</li>
+</ul>
+<h6 id="聚能空间透镜">聚能·空间透镜</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>往世乐土玩法（主要）</li>
+<li>圣痕回收货币兑换</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>G3阶层圣痕锻造</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>引导玩家参与往世乐土玩法</li>
+<li>后期养成资源</li>
+</ul>
+<h5 id="武器圣痕养成通用资源">武器/圣痕养成通用资源</h5>
+<h6 id="灵魂结晶">灵魂结晶</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>常驻PVE玩法</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>武器强化/圣痕强化</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>作为共用材料降低肝度与理解成本</li>
+</ul>
+<h6 id="绯樱意志">绯樱意志</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>金币/星石兑换</li>
+<li>家园远征探索</li>
+<li>曜日活动</li>
+</ul>
+<p><strong>种类：</strong></p>
+<ul>
+<li>绯樱意志</li>
+<li>双子绯樱意志</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>圣痕/装备进化</li>
+</ul>
+<h6 id="超小型反应炉相转移镜面">超小型反应炉/相转移镜面</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>多玩法货币兑换</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>高阶圣痕/装备进化</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>后期养成资源</li>
+</ul>
+<h6 id="普通晶体核心">普通晶体核心</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>星石/金徽纪念物/督学勋章兑换</li>
+<li>开放世界冒险委托产出</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>词缀重构</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>圣痕词缀系统资源</li>
+</ul>
+<h6 id="晶体扩容器">晶体扩容器</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>开放世界冒险委托-周结算</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>解锁新晶元槽位</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>周常玩法产出</li>
+</ul>
+<h6 id="晶元数据流">晶元数据流</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>金徽纪念物兑换</li>
+<li>女武神分解货币兑换</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>提升词缀强度</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>后期养成资源</li>
+<li>分解回收渠道</li>
+</ul>
+<h6 id="重构模具">重构模具</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>星石兑换</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>词缀定向方向刷新</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>提供词缀重置功能</li>
+<li>增加养成策略性</li>
+</ul>
+<h5 id="人偶养成资源">人偶养成资源</h5>
+<h6 id="人偶">人偶</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>礼包币付费（主要）</li>
+<li>星石兑换（低阶）</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>投放较为粗暴，多见于商城</li>
+<li>数值增幅作用有限</li>
+<li>属于付费项</li>
+</ul>
+<h6 id="心智魄石">心智魄石</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>星石兑换（主要）</li>
+<li>金徽纪念物兑换</li>
+<li>魂蚀玉兑换</li>
+<li>商城购买</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>天赋技能升级</li>
+<li>点亮人偶天赋树</li>
+</ul>
+<h6 id="高级技能材料">高级技能材料</h6>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>星石兑换（主要）</li>
+<li>金徽纪念物兑换</li>
+<li>金花奖章兑换</li>
+<li>深渊</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>天赋技能升级</li>
+<li>点亮人偶天赋树</li>
+</ul>
+<p><strong>设计评价：</strong></p>
+<ul>
+<li>用于天赋技能解锁与升级</li>
+<li>作用与心智魄石基本一致</li>
+<li>但产出玩法不同</li>
+<li>给玩家造成体验负担（材料种类过多）</li>
+</ul>
+<h4 id="343-消耗道具">3.4.3 消耗道具</h4>
+<h5 id="体力">体力</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>家园产出</li>
+<li>付费获取</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>通过体力制约挑战次数及肝度</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>核心资源控制机制</li>
+<li>平衡游戏时长</li>
+</ul>
+<h5 id="复活针">复活针</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>商店一级货币购买</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>局内战斗复活女武神</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>付费点设计</li>
+<li>容错机制</li>
+</ul>
+<h5 id="时序通行证">时序通行证</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>多玩法货币兑换</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>万象虚境结算开箱</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>玩法次数控制</li>
+<li>引导多玩法参与</li>
+</ul>
+<h5 id="虚境挑战书">虚境挑战书</h5>
+<p><strong>获取途径：</strong></p>
+<ul>
+<li>每日刷新</li>
+<li>无法通过付费/活跃增加挑战次数</li>
+</ul>
+<p><strong>用途：</strong></p>
+<ul>
+<li>参与万象虚境刷关玩法</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>每日次数限制</li>
+<li>控制肝度</li>
+</ul>
+<hr />
+<h2 id="4-玩法系统分析">4 玩法系统分析</h2>
+<h3 id="41-pve玩法">4.1 PVE玩法</h3>
+<h4 id="411-小结">4.1.1 小结</h4>
+<p><strong>玩法分类：</strong></p>
+<ul>
+<li>崩坏3的PVE玩法分为常驻剧情刷关类及挑战玩法类</li>
+<li>主要for养成的多重验证</li>
+</ul>
+<p><strong>长线验证：</strong></p>
+<ul>
+<li>长线以产出钻石(用于抽卡)的深渊作为验证玩法</li>
+<li>日常通过记忆战场/万象虚境/开放世界委托冒险等PVE内容获取养成材料</li>
+</ul>
+<p><strong>设计优势：</strong></p>
+<ul>
+<li>剧情与PVE常驻刷本具有强结合关系</li>
+<li>较好融入世界观及角色人设体验</li>
+<li>深渊等平台期玩法以赛季/排行形式提供长线需求</li>
+<li>与内容型长线打法相适配</li>
+</ul>
+<p><strong>设计不足：</strong></p>
+<ul>
+<li>多玩法货币设计给到玩家多种玩法选择的同时实质上增加了肝度</li>
+<li>需求玩家对所有玩法的高度参与</li>
+<li>玩法定位不够清晰</li>
+</ul>
+<h4 id="412-常驻玩法">4.1.2 常驻玩法</h4>
+<h5 id="主线关卡">主线关卡</h5>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>作为基础体验内容使玩家代入剧情</li>
+<li>体验玩法模式及战斗</li>
+</ul>
+<p><strong>消耗：</strong> 体力</p>
+<p><strong>产出：</strong></p>
+<ul>
+<li>货币</li>
+<li>低阶装备圣痕</li>
+<li>少量进化材料</li>
+<li>养成材料</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>以九个关卡为一章剧情</li>
+<li>每个关卡存在星级评分</li>
+<li>每2-3个关卡结算一次满星奖励</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>剧情驱动，沉浸感强</li>
+<li>星级评分提供追求目标</li>
+<li>分段奖励投放优化体验节奏</li>
+</ul>
+<h5 id="编年史">编年史</h5>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>为玩家成长提供短期分阶段女武神追求目标</li>
+<li>塑造单个女武神形象，补充世界观</li>
+</ul>
+<p><strong>消耗：</strong> 体力</p>
+<p><strong>产出：</strong></p>
+<ul>
+<li>A级女武神碎片</li>
+<li>普通圣痕</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>分为七章</li>
+<li>以单人剧情PVE为主要内容</li>
+<li>局内仅能使用系统提供女武神</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>角色故事深化</li>
+<li>提供明确的短期目标</li>
+<li>降低新手获取A角色的门槛</li>
+</ul>
+<h5 id="材料活动">材料活动</h5>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>通过尽量不重复的挑战条件及时间规则设置</li>
+<li>给玩家更具新鲜感的刷材料体验</li>
+<li>同时带来有效产出收益</li>
+</ul>
+<p><strong>消耗：</strong> 体力</p>
+<p><strong>产出：</strong></p>
+<ul>
+<li>装备强化/进化/人偶材料</li>
+<li>金徽纪念物</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>产出基础养成材料及装备进化材料</li>
+<li>体力控制总产出</li>
+</ul>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>材料副本</th>
+<th>玩法内容</th>
+<th>参与时间</th>
+<th>产出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>曜日材料</td>
+<td>每日刷新不同小玩法，通关产出进化材料</td>
+<td>1次/日</td>
+<td>装备进化材料(绯樱意志/超限武器)</td>
+</tr>
+<tr>
+<td>时空工厂</td>
+<td>刷怪PVE,按评分结算货币奖励</td>
+<td>20次/周</td>
+<td>金徽纪念物</td>
+</tr>
+<tr>
+<td>装备小队</td>
+<td>小怪PVE,1min内达成50连击和1闪避</td>
+<td>周一/三/五/六</td>
+<td>装备经验材料</td>
+</tr>
+<tr>
+<td>漂流迷界</td>
+<td>刷怪PVE,刷新一只Boss进行挑战</td>
+<td>周二/四/日</td>
+<td>女武神/人偶升级经验材料</td>
+</tr>
+</tbody>
+</table></div><p><strong>设计意义：</strong></p>
+<ul>
+<li>多样化玩法避免枯燥</li>
+<li>周常/日常设计控制节奏</li>
+<li>提供稳定的养成材料产出</li>
+</ul>
+<h5 id="远征探索">远征探索</h5>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>提供女武神晋升产出</li>
+<li>挂机功能减少一定肝度</li>
+</ul>
+<p><strong>消耗：</strong> 体力</p>
+<p><strong>产出：</strong> 女武神碎片</p>
+<p><strong>特点：</strong></p>
+<ul>
+<li>提供已拥有女武神单人关卡</li>
+<li>产出对应碎片</li>
+<li>三星探索后开启派遣挂机功能</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>挂机设计减负</li>
+<li>提供碎片稳定产出渠道</li>
+<li>降低肝度</li>
+</ul>
+<h5 id="小队联机全名神之键小队联机">小队联机（全名：神之键小队联机）</h5>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>沉淀社交</li>
+<li>增加多角色养成需求</li>
+<li>为女武神全队属性加成提供落地验证玩法</li>
+<li>提供炫耀/展示空间</li>
+</ul>
+<p><strong>消耗：</strong></p>
+<ul>
+<li>通关次数</li>
+<li>时空构造体</li>
+</ul>
+<p><strong>产出：</strong></p>
+<ul>
+<li>装备经验材料</li>
+<li>魂蚀玉</li>
+<li>神之键进化材料</li>
+<li>神之键武器</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>以60级/80级为划分将关卡分为三档难度</li>
+<li>多人组队实时联机挑战PVE副本</li>
+<li>关卡共两轮，每轮三个关卡</li>
+<li>每轮出战女武神/武器/圣痕不可重复使用</li>
+<li>关卡全通关获取神之键武器</li>
+<li>神之键武器对联机关卡具有全队属性加成</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>促进多角色养成</li>
+<li>社交玩法</li>
+<li>独特的装备机制增加策略性</li>
+<li>全队属性加成设计鼓励参与</li>
+</ul>
+<h5 id="开放世界-冒险委托">开放世界-冒险委托</h5>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>提供刷关以外额外乐趣点</li>
+<li>主要为剧情厨力服务</li>
+<li>为肝度玩家提供有力产出渠道</li>
+</ul>
+<p><strong>消耗：</strong></p>
+<ul>
+<li>每周限时刷新5个委托任务</li>
+<li>消耗体力</li>
+</ul>
+<p><strong>产出：</strong></p>
+<ul>
+<li>角色碎片</li>
+<li>技能材料</li>
+<li>水晶</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>进入建模场景开始MMO式跑环及打怪任务</li>
+<li>包括剧情任务/冒险委托/强敌/采集搜集/精英怪物/隐藏事件等玩法</li>
+<li>完成剧情模式后解锁关卡地图内日常冒险委托任务</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>MMO式设计提供新鲜感</li>
+<li>剧情深化</li>
+<li>厨力满足</li>
+<li>提供额外产出渠道</li>
+</ul>
+<h4 id="413-挑战玩法">4.1.3 挑战玩法</h4>
+<h5 id="深渊">深渊</h5>
+<p><strong>设计目的：</strong></p>
+<p><strong>(1) 提供长线玩法</strong></p>
+<ul>
+<li>以赛季排名结算钻石方式激励抽卡行为</li>
+<li>深渊产出水晶，成为核心长线追求</li>
+</ul>
+<p><strong>(2) 以天气机制促进多角色追求</strong></p>
+<ul>
+<li>每期副本有独立天气环境</li>
+<li>不同天气对女武神加成不同</li>
+<li>促进多角色收集</li>
+</ul>
+<p><strong>(3) 以玩家等级/层数难度区分控制养成奖励投放</strong></p>
+<ul>
+<li>按照玩家等级划分三个大区</li>
+<li>每个区按照层数难度划分三层</li>
+<li>不同层级奖励不同</li>
+</ul>
+<p><strong>消耗：</strong> 无消耗</p>
+<p><strong>产出：</strong></p>
+<ul>
+<li>水晶（核心产出）</li>
+<li>金币</li>
+<li>金徽纪念物</li>
+<li>高级技能材料</li>
+<li>远古意志</li>
+</ul>
+<p><strong>特点：</strong></p>
+<p><strong>(1) 赛季制设计</strong></p>
+<ul>
+<li>每两个版本为一个周期</li>
+<li>赛季制PVE排行结算</li>
+<li>分为普通关卡和Boss层关卡</li>
+<li>成功挑战关卡后进入下一层</li>
+<li>最终层产出丰厚奖励</li>
+</ul>
+<p><strong>(2) 分层设计</strong></p>
+<ul>
+<li>副本整体按照玩家等级划分三个大区</li>
+<li>每个区按照层数难度划分为三层：原罪/苦痛/红莲</li>
+<li>通关一定目标层级后在下赛季可以保级</li>
+</ul>
+<p><strong>(3) 天气机制</strong></p>
+<ul>
+<li>每期副本有独立天气环境</li>
+<li>不同天气对女武神加成不同</li>
+<li>根据挑战情况对同段位玩家的分组进行动态调整</li>
+</ul>
+<p><strong>(4) 玩法形式</strong></p>
+<ul>
+<li>单人五分钟限时PVE</li>
+<li>小组内算积分决定结算后的奖杯数量</li>
+<li>奖杯数量晋升段位</li>
+<li>每个段位奖励不同</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>核心长线玩法</li>
+<li>产出水晶激励抽卡</li>
+<li>天气机制促进多角色收集</li>
+<li>赛季制提供长线追求</li>
+<li>保级机制降低挫败感</li>
+</ul>
+<h5 id="记忆战场">记忆战场</h5>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>满足长线玩法及多角色养成需求</li>
+<li>与深渊赛季制不同，以周及积分累计为结算方式</li>
+<li>能够提供更多短期活跃可能性</li>
+</ul>
+<p><strong>消耗：</strong> 每日4次挑战次数</p>
+<p><strong>产出：</strong></p>
+<ul>
+<li>远古意志</li>
+<li>星石</li>
+<li>女武神碎片</li>
+<li>金徽纪念物</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>以周为单位刷Boss积分并进行排行</li>
+<li>同期两个Boss的参战女武神/武器/圣痕不能重复</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>周常玩法，节奏较快</li>
+<li>促进多角色养成</li>
+<li>Boss排行满足竞技需求</li>
+<li>积分累计提供持续追求</li>
+</ul>
+<h5 id="往世乐土">往世乐土</h5>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>提供随机build乐趣</li>
+<li>多角色试用刺激养成需求</li>
+</ul>
+<p><strong>消耗：</strong> 每周9次挑战次数</p>
+<p><strong>产出：</strong></p>
+<ul>
+<li>女武神进化徽章</li>
+<li>装备兑换材料</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>分为剧情/简单/困难三种Rougelike爬塔模式</li>
+<li>局内可使用同一角色不同形态（即同一名称下所有S/A/B级女武神）</li>
+<li>每收集齐同一来源的三个Rougelike效果，可以选择解锁更高阶技能效果</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>Roguelike设计提供新鲜感</li>
+<li>随机build增加乐趣</li>
+<li>多角色试用刺激养成</li>
+<li>后期养成资源产出</li>
+</ul>
+<h5 id="模拟作战室">模拟作战室</h5>
+<p><strong>消耗：</strong> 每周开放两期</p>
+<p><strong>产出：</strong></p>
+<ul>
+<li>游骑兵声望</li>
+<li>人偶培养材料</li>
+<li>金币</li>
+<li>家居建材</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>每周三个单人关卡</li>
+<li>击败时间越短排行越高</li>
+<li>按舰团总积分算排行</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>舰团社交玩法</li>
+<li>集体排行促进社交</li>
+<li>提供舰团声望产出</li>
+</ul>
+<h3 id="42-养成系统">4.2 养成系统</h3>
+<h4 id="421-小结">4.2.1 小结</h4>
+<p><strong>设计特点：</strong></p>
+<p><strong>(1) 养成线集中而坑深</strong></p>
+<ul>
+<li>属性适配ACT战斗较为简单</li>
+<li>但纵向层级划分多且需求材料多</li>
+<li>养成成型周期长</li>
+</ul>
+<p><strong>(2) 后期养成线设计</strong></p>
+<ul>
+<li>神之键/超限武器等后期养成线</li>
+<li>满足长线玩法对战斗强度和排行增幅需求</li>
+<li>同时额外延展付费</li>
+<li>有利于长线留存拉收</li>
+</ul>
+<p><strong>(3) 策略性影响</strong></p>
+<ul>
+<li>女武神毕业搭配武器/圣痕较为固定</li>
+<li>一定程度影响战斗策略性</li>
+<li>&quot;最优解&quot;过于明显</li>
+</ul>
+<h4 id="422-女武神养成">4.2.2 女武神养成</h4>
+<h5 id="养成结构">养成结构</h5>
+<p><strong>等阶系统：</strong></p>
+<ul>
+<li>女武神从SSS至B存5个等级（SSS/SS/S/A/B）</li>
+<li>先天最高等级为S</li>
+<li>后续可通过碎片晋升</li>
+</ul>
+<p><strong>养成维度：</strong></p>
+<ul>
+<li>升级：基础属性成长</li>
+<li>晋升：等阶提升</li>
+<li>神之键家园附属养成：全角色加成</li>
+</ul>
+<p><strong>养成效果：</strong></p>
+<ul>
+<li>升级及晋级提升单个女武神基础属性成长</li>
+<li>神之键提供全角色女武神属性加成及指定女武神限时属性加成</li>
+</ul>
+<h5 id="属性分析">属性分析</h5>
+<p><strong>五大基础属性：</strong></p>
+<ul>
+<li>生命：生存能力</li>
+<li>能量：技能消耗资源</li>
+<li>攻击：输出能力</li>
+<li>防御：减伤能力</li>
+<li>会心：暴击相关</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>易于理解且简单</li>
+<li>除能量每位女武神属性固定外，其余属性随等级及等阶上升</li>
+<li>满足ACT基础属性需求</li>
+<li>便于战斗数值控制</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>简化的属性系统降低理解成本</li>
+<li>适配ACT战斗，不追求过于复杂的属性体系</li>
+<li>数值控制方便</li>
+</ul>
+<h4 id="423-武器养成">4.2.3 武器养成</h4>
+<h5 id="养成结构-1">养成结构</h5>
+<p><strong>武器品阶体系：</strong></p>
+<p><strong>(1) 普通武器（蓝/紫）</strong></p>
+<ul>
+<li>基础武器</li>
+<li>通过锻造或抽卡获取</li>
+</ul>
+<p><strong>(2) 真影武器</strong></p>
+<ul>
+<li>类似于&quot;图纸武器&quot;</li>
+<li>锻造合成后即为50级武器</li>
+<li>但属性比正常50武器差</li>
+<li>主要用于过渡</li>
+</ul>
+<p><strong>(3) 悬赏武器</strong></p>
+<ul>
+<li>超限武器前置武器</li>
+<li>本身属性一般，不如紫武</li>
+<li>但超限后属性极强</li>
+<li>提供玩家以后期追求</li>
+</ul>
+<p><strong>(4) 超限武器及神之键武器</strong></p>
+<ul>
+<li>后期开放养成线</li>
+<li>详见后文介绍</li>
+</ul>
+<p><strong>养成方式：</strong></p>
+<ul>
+<li>锻造：获取武器</li>
+<li>强化：等级提升</li>
+<li>进化：突破上限</li>
+<li>神之键养成：特殊养成线</li>
+</ul>
+<p><strong>设计理念：</strong></p>
+<ul>
+<li>通过锻造拉长玩家的养成追求</li>
+<li>在强化及进化上提供数值加成</li>
+<li>多层级设计提供长期追求</li>
+</ul>
+<h5 id="基础属性分析">基础属性分析</h5>
+<p><strong>核心属性：</strong></p>
+<ul>
+<li>攻击：影响女武神输出</li>
+<li>会心：影响暴击相关</li>
+</ul>
+<p><strong>属性占比：</strong></p>
+<ul>
+<li>数值占比重</li>
+<li>对战斗影响大</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>攻击控制基础战斗数值计算</li>
+<li>会心通过暴击对战斗节奏及战斗体验爽快度造成影响</li>
+<li>简化的属性设计适配ACT战斗</li>
+</ul>
+<h5 id="高级属性分析">高级属性分析</h5>
+<p><strong>武器技能：</strong></p>
+<ul>
+<li>存在武器技能设计</li>
+<li>消耗女武神sp值进行施放</li>
+<li>提供战斗策略选择</li>
+</ul>
+<p><strong>超限武器加成：</strong></p>
+<ul>
+<li>超限武器额外提供属性效果加成</li>
+<li>强化后期追求</li>
+</ul>
+<h5 id="超限武器养成">超限武器养成</h5>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>五星50级满星武器养满后提供的长线额外养成线</li>
+<li>for 81级及以上玩家</li>
+</ul>
+<p><strong>养成方式：</strong></p>
+<ul>
+<li>消耗后期材料进行强化及突破进化</li>
+<li>强化：提升攻击及会心基础属性</li>
+<li>进化：提供新武器技能（属性加成）及新技能特效</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>提供后期养成线</li>
+<li>满足高玩追求</li>
+<li>延长游戏寿命</li>
+</ul>
+<h5 id="神之键武器">神之键武器</h5>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>定位于养成后期</li>
+<li>提供额外属性加成及战斗策略搭配</li>
+<li>为深渊/排行有更高追求玩家提供选择</li>
+</ul>
+<p><strong>世界观设定：</strong></p>
+<ul>
+<li>世界观背景下目前一共十三把神之键武器</li>
+<li>每把武器有独特背景故事</li>
+</ul>
+<p><strong>获取来源：</strong></p>
+<ul>
+<li>卡池</li>
+<li>联机小队</li>
+<li>悬赏锻造</li>
+</ul>
+<p><strong>养成方式：</strong></p>
+<ul>
+<li>消耗神之键养成材料对武器进行升级</li>
+<li>解锁属性技能及特殊技能</li>
+</ul>
+<p><strong>技能效果：</strong></p>
+<p><strong>(1) 属性技能</strong></p>
+<ul>
+<li>将对全女武神角色提供生命/防御/攻击加成（少量）</li>
+<li>养成一把武器，全角色受益</li>
+</ul>
+<p><strong>(2) 特殊技能</strong></p>
+<ul>
+<li>当神之键开启时</li>
+<li>装备该武器的女武神有技能伤害/伤害加成</li>
+<li>提供限时强化效果</li>
+</ul>
+<p><strong>激活机制：</strong></p>
+<ul>
+<li>神之键的开启具有时间限制</li>
+<li>需要联机小队产出材料【同律圣弦】激活基因限制</li>
+<li>促进联机玩法参与</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>全角色加成设计降低养成压力</li>
+<li>限时激活机制提供战术选择</li>
+<li>促进联机玩法</li>
+<li>满足高玩追求</li>
+</ul>
+<h4 id="424-圣痕养成">4.2.4 圣痕养成</h4>
+<h5 id="养成结构-2">养成结构</h5>
+<p><strong>圣痕品阶体系：</strong></p>
+<ul>
+<li>普通圣痕（蓝）</li>
+<li>普通圣痕（紫）</li>
+<li>G1-4六个等级</li>
+</ul>
+<p><strong>升变机制：</strong></p>
+<ul>
+<li>部分G开头圣痕需要以上一个圣痕为胚进行锻造</li>
+<li>提供&quot;进阶&quot;式养成体验</li>
+</ul>
+<p><strong>养成形式：</strong></p>
+<ul>
+<li>锻造：获取圣痕</li>
+<li>强化：属性提升</li>
+<li>词缀培养：属性词条洗炼</li>
+</ul>
+<p><strong>圣痕搭配：</strong></p>
+<ul>
+<li>每个女武神可装备3个槽位圣痕（上/中/下）</li>
+<li>可激活2件套/3件套属性</li>
+<li>提供搭配策略性</li>
+</ul>
+<p><strong>圣痕锻造/养成：</strong></p>
+<ul>
+<li>和武器类似</li>
+<li>与万象虚境界玩法产出强挂钩</li>
+<li>主要考虑到了锻造的理解成本和产出肝度</li>
+<li>将圣痕和武器的产出锻造方式设计趋同</li>
+</ul>
+<p><strong>圣痕词缀：</strong></p>
+<ul>
+<li>圣痕本身自带词缀技能×1</li>
+<li>可通过道具解锁第二词缀</li>
+<li>两个词缀均可刷新洗炼</li>
+<li>直至出现适配女武神属性的词条</li>
+</ul>
+<h5 id="基础属性分析-1">基础属性分析</h5>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>与武器仅加成攻击不同</li>
+<li>提供更多战前策略维度选择</li>
+</ul>
+<p><strong>属性设计：</strong></p>
+<ul>
+<li>生命</li>
+<li>攻击</li>
+<li>防御</li>
+<li>会心</li>
+</ul>
+<p><strong>部件差异：</strong></p>
+<ul>
+<li>部件（上）单独设置3种基础属性：生命/攻击/防御</li>
+<li>其余中下部件提供4种基础属性加成</li>
+<li>主要是为了适应2件套和3件套套装搭配</li>
+<li>提供搭配多样性</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>部件差异化设计增加搭配策略性</li>
+<li>不同部件侧重点不同</li>
+<li>丰富build可能性</li>
+</ul>
+<h5 id="高级属性分析-1">高级属性分析</h5>
+<p><strong>重要性：</strong></p>
+<ul>
+<li>对后期深渊玩法/后期养成有重要作用</li>
+<li>提升10%左右数值</li>
+</ul>
+<p><strong>技能类型：</strong></p>
+<p><strong>(1) 圣痕技能（自带）</strong></p>
+<ul>
+<li>提供各类属性效果加成</li>
+<li>包括攻速/物理攻击/元素伤害/暴击率/状态伤害等效果增幅</li>
+<li>每个圣痕自带一个</li>
+<li>不会增减变动</li>
+</ul>
+<p><strong>(2) 词缀技能</strong></p>
+<ul>
+<li>自带一条基础词条</li>
+<li>可消耗道具进行各类词条重构</li>
+<li>属性包括攻击力、爆伤、能量回复上限、能量减消耗上限等</li>
+<li>为女武神输出提供额外空间和体验</li>
+</ul>
+<p><strong>(3) 套装技能</strong></p>
+<ul>
+<li>每个圣痕带有两个</li>
+<li>for 2件套和3件套</li>
+<li>两种技能启动条件类似（如蓄力攻击/火焰伤害）</li>
+<li>但3件套比2件套有更多额外效果（减CD/生命回复等）</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>多层次技能设计增加策略性</li>
+<li>词缀系统提供后期追求</li>
+<li>套装机制鼓励成套收集</li>
+</ul>
+<h4 id="425-人偶养成">4.2.5 人偶养成</h4>
+<p><strong>定位：</strong></p>
+<ul>
+<li>人偶分为A和S两个等级</li>
+<li>自带可释放技能的能量</li>
+<li>主要为辅助战斗使用</li>
+<li>for付费&amp;中后期养成</li>
+</ul>
+<h5 id="养成结构-3">养成结构</h5>
+<p><strong>养成维度：</strong></p>
+<ul>
+<li>升级：消耗与女武神相同经验材料</li>
+<li>晋升：消耗人偶碎片</li>
+<li>技能养成：消耗高级技能培养材料</li>
+</ul>
+<h5 id="属性分析-1">属性分析</h5>
+<p><strong>基础属性：</strong></p>
+<ul>
+<li>攻击</li>
+<li>能量</li>
+<li>会心</li>
+</ul>
+<p><strong>作用：</strong> 辅助局内战斗</p>
+<p><strong>技能效果：</strong></p>
+<ul>
+<li>增伤</li>
+<li>女武神回复</li>
+<li>起到少量增幅属性作用</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>提供额外战斗辅助</li>
+<li>付费向内容</li>
+<li>增幅作用有限，不影响平衡</li>
+</ul>
+<h3 id="43-家园系统">4.3 家园系统</h3>
+<h4 id="431-小结">4.3.1 小结</h4>
+<p><strong>设计平衡：</strong></p>
+<p><strong>(1) 厨力相关内容</strong></p>
+<ul>
+<li>宿舍厨力相关内容有效提升玩家与角色间情感联结</li>
+<li>扩展产品乐趣点</li>
+</ul>
+<p><strong>(2) 数值平衡</strong></p>
+<ul>
+<li>对养成属性的增幅作用使得其在整体玩法循环中占有一定地位</li>
+<li>但很好控制了数值占比</li>
+<li>不至于使该玩法对于用户有强制性</li>
+</ul>
+<p><strong>(3) 实用性设计</strong></p>
+<ul>
+<li>同时又能享受体力/金币产出以及远征探索带来的便利性</li>
+<li>家园系统不是&quot;鸡肋&quot;，而是有实用价值</li>
+</ul>
+<h4 id="432-宿舍">4.3.2 宿舍</h4>
+<p><strong>设计目的：</strong> 提供厨力乐趣</p>
+<p><strong>消耗：</strong></p>
+<ul>
+<li>三原积木（家具建设用）</li>
+<li>金币</li>
+</ul>
+<p><strong>玩法：</strong></p>
+<ul>
+<li>提供装修空间</li>
+<li>购买放置家具提供舒适度</li>
+<li>舒适度影响饭团（打工玩法消耗）的产出</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>满足玩家对角色的&quot;安家&quot;需求</li>
+<li>家具收集和装修乐趣</li>
+<li>舒适度系统提供玩法目标</li>
+</ul>
+<h4 id="433-家园福利">4.3.3 家园福利</h4>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>产出存储溢出体力</li>
+<li>提供资源供给</li>
+</ul>
+<p><strong>消耗：</strong> 无</p>
+<p><strong>特点：</strong></p>
+<ul>
+<li>存储溢出体力</li>
+<li>每小时自动增加金币</li>
+<li>玩家登录时可进行收取</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>离线收益设计</li>
+<li>鼓励定期登录</li>
+<li>缓解体力不足问题</li>
+</ul>
+<h4 id="434-家园打工">4.3.4 家园打工</h4>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>提供材料产出出口</li>
+<li>多角色收集需求</li>
+</ul>
+<p><strong>产出：</strong></p>
+<ul>
+<li>金花奖章（家园货币）</li>
+<li>经验材料</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>需要特定等级女武神前往打工</li>
+<li>不同女武神有口才/体能/知识/灵巧等特性</li>
+<li>特性匹配提升效率</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>促进多角色培养</li>
+<li>提供家园货币产出</li>
+<li>角色特性设计增加趣味性</li>
+</ul>
+<h4 id="435-远征探索">4.3.5 远征探索</h4>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>节省日常任务时间</li>
+<li>体力兑产出</li>
+</ul>
+<p><strong>特点：</strong></p>
+<ul>
+<li>已通关关卡可派遣女武神进行远征</li>
+<li>远征体力上限随家园等级进行提升</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>挂机设计减负</li>
+<li>利用溢出体力</li>
+<li>提供碎片产出渠道</li>
+</ul>
+<h3 id="44-社交系统">4.4 社交系统</h3>
+<h4 id="441-小结">4.4.1 小结</h4>
+<p><strong>设计原则：</strong></p>
+<ul>
+<li>整体对社交持鼓励但不强制态度</li>
+<li>符合二次元用户更倾向于单机游玩的体验倾向</li>
+</ul>
+<p><strong>核心设计：</strong></p>
+<ul>
+<li>好友/舰团内刷本可借用女武神这一设计</li>
+<li>使得点对点社交具有高收益</li>
+<li>能够沉淀部分社交关系</li>
+<li>有利于长线留存</li>
+</ul>
+<h4 id="442-好友">4.4.2 好友</h4>
+<p><strong>设计目的：</strong> 鼓励社交</p>
+<p><strong>功能：</strong></p>
+<ul>
+<li>支持聊天</li>
+<li>刷本可借用好友角色作为助战</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>基础社交功能</li>
+<li>借用角色设计降低关卡难度</li>
+<li>促进社交互动</li>
+</ul>
+<h4 id="443-师徒">4.4.3 师徒</h4>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>点对点社交</li>
+<li>鼓励一对一带新人的小规模交流</li>
+<li>提升长线粘性</li>
+</ul>
+<p><strong>产出：</strong> 督学勋章</p>
+<p><strong>特点：</strong></p>
+<ul>
+<li>通过好友界面申请师徒关系建立</li>
+<li>可快速邀请双方进入小队联机玩法</li>
+<li>导师同一时刻只能有2个学员</li>
+<li>血缘同一时刻只能有一个导师</li>
+</ul>
+<p><strong>任务系统：</strong></p>
+<ul>
+<li>建立师徒关系后生成阶段性任务</li>
+<li>鼓励徒弟通关刷本</li>
+<li>徒弟完成任务，导师会有玩法货币收益</li>
+<li>用于兑换装备锻造及进化材料（少量）</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>老玩家带新玩家</li>
+<li>双方都有收益</li>
+<li>提升新玩家留存</li>
+<li>增强社交粘性</li>
+</ul>
+<h4 id="444-舰团">4.4.4 舰团</h4>
+<p><strong>设计目的：</strong></p>
+<ul>
+<li>集结长线留存玩家</li>
+<li>以集体收益鼓励社交</li>
+</ul>
+<p><strong>产出：</strong> 游骑兵声望</p>
+<p><strong>功能：</strong></p>
+<ul>
+<li>可借用舰团成员女武神通关</li>
+<li>申请材料捐献/收集其他人贡献材料</li>
+<li>舰团商店可兑换抽卡券/装备进化材料等</li>
+</ul>
+<p><strong>设计意义：</strong></p>
+<ul>
+<li>公会系统</li>
+<li>集体活动</li>
+<li>资源共享</li>
+<li>促进社交沉淀</li>
+</ul>
+<h3 id="45-新手引导">4.5 新手引导</h3>
+<h4 id="451-小结">4.5.1 小结</h4>
+<p><strong>设计方式：</strong></p>
+<ul>
+<li>将各类新手了解事项拆分植入关卡</li>
+<li>同时注重奖励投放引导</li>
+</ul>
+<p><strong>存在问题：</strong></p>
+<ul>
+<li>内容以强制居多，影响游戏体验</li>
+</ul>
+<p><strong>具体不足：</strong></p>
+<p><strong>(1) 强制性问题</strong></p>
+<ul>
+<li>未留出足够空窗期，强制点击太多</li>
+<li>影响游戏体验</li>
+</ul>
+<p><strong>(2) 节奏问题</strong></p>
+<ul>
+<li>新手活动与卡池开放节点可考虑调换</li>
+<li>通过活动提升通关积极性</li>
+<li>同时以钻石体验卡池抽奖，促进用户教育</li>
+</ul>
+<p><strong>(3) 内容问题</strong></p>
+<ul>
+<li>战斗体验除属性克制和多角色切换外</li>
+<li>可一次性展示更多内容</li>
+<li>避免关卡重复造成的疲惫感</li>
+</ul>
+<h4 id="452-新手引导细表">4.5.2 新手引导细表</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>时间节点记录</th>
+<th>等级</th>
+<th>开放系统</th>
+<th>引导层级</th>
+<th>心流状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>初始进入游戏</td>
+<td>1</td>
+<td>CG剧情+新手战斗教学(大招+普攻)&lt;br&gt;类猎天使魔女战斗</td>
+<td>强制</td>
+<td>沉浸</td>
+</tr>
+<tr>
+<td>完成开局教学1-1</td>
+<td>1</td>
+<td>强制引导进入1-2(破盾)</td>
+<td>强制</td>
+<td>沉浸</td>
+</tr>
+<tr>
+<td>完成1-3</td>
+<td>8</td>
+<td>投放新女武神芽衣，引导升级/技能/武器强化</td>
+<td>强制</td>
+<td><strong>打断</strong></td>
+</tr>
+<tr>
+<td>进入1-4</td>
+<td>8</td>
+<td>引导新伙伴加入和多角色切换，武器技能使用&lt;br&gt;分支攻击教学+QTE</td>
+<td>强制</td>
+<td>沉浸</td>
+</tr>
+<tr>
+<td>通关1-4</td>
+<td>10</td>
+<td>解锁挑战奖励，激励3星收集&lt;br&gt;<strong>开放卡池补给</strong>，投B级放布洛尼亚战车&lt;br&gt;武器种类教学(不同女武神装备不同类型武器)&lt;br&gt;重复升级操作</td>
+<td>强制</td>
+<td><strong>打断</strong></td>
+</tr>
+<tr>
+<td>1-6</td>
+<td>12</td>
+<td>不同女武神战斗方式不同教学&lt;br&gt;不同角色大招配合教学(聚怪+衔接大招)</td>
+<td>强制</td>
+<td>略枯燥</td>
+</tr>
+<tr>
+<td>1-8</td>
+<td>15</td>
+<td>机甲驾驶体验&lt;br&gt;<strong>迎新手册</strong>(新手活动)</td>
+<td>强制</td>
+<td>奖励刺激</td>
+</tr>
+<tr>
+<td>1-9</td>
+<td>17</td>
+<td>新手攻略</td>
+<td>弱引导&lt;br&gt;通关后强制解锁攻略</td>
+<td>略显枯燥</td>
+</tr>
+<tr>
+<td>2-1</td>
+<td>17</td>
+<td>战斗属性克制教学</td>
+<td>关卡内答题教学</td>
+<td>冗长枯燥</td>
+</tr>
+</tbody>
+</table></div><p><strong>分析：</strong></p>
+<ul>
+<li>前期强制内容过多</li>
+<li>打断心流状态频繁</li>
+<li>部分内容可合并或简化</li>
+<li>奖励刺激节点设置较好</li>
+</ul>
+<h3 id="46-版本活动">4.6 版本活动</h3>
+<p><strong>版本更新节奏：</strong></p>
+<ul>
+<li>每月推出新角色/圣痕/武器</li>
+<li>围绕新版本内容出具对应：
+<ul>
+<li>角色试玩关卡</li>
+<li>卡池拉收活动</li>
+<li>超限武器活动</li>
+</ul>
+</li>
+</ul>
+<p><strong>季度/年度活动：</strong></p>
+<ul>
+<li>季度/年度推出经典服装复刻抽奖活动进行拉收</li>
+<li>满足玩家对限定服装的需求</li>
+</ul>
+<p><strong>全球同步活动：</strong></p>
+<ul>
+<li>全球同一时间推出生日主题活动</li>
+<li>推出微剧情&amp;登录活跃活动</li>
+<li>进行礼包投放</li>
+<li>增强全球玩家社区感</li>
+</ul>
+<p><img src="media/870c5caf2bb7f93fab81.webp" width="1090" height="601" loading="lazy" decoding="async" alt="文章配图">
+<img src="media/00bf12b8c19f6567a67c.webp" width="1090" height="638" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h2 id="总结">总结</h2>
+<h3 id="核心设计理念">核心设计理念</h3>
+<p><strong>崩坏3的成功在于：</strong></p>
+<ol>
+<li><strong>精准定位</strong>：二次元ACT，&quot;为爱发电&quot;核心诉求</li>
+<li><strong>深度养成</strong>：集中且坑深的养成线，长线留存</li>
+<li><strong>多元验证</strong>：多种PVE玩法提供多维度验证</li>
+<li><strong>厨力挖掘</strong>：多维度角色塑造，情感联结</li>
+<li><strong>数值平衡</strong>：免费玩家友好，付费点合理</li>
+</ol>
+<h3 id="可优化方向">可优化方向</h3>
+<ol>
+<li><strong>新手引导</strong>：减少强制内容，增加探索空间</li>
+<li><strong>养成减负</strong>：简化前期养成，明确玩法定位</li>
+<li><strong>货币简化</strong>：减少货币种类，清晰投入决策</li>
+<li><strong>策略性</strong>：增加非毕业装备实用性，丰富build</li>
+</ol>
+<h3 id="设计启示">设计启示</h3>
+<p><strong>对同类产品的启示：</strong></p>
+<ul>
+<li>二次元游戏的&quot;厨力&quot;设计至关重要</li>
+<li>长线养成需要明确的阶段性目标</li>
+<li>多玩法设计要有清晰的定位</li>
+<li>社交设计要符合目标用户习惯</li>
+<li>数值投放要兼顾免费和付费玩家</li>
+</ul>
+<hr />
+<p><em>本报告基于游戏系统分析，旨在理解设计意图和优化方向。</em></p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#崩坏3系统分析报告">《崩坏3》系统分析报告</a></li>
+<li><a href="#1-简要结论">1 简要结论</a></li>
+<li><a href="#2-核心游戏体验分析">2 核心游戏体验分析</a></li>
+<li><a href="#3-整体系统拆解">3 整体系统拆解</a></li>
+<li><a href="#4-玩法系统分析">4 玩法系统分析</a></li>
+<li><a href="#总结">总结</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

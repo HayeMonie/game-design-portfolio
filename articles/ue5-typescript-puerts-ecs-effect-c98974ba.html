@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5+Typescript（puerts）实现ECS战斗框架之Effect系统 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5+Typescript（puerts）实现ECS战斗框架之Effect系统</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="typescript实现ue5-ecs架构战斗框架之effect系统">Typescript实现UE5 ECS架构战斗框架之Effect系统</h2>
+<h2 id="1-概述">1. 概述</h2>
+<h3 id="11-effect系统简介">1.1 Effect系统简介</h3>
+<p><strong>🎯 核心设计理念</strong></p>
+<p>Effect系统是ECS战斗框架中负责<strong>游戏逻辑效果</strong>的核心系统，参考UE5 GAS的<code>GameplayEffect</code>设计理念，实现了属性修改、持续时间管理、效果叠加、条件触发等复杂游戏机制。</p>
+<pre><code class="language-javascript">Effect系统特点
+├─ 参考UE5 GAS设计，学习成本低
+├─ 完全配置驱动，扩展性强
+├─ 支持即时、持续、无限三种持续时间策略
+├─ 支持周期执行、叠加、抑制等高级特性
+├─ 模块化EffectComp组件系统，易于扩展
+└─ 与属性系统深度集成，支持复杂计算
+</code></pre>
+<h3 id="12-核心概念对比">1.2 核心概念对比</h3>
+<p><strong>📌 Effect vs GameplayEffect</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>概念</th>
+<th>UE5 GAS</th>
+<th>ECS战斗框架</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>效果定义</td>
+<td><code>UGameplayEffect</code></td>
+<td><code>EffectData</code></td>
+<td>效果配置数据</td>
+</tr>
+<tr>
+<td>效果应用</td>
+<td><code>ApplyGameplayEffectToSelf</code></td>
+<td><code>EffectSystem.applyEffect()</code></td>
+<td>应用效果到实体</td>
+</tr>
+<tr>
+<td>属性修改</td>
+<td><code>FGameplayModifierInfo</code></td>
+<td><code>AttributeModifierData</code></td>
+<td>属性修改器</td>
+</tr>
+<tr>
+<td>持续时间</td>
+<td><code>DurationPolicy</code></td>
+<td><code>DurationPolicyType</code></td>
+<td>持续时间策略</td>
+</tr>
+<tr>
+<td>效果组件</td>
+<td><code>UGameplayEffectComponent</code></td>
+<td><code>BaseEffectComp</code></td>
+<td>效果扩展组件</td>
+</tr>
+<tr>
+<td>叠加规则</td>
+<td><code>StackingType</code></td>
+<td><code>StackingType</code></td>
+<td>效果叠加类型</td>
+</tr>
+</tbody>
+</table></div><h3 id="13-系统优势">1.3 系统优势</h3>
+<p><strong>✅ Effect系统的核心价值</strong></p>
+<ul>
+<li>
+<p><strong>学习成本低</strong></p>
+<ul>
+<li>
+<p>参考UE5 GAS成熟设计</p>
+</li>
+<li>
+<p>概念和API高度相似</p>
+</li>
+<li>
+<p>有GAS经验的开发者可快速上手</p>
+</li>
+<li>
+<p>✅ 降低团队学习曲线</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>扩展性强</strong></p>
+<ul>
+<li>
+<p>完全配置驱动，无需修改代码</p>
+</li>
+<li>
+<p>模块化EffectComp组件系统</p>
+</li>
+<li>
+<p>支持自定义Magnitude计算</p>
+</li>
+<li>
+<p>✅ 快速创建新效果类型</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>功能完整</strong></p>
+<ul>
+<li>
+<p>支持即时、持续、无限三种持续时间</p>
+</li>
+<li>
+<p>支持周期执行、叠加、抑制</p>
+</li>
+<li>
+<p>支持条件触发、标签系统</p>
+</li>
+<li>
+<p>✅ 覆盖所有常见游戏需求</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>性能优化</strong></p>
+<ul>
+<li>
+<p>ECS架构高效查询</p>
+</li>
+<li>
+<p>组件化设计减少耦合</p>
+</li>
+<li>
+<p>配置驱动减少运行时开销</p>
+</li>
+<li>
+<p>✅ 支持大量并发效果</p>
+</li>
+</ul>
+</li>
+</ul>
+<hr />
+<h2 id="2-effect系统架构">2. Effect系统架构</h2>
+<h3 id="21-整体架构图">2.1 整体架构图</h3>
+<p><img src="media/583d0309677be987cef6.webp" width="1760" height="707" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="22-数据流向">2.2 数据流向</h3>
+<p><img src="media/5b1d79eaf465797f12c8.webp" width="1277" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="23-系统组件关系">2.3 系统组件关系</h3>
+<p><a class="long-media" href="media/82063a9af0b2f1c717a9.webp" target="_blank" rel="noopener"><img src="media/82063a9af0b2f1c717a9.webp" width="784" height="1799" loading="lazy" decoding="async" alt="文章配图"><span>查看完整长图 ↗</span></a></p>
+<hr />
+<h2 id="3-核心概念">3. 核心概念</h2>
+<h3 id="31-持续时间策略">3.1 持续时间策略</h3>
+<p><strong>⏱️ 三种持续时间类型</strong></p>
+<pre><code class="language-javascript">graph LR
+    A[DurationPolicyType] --&gt; B[INSTANT&lt;br/&gt;即时效果]
+    A --&gt; C[HAS_DURATION&lt;br/&gt;有持续时间]
+    A --&gt; D[INFINITE&lt;br/&gt;无限持续]
+    
+    B --&gt; E[立即执行并完成&lt;br/&gt;如：伤害、治疗]
+    C --&gt; F[持续一段时间后移除&lt;br/&gt;如：Buff、Debuff]
+    D --&gt; G[永久持续直到手动移除&lt;br/&gt;如：被动技能]
+</code></pre>
+<p><strong>持续时间策略对比：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>类型</th>
+<th>枚举值</th>
+<th>特点</th>
+<th>适用场景</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>即时效果</td>
+<td><code>INSTANT</code></td>
+<td>立即执行，不存储</td>
+<td>伤害、治疗、瞬发效果</td>
+<td>普通攻击伤害</td>
+</tr>
+<tr>
+<td>有持续时间</td>
+<td><code>HAS_DURATION</code></td>
+<td>持续一段时间后自动移除</td>
+<td>Buff、Debuff、临时效果</td>
+<td>5秒攻击力提升</td>
+</tr>
+<tr>
+<td>无限持续</td>
+<td><code>INFINITE</code></td>
+<td>永久持续，需手动移除</td>
+<td>被动技能、永久Buff</td>
+<td>永久属性加成</td>
+</tr>
+</tbody>
+</table></div><h3 id="32-效果生命周期">3.2 效果生命周期</h3>
+<p><strong>🔄 完整生命周期流程</strong></p>
+<p><img src="media/86e756be198d0062c957.webp" width="816" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="33-效果数据结构">3.3 效果数据结构</h3>
+<p><strong>📊 EffectData结构图</strong></p>
+<p><img src="media/4536297652c050840a88.webp" width="1466" height="982" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h2 id="4-effect组件系统">4. Effect组件系统</h2>
+<h3 id="41-effectcomp架构">4.1 EffectComp架构</h3>
+<p><strong>🧩 模块化组件设计</strong></p>
+<p><img src="media/dcdc0ec52fadc8527bd9.webp" width="1760" height="177" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="42-effectcomp生命周期">4.2 EffectComp生命周期</h3>
+<p><strong>🔄 组件回调方法</strong></p>
+<p><img src="media/3538499772f59e8097b5.webp" width="860" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="43-常用effectcomp示例">4.3 常用EffectComp示例</h3>
+<p><strong>📝 标签授予组件</strong></p>
+<pre><code class="language-typescript">// 授予目标实体标签
+new GrantTagsToTargetEntityEffectCompData({
+  addTags: [EntityTag.EFFECT_DEBUFF_STUN],
+  isResetWhenRemoved: true  // 移除时自动移除标签
+})
+</code></pre>
+<p><strong>📝 触发效果组件</strong></p>
+<pre><code class="language-typescript">// 触发其他效果
+new TriggerEffectCompData({
+  triggerCondition: new PostEffectExecuteAttributeChangedTriggerCondition({
+    attributeType: AttributeType.IncomingDamage,
+    onlyOnAddOrReduce: &quot;add&quot;,
+    changeCondition: {
+      operator: CompareOperator.GREATER_THAN,
+      value: 0
+    }
+  }),
+  addEffects: [EffectType.VAMPIRIC_HEAL],
+  isRemoveWhenTrigger: false
+})
+</code></pre>
+<p><strong>📝 免疫效果组件</strong></p>
+<pre><code class="language-typescript">// 免疫其他效果
+new ImmunityToOtherEffectsEffectCompData({
+  effectTags: [EntityTag.EFFECT_DAMAGE]  // 免疫所有伤害效果
+})
+</code></pre>
+<hr />
+<h2 id="5-属性修改器系统">5. 属性修改器系统</h2>
+<h3 id="51-修改器操作类型">5.1 修改器操作类型</h3>
+<p><strong>🔧 五种修改器类型</strong></p>
+<pre><code class="language-javascript">graph LR
+    A[AttributeModifierOperationType] --&gt; B[ADD_BASE&lt;br/&gt;基础加法]
+    A --&gt; C[ADD_FINAL&lt;br/&gt;最终加法]
+    A --&gt; D[MULTIPLY_ADDITIVE&lt;br/&gt;累加乘法]
+    A --&gt; E[MULTIPLY_COMPOUND&lt;br/&gt;复合乘法]
+    A --&gt; F[OVERRIDE&lt;br/&gt;覆盖]
+    
+    B --&gt; G[影响后续计算&lt;br/&gt;如：基础攻击力+10]
+    C --&gt; H[不影响计算&lt;br/&gt;如：最终伤害+10]
+    D --&gt; I[线性增长&lt;br/&gt;如：1+0.1+0.1=1.2]
+    E --&gt; J[指数增长&lt;br/&gt;如：1*1.1*1.1=1.21]
+    F --&gt; K[直接设置&lt;br/&gt;如：生命值=100]
+</code></pre>
+<p><strong>修改器类型对比：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>类型</th>
+<th>计算方式</th>
+<th>特点</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ADD_BASE</code></td>
+<td>基础值 + 修改值</td>
+<td>影响后续乘法计算</td>
+<td>基础属性加成</td>
+</tr>
+<tr>
+<td><code>ADD_FINAL</code></td>
+<td>最终值 + 修改值</td>
+<td>不参与计算，直接加</td>
+<td>固定值加成</td>
+</tr>
+<tr>
+<td><code>MULTIPLY_ADDITIVE</code></td>
+<td>(1 + 因子1 + 因子2) × 基础值</td>
+<td>线性增长</td>
+<td>统一修正场景</td>
+</tr>
+<tr>
+<td><code>MULTIPLY_COMPOUND</code></td>
+<td>基础值 × 因子1 × 因子2</td>
+<td>指数增长</td>
+<td>独立增益叠加</td>
+</tr>
+<tr>
+<td><code>OVERRIDE</code></td>
+<td>直接设置为新值</td>
+<td>覆盖原值</td>
+<td>强制设置属性</td>
+</tr>
+</tbody>
+</table></div><h3 id="52-magnitude计算系统">5.2 Magnitude计算系统</h3>
+<p><strong>📐 Magnitude类型</strong></p>
+<pre><code class="language-javascript">graph TB
+    A[BaseMagnitudeData] --&gt; B[ScalableFloatMagnitude&lt;br/&gt;固定值]
+    A --&gt; C[AttributeBaseMagnitude&lt;br/&gt;基于属性]
+    A --&gt; D[SetByCallerMagnitude&lt;br/&gt;调用者设置]
+    A --&gt; E[CustomCalculationClassMagnitude&lt;br/&gt;自定义计算]
+    
+    B --&gt; F[直接使用配置值&lt;br/&gt;如：value: 10]
+    C --&gt; G[基于属性计算&lt;br/&gt;如：攻击力*0.5]
+    D --&gt; H[运行时传入&lt;br/&gt;如：setByCallerValues]
+    E --&gt; I[复杂计算逻辑&lt;br/&gt;如：耐性伤害计算]
+</code></pre>
+<h3 id="53-属性修改流程">5.3 属性修改流程</h3>
+<p><strong>🔄 修改器应用流程</strong></p>
+<p><img src="media/c106dda953c12beacfd6.webp" width="1049" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h2 id="6-持续时间与周期">6. 持续时间与周期</h2>
+<h3 id="61-周期执行机制">6.1 周期执行机制</h3>
+<p><strong>⏰ 周期效果执行流程</strong></p>
+<p><a class="long-media" href="media/afa92936206899d7d10b.webp" target="_blank" rel="noopener"><img src="media/afa92936206899d7d10b.webp" width="742" height="1725" loading="lazy" decoding="async" alt="文章配图"><span>查看完整长图 ↗</span></a></p>
+<h3 id="62-周期配置示例">6.2 周期配置示例</h3>
+<p><strong>📝 周期效果配置</strong></p>
+<pre><code class="language-typescript">{
+  effectType: EffectType.BLEEDING,
+  duration: {
+    durationPolicyType: DurationPolicyType.HAS_DURATION,
+    durationMagnitude: {
+      type: MagnitudeType.SET_BY_CALLER,
+      valueName: &quot;bleedingDuration&quot;
+    },
+    period: {
+      period: {
+        type: MagnitudeType.SET_BY_CALLER,
+        valueName: &quot;bleedingPeriod&quot;
+      },
+      bExecutePeriodOnApplication: false,  // 应用时不立即执行
+      periodicInhibitionPolicy: PeriodicInhibitionPolicyType.RESET_PERIOD  // 抑制解除后重置周期
+    }
+  } as HasDurationDurationData
+}
+</code></pre>
+<hr />
+<h2 id="7-叠加与抑制">7. 叠加与抑制</h2>
+<h3 id="71-叠加类型">7.1 叠加类型</h3>
+<p><strong>📚 三种叠加策略</strong></p>
+<pre><code class="language-javascript">graph LR
+    A[StackingType] --&gt; B[AGGREGATE_BY_SOURCE&lt;br/&gt;按来源叠加]
+    A --&gt; C[AGGREGATE_BY_TARGET&lt;br/&gt;按目标叠加]
+    A --&gt; D[NONE&lt;br/&gt;不叠加]
+    
+    B --&gt; E[同一来源的效果叠加&lt;br/&gt;如：同一技能多次施放]
+    C --&gt; F[所有来源的效果叠加&lt;br/&gt;如：多个技能叠加]
+    D --&gt; G[每次应用都创建新实例&lt;br/&gt;如：独立效果]
+</code></pre>
+<p><strong>叠加策略对比：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>类型</th>
+<th>说明</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AGGREGATE_BY_SOURCE</code></td>
+<td>同一来源的效果叠加计数</td>
+<td>同一技能多次施放，叠加层数</td>
+</tr>
+<tr>
+<td><code>AGGREGATE_BY_TARGET</code></td>
+<td>所有来源的效果叠加计数</td>
+<td>多个技能叠加，共享层数上限</td>
+</tr>
+<tr>
+<td><code>NONE</code></td>
+<td>不叠加，每次应用都创建新实例</td>
+<td>独立效果，互不影响</td>
+</tr>
+</tbody>
+</table></div><h3 id="72-叠加处理流程">7.2 叠加处理流程</h3>
+<p><strong>🔄 叠加逻辑流程图</strong></p>
+<p><img src="media/c2c52ad4e34449364028.webp" width="696" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="73-抑制机制">7.3 抑制机制</h3>
+<p><strong>🚫 效果抑制流程</strong></p>
+<p><img src="media/fe991a198c0062e3ba03.webp" width="928" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h2 id="8-effect系统与gas对比">8. Effect系统与GAS对比</h2>
+<h3 id="81-概念映射表">8.1 概念映射表</h3>
+<p><strong>📊 完整概念对比</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>概念</th>
+<th>UE5 GAS</th>
+<th>ECS战斗框架</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>效果定义</strong></td>
+<td><code>UGameplayEffect</code></td>
+<td><code>EffectData</code></td>
+<td>效果配置数据</td>
+</tr>
+<tr>
+<td><strong>效果应用</strong></td>
+<td><code>ApplyGameplayEffectToSelf</code></td>
+<td><code>EffectSystem.applyEffect()</code></td>
+<td>应用效果</td>
+</tr>
+<tr>
+<td><strong>持续时间</strong></td>
+<td><code>DurationPolicy</code></td>
+<td><code>DurationPolicyType</code></td>
+<td>持续时间策略</td>
+</tr>
+<tr>
+<td><strong>属性修改</strong></td>
+<td><code>FGameplayModifierInfo</code></td>
+<td><code>AttributeModifierData</code></td>
+<td>属性修改器</td>
+</tr>
+<tr>
+<td><strong>修改操作</strong></td>
+<td><code>EGameplayModOp</code></td>
+<td><code>AttributeModifierOperationType</code></td>
+<td>修改器类型</td>
+</tr>
+<tr>
+<td><strong>Magnitude</strong></td>
+<td><code>FGameplayEffectModifierMagnitude</code></td>
+<td><code>BaseMagnitudeData</code></td>
+<td>数值计算</td>
+</tr>
+<tr>
+<td><strong>叠加规则</strong></td>
+<td><code>FGameplayEffectStacking</code></td>
+<td><code>StackingData</code></td>
+<td>叠加配置</td>
+</tr>
+<tr>
+<td><strong>效果组件</strong></td>
+<td><code>UGameplayEffectComponent</code></td>
+<td><code>BaseEffectComp</code></td>
+<td>扩展组件</td>
+</tr>
+<tr>
+<td><strong>标签系统</strong></td>
+<td><code>FGameplayTag</code></td>
+<td><code>EntityTag</code></td>
+<td>标签枚举</td>
+</tr>
+<tr>
+<td><strong>条件效果</strong></td>
+<td><code>FConditionalGameplayEffect</code></td>
+<td><code>contionalGameplayEffects</code></td>
+<td>条件触发</td>
+</tr>
+</tbody>
+</table></div><h3 id="82-架构对比图">8.2 架构对比图</h3>
+<p><strong>🏗️ 系统架构对比</strong></p>
+<pre><code class="language-javascript">graph TB
+    subgraph &quot;UE5 GAS架构&quot;
+        A1[GameplayAbility] --&gt; B1[ApplyGameplayEffectToSelf]
+        B1 --&gt; C1[UGameplayEffect]
+        C1 --&gt; D1[FGameplayModifierInfo]
+        C1 --&gt; E1[DurationPolicy]
+        C1 --&gt; F1[FGameplayEffectStacking]
+        C1 --&gt; G1[UGameplayEffectComponent]
+        D1 --&gt; H1[UAttributeSet]
+        E1 --&gt; I1[FTimerManager]
+    end
+    
+    subgraph &quot;ECS战斗框架架构&quot;
+        A2[AbilitySystem] --&gt; B2[EffectSystem.applyEffect()]
+        B2 --&gt; C2[EffectData]
+        C2 --&gt; D2[AttributeModifierData]
+        C2 --&gt; E2[DurationPolicyType]
+        C2 --&gt; F2[StackingData]
+        C2 --&gt; G2[BaseEffectComp]
+        D2 --&gt; H2[AttributeComponent]
+        E2 --&gt; I2[EffectSystem.update()]
+    end
+    
+    style A1 fill:#ff9999
+    style A2 fill:#99ff99
+    style C1 fill:#ff9999
+    style C2 fill:#99ff99
+</code></pre>
+<h3 id="83-设计优势">8.3 设计优势</h3>
+<p><strong>✅ ECS战斗框架的优势</strong></p>
+<pre><code class="language-javascript">mindmap
+  root((Effect系统优势))
+    学习成本低
+      GAS概念映射
+      API高度相似
+      文档完善
+    扩展性强
+      配置驱动
+      组件化设计
+      自定义计算
+    功能完整
+      三种持续时间
+      周期执行
+      叠加抑制
+      条件触发
+    性能优化
+      ECS架构
+      组件查询
+      配置缓存
+</code></pre>
+<p><strong>详细对比：</strong></p>
+<ol>
+<li>
+<p><strong>学习成本低</strong></p>
+<ul>
+<li>
+<p>✅ GAS概念直接映射，无需重新学习</p>
+</li>
+<li>
+<p>✅ API设计高度相似，迁移成本低</p>
+</li>
+<li>
+<p>✅ 配置结构清晰，易于理解</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>扩展性强</strong></p>
+<ul>
+<li>
+<p>✅ 完全配置驱动，无需修改代码</p>
+</li>
+<li>
+<p>✅ EffectComp组件系统，模块化扩展</p>
+</li>
+<li>
+<p>✅ 支持自定义Magnitude计算类</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>功能完整</strong></p>
+<ul>
+<li>
+<p>✅ 支持即时、持续、无限三种持续时间</p>
+</li>
+<li>
+<p>✅ 支持周期执行、叠加、抑制</p>
+</li>
+<li>
+<p>✅ 支持条件触发、标签系统</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>性能优化</strong></p>
+<ul>
+<li>
+<p>✅ ECS架构高效组件查询</p>
+</li>
+<li>
+<p>✅ 配置数据缓存，减少解析开销</p>
+</li>
+<li>
+<p>✅ 支持大量并发效果实例</p>
+</li>
+</ul>
+</li>
+</ol>
+<hr />
+<h2 id="9-配置与使用">9. 配置与使用</h2>
+<h3 id="91-基础效果配置">9.1 基础效果配置</h3>
+<p><strong>📝 即时伤害效果</strong></p>
+<pre><code class="language-typescript">[EffectType.BLUNT_RESISTANCE_DAMAGE]: {
+  effectType: EffectType.BLUNT_RESISTANCE_DAMAGE,
+  name: &quot;打击耐性伤害&quot;,
+  description: &quot;抵抗打击伤害&quot;,
+  duration: {
+    durationPolicyType: DurationPolicyType.INSTANT
+  } as InstantDurationData,
+  effectComps: [
+    new TagsThisEffectHasCompData([
+      EntityTag.EFFECT_DAMAGE,
+      EntityTag.ABILITY_TYPE_NORMAL,
+      EntityTag.EFFECT_DAMAGETYPE_BLUNT
+    ]),
+    new DodgeNormalAttackEffectCompData([CueIds.DODGE_TEXT]),
+    new EmmitTagEventEffectCompData({
+      tag: EntityTag.EFFECT_EVENT_DAMAGE_BLUNT,
+      isEmmitOnEffectExecuted: true
+    })
+  ],
+  attributeModifiers: [
+    {
+      attribute: AttributeType.IncomingDamage,
+      modifierOperation: AttributeModifierOperationType.ADD_BASE,
+      modifierMagnitude: {
+        type: MagnitudeType.CUSTOM_CALCULATION_CLASS,
+        coefficient: {
+          type: MagnitudeType.SET_BY_CALLER,
+          valueName: &quot;bluntResistanceDamageCoefficient&quot;
+        },
+        magnitudeCalculationType: MagnitudeCalculationType.ResistanceDamage,
+        customCalculationMagnitudeParameter: {
+          resistanceType: AttributeType.BluntResistance,
+          criticalCueIds: [CueIds.CRITICAL_TEXT]
+        }
+      }
+    }
+  ],
+  effectCues: [
+    {
+      requireModifierSuccessToTriggerCues: true,
+      cueIds: [CueIds.FARMER_NORMALATTACK_BEHIT_PARTICLE]
+    }
+  ]
+} as EffectData
+</code></pre>
+<h3 id="92-持续buff效果">9.2 持续Buff效果</h3>
+<p><strong>📝 临时防御提升</strong></p>
+<pre><code class="language-typescript">[EffectType.TEMPORARY_DEFENSE_BOOST]: {
+  effectType: EffectType.TEMPORARY_DEFENSE_BOOST,
+  name: &quot;临时防御增益&quot;,
+  description: &quot;增加50%物理防御，持续5秒&quot;,
+  duration: {
+    durationPolicyType: DurationPolicyType.HAS_DURATION,
+    durationMagnitude: {
+      type: MagnitudeType.SCALABLE_FLOAT,
+      value: 5.0
+    }
+  } as HasDurationDurationData,
+  attributeModifiers: [
+    {
+      attribute: AttributeType.BluntResistance,
+      modifierOperation: AttributeModifierOperationType.MULTIPLY_COMPOUND,
+      modifierMagnitude: {
+        type: MagnitudeType.SCALABLE_FLOAT,
+        value: 2.0  // 2倍 = 增加100%，实际是增加50%因为基础是1.0
+      }
+    }
+  ],
+  stacking: {
+    stackingType: StackingType.AGGREGATE_BY_TARGET,
+    stackLimitCount: 1,
+    stackDurationRefreshPolicy: StackDurationRefreshPolicy.REFRESH_ON_SUCCESSFULL_APPLICATION
+  }
+} as EffectData
+</code></pre>
+<h3 id="93-周期效果配置">9.3 周期效果配置</h3>
+<p><strong>📝 持续治疗效果</strong></p>
+<pre><code class="language-typescript">[EffectType.HEALING_OVER_TIME]: {
+  effectType: EffectType.HEALING_OVER_TIME,
+  name: &quot;持续治疗&quot;,
+  description: &quot;每秒恢复50点生命值，持续10秒&quot;,
+  duration: {
+    durationPolicyType: DurationPolicyType.HAS_DURATION,
+    durationMagnitude: {
+      type: MagnitudeType.SCALABLE_FLOAT,
+      value: 10.0
+    },
+    period: {
+      period: 1.0,  // 每1秒执行一次
+      bExecutePeriodOnApplication: true,  // 应用时立即执行
+      periodicInhibitionPolicy: PeriodicInhibitionPolicyType.RESET_PERIOD
+    }
+  } as HasDurationDurationData,
+  attributeModifiers: [
+    {
+      attribute: AttributeType.IncomingDamage,  // 负伤害 = 治疗
+      modifierOperation: AttributeModifierOperationType.ADD_BASE,
+      modifierMagnitude: {
+        type: MagnitudeType.SCALABLE_FLOAT,
+        value: -20  // 负值表示治疗
+      }
+    }
+  ]
+} as EffectData
+</code></pre>
+<h3 id="94-触发效果配置">9.4 触发效果配置</h3>
+<p><strong>📝 吸血效果</strong></p>
+<pre><code class="language-typescript">[EffectType.VAMPIRIC_EFFECT]: {
+  effectType: EffectType.VAMPIRIC_EFFECT,
+  name: &quot;吸血&quot;,
+  description: &quot;造成伤害时回复自身生命值&quot;,
+  duration: {
+    durationPolicyType: DurationPolicyType.HAS_DURATION,
+    durationMagnitude: {
+      type: MagnitudeType.SCALABLE_FLOAT,
+      value: 10.0
+    }
+  } as HasDurationDurationData,
+  effectComps: [
+    new TriggerEffectCompData({
+      addEffects: [EffectType.VAMPIRIC_HEAL],
+      triggerCondition: new PostEffectExecuteAttributeChangedTriggerCondition({
+        attributeType: AttributeType.IncomingDamage,
+        onlyOnAddOrReduce: &quot;add&quot;,
+        changeCondition: {
+          operator: CompareOperator.GREATER_THAN,
+          percentOrFixedType: &quot;fixed&quot;,
+          value: 0
+        },
+        effectOwnerIsSourceOrTarget: &quot;source&quot;  // 监听源实体造成的伤害
+      })
+    })
+  ]
+} as EffectData
+</code></pre>
+<h3 id="95-在技能中使用效果">9.5 在技能中使用效果</h3>
+<p><strong>📝 技能配置示例</strong></p>
+<pre><code class="language-typescript">// AbilityConfig.ts
+[AbilityType.NORMAL_ATTACK]: {
+  abilityType: AbilityType.NORMAL_ATTACK,
+  timeline: [
+    {
+      time: 500,
+      actions: [
+        {
+          actionType: ActionType.APPLY_EFFECT,
+          effectType: EffectType.BLUNT_RESISTANCE_DAMAGE,
+          targetSelect: { type: TargetSelectType.TARGET },
+          setByCallerValues: {
+            bluntResistanceDamageCoefficient: 0.1  // 10%攻击力
+          }
+        } as ApplyEffectActionData
+      ]
+    }
+  ]
+}
+</code></pre>
+<hr />
+<h2 id="10-扩展指南">10. 扩展指南</h2>
+<h3 id="101-创建自定义effectcomp">10.1 创建自定义EffectComp</h3>
+<p><strong>🔧 扩展步骤</strong></p>
+<p><img src="media/8fb4788f68a3d87b5070.webp" width="1760" height="764" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>示例：自定义EffectComp</strong></p>
+<pre><code class="language-typescript">// 1. 创建EffectComp类
+export class CustomEffectComp extends BaseEffectComp {
+  canEffectApply(
+    battle: ILogicWorld,
+    targetEntity: Entity,
+    effectApplyParams: EffectApplyParams,
+    compData: CustomEffectCompData
+  ): boolean {
+    // 自定义应用条件检查
+    const attrComp = targetEntity.getComponent&lt;Attribute&gt;(Attribute);
+    if (attrComp &amp;&amp; attrComp.getValue(AttributeType.CurrentHp) &lt; compData.minHp) {
+      return false;  // 生命值低于最小值时不能应用
+    }
+    return true;
+  }
+  
+  onEffectApplied(
+    battle: ILogicWorld,
+    targetEntity: Entity,
+    effectActiveInstance: EffectActiveInstanceData,
+    compData: CustomEffectCompData
+  ): void {
+    // 效果应用时的自定义逻辑
+    BattleLog.print(battle, BattleLogLevel.INFO, &quot;自定义效果已应用&quot;);
+  }
+}
+
+// 2. 创建EffectCompData类
+export class CustomEffectCompData extends EffectCompData {
+  compType = EffectCompType.CUSTOM;
+  minHp: number = 0;
+  
+  constructor(data: Partial&lt;CustomEffectCompData&gt;) {
+    super();
+    Object.assign(this, data);
+  }
+}
+
+// 3. 注册到Factory
+effectCompFactory.register(EffectCompType.CUSTOM, new CustomEffectComp());
+
+// 4. 在配置中使用
+[EffectType.CUSTOM_EFFECT]: {
+  effectComps: [
+    new CustomEffectCompData({ minHp: 50 })
+  ]
+} as EffectData
+</code></pre>
+<h3 id="102-创建自定义magnitude计算">10.2 创建自定义Magnitude计算</h3>
+<p><strong>📐 扩展步骤</strong></p>
+<p><img src="media/159fb4fe1d8628097653.webp" width="432" height="650" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>示例：自定义Magnitude计算</strong></p>
+<pre><code class="language-typescript">// 1. 创建计算类
+export class CustomMagnitudeCalculation extends BaseMagnitudeCalculation {
+  calculate(
+    battle: ILogicWorld,
+    effectActiveInstance: EffectActiveInstanceData,
+    magnitudeData: CustomCalculationClassMagnitudeData
+  ): number {
+    // 自定义计算逻辑
+    const source = effectActiveInstance.sourceEntity;
+    const target = effectActiveInstance.targetEntity;
+    const sourceAttr = source.getComponent&lt;Attribute&gt;(Attribute);
+    const targetAttr = target.getComponent&lt;Attribute&gt;(Attribute);
+    
+    const sourceAttack = sourceAttr.getValue(AttributeType.MeleeAttack);
+    const targetDefense = targetAttr.getValue(AttributeType.BluntResistance);
+    
+    // 自定义公式：攻击力 * 系数 - 防御力
+    return sourceAttack * magnitudeData.coefficient - targetDefense;
+  }
+}
+
+// 2. 注册到Factory
+magnitudeCalculationFactory.register(
+  MagnitudeCalculationType.Custom,
+  new CustomMagnitudeCalculation()
+);
+
+// 3. 在配置中使用
+{
+  modifierMagnitude: {
+    type: MagnitudeType.CUSTOM_CALCULATION_CLASS,
+    magnitudeCalculationType: MagnitudeCalculationType.Custom,
+    coefficient: 1.5
+  }
+}
+</code></pre>
+<hr />
+<h2 id="11-总结">11. 总结</h2>
+<h3 id="111-effect系统核心要点">11.1 Effect系统核心要点</h3>
+<p><strong>🎯 设计理念</strong></p>
+<p>Effect系统参考UE5 GAS的成熟设计，实现了完整的游戏效果管理机制，通过配置驱动和组件化设计，提供了强大的扩展能力和低学习成本。</p>
+<p><strong>✅ 核心优势</strong></p>
+<ol>
+<li>
+<p><strong>学习成本低</strong></p>
+<ul>
+<li>
+<p>参考GAS设计，概念直接映射</p>
+</li>
+<li>
+<p>API高度相似，迁移成本低</p>
+</li>
+<li>
+<p>完善的文档和示例</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>扩展性强</strong></p>
+<ul>
+<li>
+<p>完全配置驱动，无需修改代码</p>
+</li>
+<li>
+<p>模块化EffectComp组件系统</p>
+</li>
+<li>
+<p>支持自定义计算类</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>功能完整</strong></p>
+<ul>
+<li>
+<p>支持即时、持续、无限三种持续时间</p>
+</li>
+<li>
+<p>支持周期执行、叠加、抑制</p>
+</li>
+<li>
+<p>支持条件触发、标签系统</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>性能优化</strong></p>
+<ul>
+<li>
+<p>ECS架构高效查询</p>
+</li>
+<li>
+<p>配置数据缓存</p>
+</li>
+<li>
+<p>支持大量并发效果</p>
+</li>
+</ul>
+</li>
+</ol>
+<h3 id="112-使用建议">11.2 使用建议</h3>
+<p><strong>📌 何时使用即时效果：</strong></p>
+<ul>
+<li>
+<p>✅ 伤害、治疗等一次性效果</p>
+</li>
+<li>
+<p>✅ 不需要持续时间的瞬发效果</p>
+</li>
+<li>
+<p>✅ 立即执行并完成的效果</p>
+</li>
+</ul>
+<p><strong>📌 何时使用持续效果：</strong></p>
+<ul>
+<li>
+<p>✅ Buff、Debuff等临时效果</p>
+</li>
+<li>
+<p>✅ 需要持续一段时间的状态</p>
+</li>
+<li>
+<p>✅ 需要周期执行的效果</p>
+</li>
+</ul>
+<p><strong>📌 何时使用无限效果：</strong></p>
+<ul>
+<li>
+<p>✅ 被动技能、永久Buff</p>
+</li>
+<li>
+<p>✅ 需要手动移除的效果</p>
+</li>
+<li>
+<p>✅ 永久生效的状态</p>
+</li>
+</ul>
+<h3 id="113-最佳实践">11.3 最佳实践</h3>
+<p><strong>💡 配置建议</strong></p>
+<ol>
+<li>
+<p><strong>合理使用叠加策略</strong></p>
+<ul>
+<li>
+<p>同一技能多次施放：使用<code>AGGREGATE_BY_SOURCE</code></p>
+</li>
+<li>
+<p>多个技能叠加：使用<code>AGGREGATE_BY_TARGET</code></p>
+</li>
+<li>
+<p>独立效果：使用<code>NONE</code></p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>优化性能</strong></p>
+<ul>
+<li>
+<p>即时效果优先使用，减少内存占用</p>
+</li>
+<li>
+<p>合理设置叠加上限，避免无限叠加</p>
+</li>
+<li>
+<p>使用EffectComp组件化，减少重复代码</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>扩展性设计</strong></p>
+<ul>
+<li>
+<p>使用EffectComp实现复杂逻辑</p>
+</li>
+<li>
+<p>使用自定义Magnitude计算复杂公式</p>
+</li>
+<li>
+<p>通过配置组合实现新效果</p>
+</li>
+</ul>
+</li>
+</ol>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#typescript实现ue5-ecs架构战斗框架之effect系统">Typescript实现UE5 ECS架构战斗框架之Effect系统</a></li>
+<li><a href="#1-概述">1. 概述</a></li>
+<li><a href="#2-effect系统架构">2. Effect系统架构</a></li>
+<li><a href="#3-核心概念">3. 核心概念</a></li>
+<li><a href="#4-effect组件系统">4. Effect组件系统</a></li>
+<li><a href="#5-属性修改器系统">5. 属性修改器系统</a></li>
+<li><a href="#6-持续时间与周期">6. 持续时间与周期</a></li>
+<li><a href="#7-叠加与抑制">7. 叠加与抑制</a></li>
+<li><a href="#8-effect系统与gas对比">8. Effect系统与GAS对比</a></li>
+<li><a href="#9-配置与使用">9. 配置与使用</a></li>
+<li><a href="#10-扩展指南">10. 扩展指南</a></li>
+<li><a href="#11-总结">11. 总结</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

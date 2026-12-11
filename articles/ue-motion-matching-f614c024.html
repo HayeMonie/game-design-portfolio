@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE Motion Matching 调试与动画控制实战指南 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE Motion Matching 调试与动画控制实战指南</h1></header>
+      <div class="article-shell single">
+        <article class="prose original" lang="zh-CN"><p>Motion Matching 目前已经在许多项目中得到应用，相信大家也都在官方演示或技术文档中看到过它的介绍与惊艳的效果。<br />
+然而，当我们在自己的项目中，使用自家动捕资源和运动参数<strong>从零搭建Motion Matching系统</strong>时，往往会遇到不少“不如预期”的情况。<br />
+因此，本文想分享一些我们在开发过程中遇到的问题、对应的解决思路，以及几个非常<strong>实用的调试方法</strong>。</p>
+<h3 id="问题一运动轨迹与动画-root-motion-的匹配">问题一：运动轨迹与动画 Root Motion 的匹配</h3>
+<p>要想让运动轨迹与动画匹配良好，首先要理解——<strong>Epic 的 Motion Matching 实现是基于运动组件（Character Movement Component）的，而不是依赖Root Motion</strong>。<br />
+换句话说，<strong>滑步（Foot Sliding）是预期内的现象</strong>。</p>
+<p>在运动组件中，影响轨迹的主要参数包括：</p>
+<ul>
+<li>
+<p>移动速度（Max Walk Speed）</p>
+</li>
+<li>
+<p>加速度（Acceleration）</p>
+</li>
+<li>
+<p>减速度（Deceleration）</p>
+</li>
+<li>
+<p>地面摩擦力（Ground Friction）</p>
+</li>
+<li>
+<p>摩擦系数（Braking Friction Factor）</p>
+</li>
+</ul>
+<p>值得注意的是，这里<strong>并没有“旋转速度”这个参数。<br />
+在Epic的官方范例中，<code>RotationRate</code> 被设为 <code>-1</code>，表示无限旋转速率（即瞬间旋转）</strong>。<br />
+角色的实际旋转并不是由运动组件控制的，而是通过以下系统协同完成的：</p>
+<ul>
+<li>
+<p><strong>Orientation Warping</strong>（朝向扭曲）</p>
+</li>
+<li>
+<p><strong>Steering</strong>（转向逻辑）</p>
+</li>
+<li>
+<p><strong>Offset Root Bone</strong>（根骨偏移）</p>
+</li>
+<li>
+<p>以及动画Root Motion本身针对不同场景的调整</p>
+</li>
+</ul>
+<p>这些因素共同作用，才决定了最终角色的朝向与脚步表现。</p>
+<p>理解了这一点之后，我们就需要看下UE给提供了哪些debug工具</p>
+<h3 id="debug-工具与命令">Debug 工具与命令</h3>
+<p>理解原理之后，我们就需要看看 UE 提供了哪些调试工具来帮我们验证结果。<br />
+其中最常用、也最直观的命令是：</p>
+<p>a.AnimNode.PoseHistory.DebugTrajectory 1</p>
+<p><img src="media/8ecbf08091dc8f5c07b5.webp" width="1376" height="1181" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li>
+<p>启用后，系统会在视口中显示角色的运动轨迹。<br />
+这个命令在 <strong>PIE 模式或实时预览时</strong> 可以使用，但<strong>在 Rewind Debugger 回放时无效</strong>（因为PoseHistory是实时记录的）。<br />
+轨迹通常分为两种颜色：</p>
+<ul>
+<li>
+<p><strong>红色</strong>代表过去的轨迹（Past Trajectory）</p>
+</li>
+<li>
+<p><strong>蓝色</strong>代表预测的轨迹（Future Trajectory）</p>
+</li>
+</ul>
+<p>这些曲线能帮助你直观地观察运动弧度与转向变化。<br />
+轨迹的形状和弧度直接反映了运动组件的参数配置是否合理。</p>
+<p>如果工具支持，也可以把这些轨迹导出为曲线，导入到 Maya 或 MotionBuilder 中进行可视化分析。<br />
+这样动画师就能更直观地调整动画的 Root Motion，使其与系统的轨迹预期更贴合。</p>
+<blockquote>
+<p>📌 举例：<br />
+下面这条弧线可以作为 <strong>Turn 90° 动画</strong> 的Root Motion参考轨迹，<br />
+动画师可以据此优化脚步节奏与重心转移，使匹配更加自然。</p>
+</blockquote>
+</li>
+</ul>
+<p>2.在打开了轨迹之后，就可以配合rewind debugger里面这个功能看到运动组件和rootmotion（也就是动画本身）之间的差距</p>
+<p>下图是如何在rewind debugger中开启此功能
+<img src="media/1cc6b3b8224444c1c59d.webp" width="1540" height="642" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>下图是开启该功能后运行时截图：蓝色是代表运动组件，绿色则是rootmotion</p>
+<p><img src="media/6b023665037d0d87150c.webp" width="1340" height="1047" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="问题二匹配不到想要的动画从-schema-到-rewind-debugger-的联动分析">问题二：匹配不到想要的动画——从 Schema 到 Rewind Debugger 的联动分析</h2>
+<p>当出现“系统总是选不中我想要的那段动画”时，建议把 <strong>Pose Search Schema（匹配规则）</strong> 与 <strong>Rewind Debugger 中的 Pose Search 评分（Cost）</strong> 放在一起看：<br />
+前者定义<strong>如何算分</strong>，后者展示<strong>算出来的分</strong>。二者连起来，调试才有抓手。</p>
+<h3 id="schema-中的-channelstrajectory-与-posegroup">Schema 中的 Channels：<strong>Trajectory</strong> 与 <strong>Pose（Group）</strong></h3>
+<p>可理解为：<strong>Trajectory = 角色根运动/路径相关</strong>，<strong>Pose/Group = 姿态/骨骼特征相关</strong>。</p>
+<p><img src="media/4f1cb61112b8e7e7b49f.webp" width="1540" height="148" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>展开Trajectory轨迹通道：</p>
+<ul>
+<li>
+<p><strong>Index 0</strong>：过去 <strong>0.05s</strong> 的轨迹，权重 <strong>0.3</strong>（用于保证历史轨迹连续性）</p>
+</li>
+<li>
+<p><strong>Index 1</strong>：当前的<strong>速度与朝向</strong>，权重 <strong>1</strong></p>
+</li>
+<li>
+<p><strong>Index 2</strong>：未来 <strong>0.35s</strong> 的位置与朝向，权重 <strong>1</strong></p>
+</li>
+<li>
+<p><strong>Index 3</strong>：未来 <strong>0.7s</strong> 的位置轨迹，权重 <strong>1</strong></p>
+</li>
+</ul>
+<p><img src="media/29960103b3845c0c1473.webp" width="1540" height="1051" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>展开GroupChannel（pose通道）</p>
+<p><strong>Index 0 – Position</strong>：左脚<strong>相对右脚</strong>的位置（等价于步幅/步态形），权重 <strong>1.0</strong></p>
+<ul>
+<li>含义：优先确保左右脚空间关系正确，用于区分<strong>走/跑等步态</strong>。</li>
+</ul>
+<p><img src="media/35208e7d075fbb55dabe.webp" width="1540" height="420" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>Index 1 – Velocity（左脚）</strong>：脚步<strong>摆动/落脚时机</strong>。权重 <strong>0.3</strong>（稳健值）</p>
+<ul>
+<li>
+<p>想提高“左脚摆动被选中概率”，可调至 <strong>0.4~0.6</strong>。</p>
+</li>
+<li>
+<p><code>FeetVelZ</code> 表示采样脚的<strong>垂直速度</strong>，能清楚区分抬脚/落脚；放在同一 PSD 时，也能区分慢走（Vz 小）与疾跑（Vz 大）。</p>
+</li>
+</ul>
+<p><img src="media/a130046d5e4ea0e14ce8.webp" width="1540" height="483" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>Index 2 – Velocity（右脚）</strong>：与左脚对称，合起来判断<strong>完整脚步节奏</strong>。</p>
+<p><img src="media/9613e6270a186c9a0959.webp" width="1540" height="497" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>Index 3 – Heading（朝向）</strong>：常用 <strong>Pelvis</strong>，骨骼前向轴为 <strong>Y</strong>；当前权重 <strong>0.1</strong> 偏轻。</p>
+<ul>
+<li>
+<p>若是 <strong>Strafe Move</strong> 或对“面向目标”更在意，可提升至 <strong>0.2~0.4</strong>。</p>
+</li>
+<li>
+<p><code>Strip Z</code> 表示忽略 Z 分量，只关心水平方向；上下坡的小抖动会被屏蔽。</p>
+</li>
+</ul>
+<p><img src="media/fd30569ddfcfec245ed4.webp" width="1540" height="487" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>在 Rewind Debugger 里核对通道得分（Cost）</strong></p>
+<p>双击 Pose Search，勾选 Channels Breakdown，即可看到与 Schema 对应的分项得分：分值越低、越可能被选中（Cost 与“分数”相反）。</p>
+<p><img src="media/9560d4eb96ab9b65361c.webp" width="1540" height="795" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这里我打开刚才turn90时角色的pose search，勾选Channels Breakdown，就可以看到跟Schema里对于的通道得分（cost），越低的越容易被选中，因为“代价”低嘛，跟得分是相反的意思，这里要理解以下。</p>
+<p><strong>Traj 代表 Trajectory通道的整体cost</strong></p>
+<p><strong>TrajPos_xy -0.05</strong> 对应Trajectory通道的 <strong>index 0</strong></p>
+<p><strong>TrajVel_xy 0.00</strong> 对应Trajectory通道的 <strong>index 1 里的水平面速度</strong></p>
+<p><strong>TrajHeadX_xy 0.00</strong> 对应的是Trajectory通道 <strong>index 1 里的水平面的面朝向</strong></p>
+<p><strong>TrajVel_xy 0.35</strong> 对应Trajectory通道的 <strong>index 2 里的水平面速度</strong></p>
+<p><strong>TrajHeadX_xy 0.35</strong>对应的是Trajectory通道 <strong>index 2 里的水平面的面朝向</strong></p>
+<p><strong>TrajVel_xy 0.7</strong> 对应Trajectory通道的 <strong>index 2 里的水平面速度</strong></p>
+<p><strong>TrajHeadX_xy 0.7</strong>对应的是Trajectory通道 <strong>index 2 里的水平面的面朝向</strong></p>
+<p><strong>Group代表Group通道的整体cost</strong></p>
+<p><img src="media/0f9b78bbbd4925ef4d09.webp" width="1540" height="165" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>阅读方式</strong></p>
+<ul>
+<li>
+<p><strong>绿色</strong>：该子通道 Cost 较低，匹配良好；</p>
+</li>
+<li>
+<p><strong>红色</strong>：Cost 偏高，但 <strong>MM 会综合所有通道</strong> 计算最终得分，单一通道偏高不一定被淘汰。<br />
+在候选列表中，你会看到从绿色、黄绿、黄色、橙色到红色的“热度梯度”，排名越靠下，代表<strong>总体 Cost 越高、越不该被选中</strong>。</p>
+</li>
+</ul>
+<p><img src="media/8ec56116794c601ed137.webp" width="1540" height="720" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="问题三如何提高特定动画被选中的概率mm-notify-states">问题三：如何提高“特定动画”被选中的概率（MM Notify States）</h2>
+<p>当你完成了轨迹对齐与特征核查，仍发现<strong>某些动画由于“个性强/分布稀疏”而难以命中</strong>，可以用 <strong>MM 的 Notify States</strong> 做“策略性引导”。常用有三类：</p>
+<h3 id="1pose-search-motionmatchedbranchin">1）<code>Pose Search: MotionMatchedBranchIn</code></h3>
+<p>在<strong>允许插入</strong>的片段上打标（例如 Turn 90° 的前半段循环区），告诉系统：</p>
+<blockquote>
+<p>“可以从这里<strong>切入</strong>这段动画。”<br />
+这样做能避免系统选择到“切入不自然”的位置。</p>
+</blockquote>
+<p><img src="media/b1fbcca4efbeadf7a32b.webp" width="410" height="48" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="2pose-search--overridecontinuingposecostbias">2）<code>Pose Search : OverrideContinuingPoseCostBias</code></h3>
+<p>当某段动画<strong>已经在播放</strong>，希望它<strong>不要轻易被切走</strong>，就用它：</p>
+<ul>
+<li>
+<p>它会<strong>降低当前段的 Continuing Pose Cost</strong>（例如 <code>-1</code> 甚至 <code>-10</code>），</p>
+</li>
+<li>
+<p>让这段动画在整个查询中的<strong>相对 Cost 更低、粘性更强</strong>，直到 Notify 结束。<br />
+适合保护“长转身”“夸张表演”等对完整性要求高的段落。</p>
+</li>
+</ul>
+<p><img src="media/35821e936ab3b5e9c60d.webp" width="537" height="53" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/f95a010f28355e2d1b65.webp" width="610" height="76" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="3pose-search-blocktransitionin">3）<code>Pose Search: BlockTransitionIn</code></h3>
+<p>与 BranchIn 相对：</p>
+<blockquote>
+<p>“从这里<strong>禁止切入</strong>。”<br />
+常用于<strong>动画后半段</strong>，保护收尾与落地，不让系统在“尴尬帧”插入，保证完整观感。</p>
+</blockquote>
+<p><img src="media/f83856f95928a6e4a325.webp" width="508" height="44" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>掌握以上三种方法后，你就能在“不破坏系统全局智能性”的前提下，<strong>对关键动画施加温和而有效的偏好</strong>。</p>
+<p>通过以上分析与实测，我们从系统底层到动画表现层逐步梳理了 Motion Matching 的运行逻辑与调试思路：<br />
+从 <strong>运动组件轨迹</strong> 到 <strong>PoseSearch 特征通道</strong>，再到 <strong>Notify 控制策略</strong>，每一步都在帮助我们让“算法的选择”更接近“动画师的意图”。</p>
+<p>Motion Matching 并非完全自动的黑箱，而是一套<strong>可观察、可干预、可引导</strong>的系统。<br />
+理解并掌握它的调试与控制手段，是让项目真正受益于这一系统的关键。</p>
+<p>希望本文能让正在使用或准备使用 Motion Matching 的团队，对系统的“可控智能”有更深的理解。</p>
+</article>
+        
+      </div>
+    </main>
+</body>
+</html>

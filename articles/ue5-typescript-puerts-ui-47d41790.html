@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5+Typescript（puerts）UI框架之装饰器自动绑定蓝图控件 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5+Typescript（puerts）UI框架之装饰器自动绑定蓝图控件</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="1-背景与挑战">1. 背景与挑战</h2>
+<h3 id="11-传统ui开发问题">1.1 传统UI开发问题</h3>
+<pre><code class="language-plain">问题1: C++与TypeScript分离
+├─ UI逻辑在C++中实现
+├─ 游戏逻辑在TypeScript中
+├─ 跨语言通信复杂
+└─ ❌ 开发效率低下
+
+问题2: 蓝图控件手动绑定
+├─ 蓝图路径硬编码
+├─ 控件查找手动处理
+├─ 类型安全缺失
+└─ ❌ 维护困难
+
+问题3: 代码冗余
+├─ 每个控件都需要手动查找
+├─ 每个事件都需要手动绑定
+├─ 重复编写绑定代码
+└─ ❌ 代码冗余
+</code></pre>
+<h3 id="12-解决方案价值">1.2 解决方案价值</h3>
+<h4 id="装饰器驱动的核心价值">✅ 装饰器驱动的核心价值</h4>
+<pre><code class="language-plain">装饰器驱动绑定
+├─ @UEProperty自动绑定蓝图控件
+├─ @BindClick自动绑定事件
+├─ @BindListView自动绑定列表
+└─ ✅ 代码简洁、类型安全
+
+自动绑定C++蓝图属性
+├─ 通过C++ BaseUserWidget获取蓝图变量
+├─ Object.defineProperty重定义属性
+├─ 自动类型转换和错误处理
+└─ ✅ 开发效率高
+</code></pre>
+<hr />
+<h2 id="2-装饰器分类说明">2. 装饰器分类说明</h2>
+<h3 id="21-装饰器分类">2.1 装饰器分类</h3>
+<p>本框架的装饰器主要分为两大类：</p>
+<h4 id="属性装饰器">📌 属性装饰器</h4>
+<pre><code class="language-plain">属性装饰器 - 用于绑定UI控件属性
+├─ @UEProperty - 绑定蓝图控件到TypeScript属性
+├─ @BindText - 绑定文本属性
+├─ @BindImagePath - 绑定图像路径
+├─ @BindListView - 绑定列表视图
+├─ @BindProgress - 绑定进度条
+├─ @BindPosition - 绑定位置属性
+├─ @BindVisible - 绑定可见性
+└─ @BindSwitcher - 绑定切换器
+</code></pre>
+<h4 id="事件装饰器">🎯 事件装饰器</h4>
+<pre><code class="language-plain">事件装饰器 - 用于绑定UI控件事件
+├─ @BindClick - 绑定点击事件到ViewModel命令
+├─ @BindPressed - 绑定按下事件到ViewModel命令
+├─ @BindReleased - 绑定释放事件到ViewModel命令
+├─ @BindHovered - 绑定悬停事件到ViewModel命令
+├─ @BindUnHovered - 绑定离开事件到ViewModel命令
+├─ @OnViewClicked - 绑定点击事件到View方法
+├─ @OnViewPressed - 绑定按下事件到View方法
+└─ @OnViewReleased - 绑定释放事件到View方法
+</code></pre>
+<h3 id="22-装饰器工作原理">2.2 装饰器工作原理</h3>
+<p><a class="long-media" href="media/7267ba165073a2d0c05c.webp" target="_blank" rel="noopener"><img src="media/7267ba165073a2d0c05c.webp" width="343" height="999" loading="lazy" decoding="async" alt="文章配图"><span>查看完整长图 ↗</span></a></p>
+<hr />
+<h2 id="3-属性装饰器绑定">3. 属性装饰器绑定</h2>
+<h3 id="31-属性装饰器概述">3.1 属性装饰器概述</h3>
+<p>属性装饰器用于将C++蓝图控件自动绑定到TypeScript属性，实现自动获取和设置控件。</p>
+<h3 id="32-ueproperty装饰器">3.2 @UEProperty装饰器</h3>
+<h4 id="装饰器实现">装饰器实现</h4>
+<pre><code class="language-typescript">// ViewDecorators.ts - @UEProperty装饰器
+export function UEProperty(typeInfoOrType: PropertyInfo | UEWidgetType) {
+  return function (target: any, propertyKey: string) {
+    const className = target.constructor.name;
+    
+    // 处理类型信息
+    let propertyInfo: PropertyInfo;
+    if (typeof typeInfoOrType !== &quot;object&quot;) {
+      propertyInfo = { type: typeInfoOrType as any };
+    } else {
+      propertyInfo = typeInfoOrType;
+    }
+    
+    // 注册到静态Map中
+    ViewBindingManager.registerUEPropertyBinding(className, propertyKey, propertyInfo);
+  };
+}
+</code></pre>
+<h4 id="静态注册存储">静态注册存储</h4>
+<pre><code class="language-typescript">// ViewBindingManager.ts - 静态注册方法
+export class ViewBindingManager {
+  // 静态Map存储所有类的属性绑定信息
+  private static uePropertyBindings: Map&lt;string, Map&lt;string, PropertyInfo&gt;&gt; = new Map();
+  
+  public static registerUEPropertyBinding(
+    className: string, 
+    uePropertyKey: string, 
+    propertyInfo: PropertyInfo
+  ): void {
+    // 确保类映射存在
+    if (!ViewBindingManager.uePropertyBindings.has(className)) {
+      ViewBindingManager.uePropertyBindings.set(className, new Map&lt;string, PropertyInfo&gt;());
+    }
+    
+    // 存储属性信息
+    ViewBindingManager.uePropertyBindings.get(className).set(uePropertyKey, propertyInfo);
+  }
+}
+</code></pre>
+<h3 id="33-c到typescript的桥梁">3.3 C++到TypeScript的桥梁</h3>
+<h4 id="架构图">架构图</h4>
+<p><img src="media/049bf25b3d88c5b31eda.webp" width="604" height="1015" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="属性获取机制">属性获取机制</h4>
+<pre><code class="language-typescript">// ViewBindingManager.ts - 从C++获取蓝图属性
+private getWidgetProperty&lt;T&gt;(propertyName: string, propertyType: string): T | undefined {
+  const widget = this.target.getWidget(); // 获取C++ BaseUserWidget实例
+  
+  try {
+    // 根据类型调用不同的C++方法
+    if (propertyType === &quot;UE.Button&quot; || propertyType === &quot;UE.TextBlock&quot;) {
+      // 获取Widget类型控件
+      const widget = widget.GetWidgetBlueprintVar(propertyName);
+      return widget as T;
+    } else if (propertyType === &quot;boolean&quot;) {
+      return widget.GetBoolBlueprintVar(propertyName) as T;
+    } else if (propertyType === &quot;number&quot;) {
+      return widget.GetIntBlueprintVar(propertyName) as T;
+    } else if (propertyType === &quot;string&quot;) {
+      return widget.GetStringBlueprintVar(propertyName) as T;
+    } else if (propertyType === &quot;UE.Vector&quot;) {
+      return widget.GetVectorBlueprintVar(propertyName) as T;
+    } else if (propertyType === &quot;UE.Vector2D&quot;) {
+      return widget.GetVector2DBlueprintVar(propertyName) as T;
+    }
+  } catch (error) {
+    UILog.print(UILogLevel.ERROR, `获取属性失败: ${propertyName}, 错误: ${error}`);
+  }
+  
+  return undefined;
+}
+</code></pre>
+<h3 id="34-属性重定义机制">3.4 属性重定义机制</h3>
+<h4 id="bindueproperty实现">bindUEProperty实现</h4>
+<pre><code class="language-typescript">// ViewBindingManager.ts - 重定义属性getter/setter
+private bindUEProperty(propertyKey: string, propertyInfo: PropertyInfo): void {
+  const descriptor: PropertyDescriptor = {
+    get: () =&gt; {
+      // 从缓存获取
+      let propertyValue = this.getUEPropertyValue(propertyKey);
+      
+      if (!propertyValue) {
+        // 首次访问：从C++获取蓝图控件
+        propertyValue = this.getWidgetProperty(propertyKey, propertyInfo.type);
+        
+        // 缓存到ueProperties中
+        this.setUEPropertyValue(propertyKey, propertyValue);
+      }
+      
+      return propertyValue;
+    },
+    enumerable: true,
+    configurable: true
+  };
+
+  // 如果不是只读，添加setter
+  if (!propertyInfo.readOnly) {
+    descriptor.set = (value: any) =&gt; {
+      // 设置C++蓝图变量
+      this.setWidgetProperty(propertyKey, value);
+      // 更新缓存
+      this.setUEPropertyValue(propertyKey, value);
+    };
+  }
+
+  // 重定义属性
+  Object.defineProperty(this.target, propertyKey, descriptor);
+}
+</code></pre>
+<h4 id="属性设置机制">属性设置机制</h4>
+<pre><code class="language-typescript">// ViewBindingManager.ts - 设置C++蓝图属性
+private setWidgetProperty(propertyName: string, value: any): boolean {
+  const widget = this.target.getWidget();
+  
+  try {
+    // 根据值类型调用不同的C++方法
+    if (typeof value === &quot;boolean&quot;) {
+      return widget.SetBoolBlueprintVar(propertyName, value);
+    } else if (typeof value === &quot;number&quot;) {
+      // 判断是整数还是浮点数
+      if (Number.isInteger(value)) {
+        return widget.SetIntBlueprintVar(propertyName, value);
+      } else {
+        return widget.SetFloatBlueprintVar(propertyName, value);
+      }
+    } else if (typeof value === &quot;string&quot;) {
+      return widget.SetStringBlueprintVar(propertyName, value);
+    } else if (value instanceof UE.Vector) {
+      return widget.SetVectorBlueprintVar(propertyName, value);
+    } else if (value instanceof UE.Vector2D) {
+      return widget.SetVector2DBlueprintVar(propertyName, value);
+    }
+  } catch (error) {
+    UILog.print(UILogLevel.ERROR, `设置属性失败: ${propertyName}, 错误: ${error}`);
+    return false;
+  }
+  
+  return false;
+}
+</code></pre>
+<h3 id="35-属性绑定完整流程">3.5 属性绑定完整流程</h3>
+<pre><code class="language-javascript">flowchart TD
+    A[类定义阶段] --&gt; B[@UEProperty装饰器执行]
+    B --&gt; C[获取类名和属性名]
+    C --&gt; D[注册到uePropertyBindings静态Map]
+    
+    E[View初始化阶段] --&gt; F[ViewBindingManager.setupBindings]
+    F --&gt; G[读取uePropertyBindings]
+    G --&gt; H[遍历属性绑定信息]
+    H --&gt; I[调用bindUEProperty]
+    I --&gt; J[Object.defineProperty重定义]
+    J --&gt; K[getter: 从C++获取控件]
+    J --&gt; L[setter: 设置C++蓝图变量]
+    
+    M[运行时访问属性] --&gt; N[触发getter]
+    N --&gt; O{缓存中有值?}
+    O --&gt;|是| P[返回缓存值]
+    O --&gt;|否| Q[调用getWidgetProperty]
+    Q --&gt; R[调用C++ GetWidgetBlueprintVar]
+    R --&gt; S[缓存并返回控件实例]
+    
+    style A fill:#4CAF50,color:#fff
+    style B fill:#2196F3,color:#fff
+    style I fill:#2196F3,color:#fff
+    style K fill:#FF9800,color:#fff
+    style R fill:#FF9800,color:#fff
+    style S fill:#4CAF50,color:#fff
+</code></pre>
+<h3 id="36-使用示例">3.6 使用示例</h3>
+<pre><code class="language-typescript">// 使用@UEProperty装饰器声明UI控件
+export default class GMPanelView extends ViewBase {
+  @UEProperty(&quot;UE.ComboBoxString&quot;)
+  private ComboBoxCategory: UE.ComboBoxString;
+
+  @UEProperty(&quot;UE.Button&quot;)
+  private ButtonExecute: UE.Button;
+
+  @UEProperty(&quot;UE.ListView&quot;)
+  private ListViewParameters: UE.ListView;
+  
+  // 使用属性
+  public onInit(): void {
+    // 直接访问，自动从C++获取
+    this.ButtonExecute.SetIsEnabled(true);
+    this.ComboBoxCategory.AddOption(&quot;选项1&quot;);
+  }
+}
+</code></pre>
+<p><strong>执行流程</strong>：</p>
+<ol>
+<li>
+<p>类定义时，<code>@UEProperty</code> 装饰器执行，注册到静态Map</p>
+</li>
+<li>
+<p>View初始化时，<code>ViewBindingManager.setupBindings</code> 读取注册信息</p>
+</li>
+<li>
+<p>调用 <code>bindUEProperty</code> 重定义属性getter/setter</p>
+</li>
+<li>
+<p>访问属性时，getter自动从C++获取控件并缓存</p>
+</li>
+<li>
+<p>设置属性时，setter自动更新C++蓝图变量</p>
+</li>
+</ol>
+<hr />
+<h2 id="4-事件装饰器绑定">4. 事件装饰器绑定</h2>
+<h3 id="41-事件装饰器概述">4.1 事件装饰器概述</h3>
+<p>事件装饰器用于将C++控件事件自动绑定到ViewModel命令或View方法，实现事件处理的自动化。</p>
+<h3 id="42-事件绑定类型">4.2 事件绑定类型</h3>
+<p><img src="media/daf8bd5a79f3bb243bef.webp" width="998" height="889" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="43-绑定到viewmodel命令">4.3 绑定到ViewModel命令</h3>
+<h4 id="bindclick装饰器实现">@BindClick装饰器实现</h4>
+<pre><code class="language-typescript">// ViewDecorators.ts - @BindClick装饰器
+export function BindClick(commandName: string, ...args: any[]) {
+  return function (target: ViewBase, uePropertyKey: string) {
+    const className = target.constructor.name;
+    
+    // 注册命令绑定信息到静态Map
+    ViewBindingManager.registerCommandBinding(
+      className, 
+      uePropertyKey, 
+      commandName, 
+      &quot;OnClicked&quot;, 
+      args
+    );
+  };
+}
+
+// ViewBindingManager.ts - 注册命令绑定
+public static registerCommandBinding(
+  className: string, 
+  uePropertyKey: string, 
+  commandName: string, 
+  eventType: string, 
+  args: any[]
+): void {
+  // 确保命令绑定映射存在
+  if (!ViewBindingManager.commandBindings.has(className)) {
+    ViewBindingManager.commandBindings.set(className, []);
+  }
+  
+  // 存储绑定信息
+  ViewBindingManager.commandBindings.get(className).push({
+    propertyKey: uePropertyKey,
+    commandName,
+    eventType,
+    args
+  });
+}
+</code></pre>
+<h4 id="bindcommand实现">bindCommand实现</h4>
+<pre><code class="language-typescript">// ViewBindingManager.ts - 绑定命令到控件事件
+private bindCommand(
+  propertyKey: string, 
+  commandName: string, 
+  eventType: string = &quot;OnClicked&quot;, 
+  ...args: any[]
+): void {
+  // 1. 获取控件（通过重定义的getter）
+  const widget = this.target[propertyKey] as UE.Widget;
+  
+  // 2. 创建事件处理函数
+  const eventHandler = (...eventArgs: any[]) =&gt; {
+    // 调用ViewModelBindingManager执行命令
+    ViewModelBindingManager.executeCommand(
+      this.target.viewModel, 
+      commandName, 
+      ...args, 
+      ...eventArgs
+    );
+  };
+  
+  // 3. 存储事件处理程序以便清理
+  if (!this.commandEventHandlers.has(propertyKey)) {
+    this.commandEventHandlers.set(propertyKey, new Map());
+  }
+  this.commandEventHandlers.get(propertyKey).set(eventType, eventHandler);
+  
+  // 4. 绑定到C++控件事件
+  if (eventType === &quot;OnClicked&quot; &amp;&amp; widget instanceof UE.Button) {
+    widget.OnClicked.Add(eventHandler);
+  }
+}
+</code></pre>
+<h4 id="viewmodel命令注册">ViewModel命令注册</h4>
+<pre><code class="language-typescript">// ViewModelDecorators.ts - @OnClick装饰器
+export function OnClick() {
+  return function(target: ViewModel, methodName: string, descriptor: PropertyDescriptor) {
+    const className = target.constructor.name;
+    
+    // 注册命令到ViewModelBindingManager
+    ViewModelBindingManager.registerCommandBinding(className, methodName, descriptor);
+    return descriptor;
+  };
+}
+
+// ViewModelBindingManager.ts - 注册命令
+public static registerCommandBinding(
+  className: string, 
+  methodName: string, 
+  descriptor: PropertyDescriptor
+): void {
+  if (!ViewModelBindingManager.commandBindings.has(className)) {
+    ViewModelBindingManager.commandBindings.set(className, new Map&lt;string, Function&gt;());
+  }
+  
+  // 存储方法引用
+  ViewModelBindingManager.commandBindings.get(className).set(methodName, descriptor.value);
+}
+
+// ViewModelBindingManager.ts - 执行命令
+public static executeCommand(
+  target: ViewModel, 
+  commandName: string, 
+  ...args: any[]
+): any {
+  const className = target.constructor.name;
+  const commandBindings = ViewModelBindingManager.commandBindings.get(className);
+  
+  if (!commandBindings) {
+    return null;
+  }
+  
+  // 从静态Map中获取方法
+  const method = commandBindings.get(commandName);
+  if (typeof method === &quot;function&quot;) {
+    // 调用ViewModel方法
+    return method.apply(target, args);
+  }
+  
+  return null;
+}
+</code></pre>
+<h3 id="44-绑定到view方法">4.4 绑定到View方法</h3>
+<h4 id="onviewclicked装饰器实现">@OnViewClicked装饰器实现</h4>
+<pre><code class="language-typescript">// ViewDecorators.ts - @OnViewClicked装饰器
+export function OnViewClicked(methodName: string, ...args: any[]) {
+  return function (target: ViewBase, uePropertyKey: string) {
+    const className = target.constructor.name;
+    
+    // 注册View事件绑定信息
+    ViewBindingManager.registerViewEventBinding(
+      className, 
+      uePropertyKey, 
+      methodName, 
+      &quot;OnClicked&quot;, 
+      args
+    );
+  };
+}
+
+// ViewBindingManager.ts - 绑定View事件
+private bindViewEvent(
+  propertyKey: string, 
+  methodName: string, 
+  eventType: string = &quot;OnClicked&quot;, 
+  ...args: any[]
+): void {
+  // 1. 获取控件
+  const widget = this.target[propertyKey] as UE.Widget;
+  
+  // 2. 获取View方法
+  const method = this.target[methodName];
+  if (!method || typeof method !== &quot;function&quot;) {
+    UILog.print(UILogLevel.ERROR, `绑定View事件失败: 方法 ${methodName} 未找到`);
+    return;
+  }
+  
+  // 3. 创建事件处理函数
+  const eventHandler = (...eventArgs: any[]) =&gt; {
+    // 直接调用View方法
+    method.call(this.target, ...args, ...eventArgs);
+  };
+  
+  // 4. 存储事件处理程序以便清理
+  if (!this.viewEventHandlers.has(propertyKey)) {
+    this.viewEventHandlers.set(propertyKey, new Map());
+  }
+  this.viewEventHandlers.get(propertyKey).set(eventType, eventHandler);
+  
+  // 5. 绑定到C++控件事件
+  if (eventType === &quot;OnClicked&quot; &amp;&amp; widget instanceof UE.Button) {
+    widget.OnClicked.Add(eventHandler);
+  }
+}
+</code></pre>
+<h3 id="45-命令绑定完整流程">4.5 命令绑定完整流程</h3>
+<pre><code class="language-javascript">flowchart TD
+    A[类定义阶段] --&gt; B[@BindClick装饰器执行]
+    B --&gt; C[获取类名和属性名]
+    C --&gt; D[注册到commandBindings静态Map]
+    
+    A --&gt; E[@OnClick装饰器执行]
+    E --&gt; F[获取类名和方法名]
+    F --&gt; G[注册到ViewModelBindingManager.commandBindings]
+    
+    H[View初始化阶段] --&gt; I[ViewBindingManager.setupBindings]
+    I --&gt; J[读取commandBindings静态Map]
+    J --&gt; K[遍历绑定信息]
+    K --&gt; L[调用bindCommand]
+    L --&gt; M[获取控件实例]
+    M --&gt; N[创建eventHandler闭包]
+    N --&gt; O[存储到commandEventHandlers]
+    O --&gt; P[绑定到C++控件事件]
+    
+    Q[运行时] --&gt; R[用户点击按钮]
+    R --&gt; S[C++ OnClicked委托触发]
+    S --&gt; T[eventHandler执行]
+    T --&gt; U[ViewModelBindingManager.executeCommand]
+    U --&gt; V[从静态Map获取方法]
+    V --&gt; W[method.apply调用ViewModel方法]
+    
+    style A fill:#4CAF50,color:#fff
+    style B fill:#2196F3,color:#fff
+    style E fill:#2196F3,color:#fff
+    style L fill:#2196F3,color:#fff
+    style P fill:#FF9800,color:#fff
+    style W fill:#2196F3,color:#fff
+</code></pre>
+<h3 id="46-view事件绑定完整流程">4.6 View事件绑定完整流程</h3>
+<pre><code class="language-javascript">flowchart TD
+    A[类定义阶段] --&gt; B[@OnViewClicked装饰器执行]
+    B --&gt; C[获取类名、属性名和方法名]
+    C --&gt; D[注册到viewEventBindings静态Map]
+    
+    E[View初始化阶段] --&gt; F[ViewBindingManager.setupBindings]
+    F --&gt; G[读取viewEventBindings静态Map]
+    G --&gt; H[遍历绑定信息]
+    H --&gt; I[调用bindViewEvent]
+    I --&gt; J[获取控件实例]
+    J --&gt; K[获取View方法]
+    K --&gt; L[创建eventHandler闭包]
+    L --&gt; M[存储到viewEventHandlers]
+    M --&gt; N[绑定到C++控件事件]
+    
+    O[运行时] --&gt; P[用户点击按钮]
+    P --&gt; Q[C++ OnClicked委托触发]
+    Q --&gt; R[eventHandler执行]
+    R --&gt; S[method.call直接调用View方法]
+    
+    style A fill:#4CAF50,color:#fff
+    style B fill:#2196F3,color:#fff
+    style I fill:#2196F3,color:#fff
+    style N fill:#FF9800,color:#fff
+    style S fill:#4CAF50,color:#fff
+</code></pre>
+<h3 id="47-使用示例">4.7 使用示例</h3>
+<h4 id="绑定到viewmodel命令">绑定到ViewModel命令</h4>
+<pre><code class="language-typescript">// View层 - 绑定到ViewModel命令
+export default class GMPanelView extends ViewBase {
+  @BindClick(&quot;onExecuteClicked&quot;)
+  @UEProperty(&quot;UE.Button&quot;)
+  private ButtonExecute: UE.Button;
+}
+
+// ViewModel层 - 定义命令方法
+export class GMPanelViewModel extends ViewModel {
+  @OnClick()
+  public onExecuteClicked(): void {
+    console.log(&quot;执行命令&quot;);
+    // 处理业务逻辑
+  }
+}
+</code></pre>
+<h4 id="绑定到view方法">绑定到View方法</h4>
+<pre><code class="language-typescript">// View层 - 绑定到View方法
+export default class GMPanelView extends ViewBase {
+  @OnViewClicked(&quot;onButtonClick&quot;)
+  @UEProperty(&quot;UE.Button&quot;)
+  private ButtonExecute: UE.Button;
+  
+  private onButtonClick(): void {
+    console.log(&quot;按钮被点击&quot;);
+    // 处理UI逻辑
+  }
+}
+</code></pre>
+<p><strong>执行流程</strong>：</p>
+<ol>
+<li>
+<p><strong>命令绑定</strong>：<code>@BindClick</code> 注册到 <code>ViewBindingManager.commandBindings</code>，<code>@OnClick</code> 注册到 <code>ViewModelBindingManager.commandBindings</code>，View初始化时绑定C++控件事件，用户点击时通过 <code>executeCommand</code> 调用ViewModel方法</p>
+</li>
+<li>
+<p><strong>View事件绑定</strong>：<code>@OnViewClicked</code> 注册到 <code>ViewBindingManager.viewEventBindings</code>，View初始化时绑定C++控件事件，用户点击时直接调用View方法</p>
+</li>
+</ol>
+<hr />
+<h2 id="5-总结">5. 总结</h2>
+<h3 id="51-核心机制总结">5.1 核心机制总结</h3>
+<h4 id="属性装饰器机制">📌 属性装饰器机制</h4>
+<pre><code class="language-plain">属性装饰器工作流程
+├─ 类定义时：装饰器执行，注册到静态Map
+├─ View初始化：读取静态注册信息
+├─ 属性重定义：Object.defineProperty重定义getter/setter
+├─ getter：从C++ BaseUserWidget获取控件并缓存
+├─ setter：设置C++蓝图变量
+└─ 自动缓存：避免重复调用C++，提升性能
+</code></pre>
+<h4 id="事件装饰器机制">🎯 事件装饰器机制</h4>
+<pre><code class="language-plain">事件装饰器工作流程
+├─ 类定义时：装饰器执行，注册到静态Map
+├─ View初始化：读取静态注册信息
+├─ 事件绑定：创建eventHandler闭包
+├─ C++绑定：绑定到C++控件事件委托
+├─ 运行时：C++事件触发 → eventHandler执行
+└─ 命令执行：通过executeCommand调用ViewModel方法或直接调用View方法
+</code></pre>
+<h3 id="52-技术亮点">5.2 技术亮点</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>特性</th>
+<th>实现方式</th>
+<th>优势</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>装饰器注册</strong></td>
+<td>静态Map存储绑定信息</td>
+<td>编译时注册，运行时使用</td>
+</tr>
+<tr>
+<td><strong>属性重定义</strong></td>
+<td>Object.defineProperty</td>
+<td>拦截属性访问，自动绑定</td>
+</tr>
+<tr>
+<td><strong>C++桥接</strong></td>
+<td>BaseUserWidget方法调用</td>
+<td>类型安全，自动转换</td>
+</tr>
+<tr>
+<td><strong>缓存机制</strong></td>
+<td>ueProperties存储</td>
+<td>避免重复调用C++，提升性能</td>
+</tr>
+<tr>
+<td><strong>事件委托</strong></td>
+<td>C++事件委托绑定</td>
+<td>自动事件处理，代码简洁</td>
+</tr>
+<tr>
+<td><strong>类型安全</strong></td>
+<td>TypeScript类型检查</td>
+<td>编译期错误检测</td>
+</tr>
+</tbody>
+</table></div></article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#1-背景与挑战">1. 背景与挑战</a></li>
+<li><a href="#2-装饰器分类说明">2. 装饰器分类说明</a></li>
+<li><a href="#3-属性装饰器绑定">3. 属性装饰器绑定</a></li>
+<li><a href="#4-事件装饰器绑定">4. 事件装饰器绑定</a></li>
+<li><a href="#5-总结">5. 总结</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

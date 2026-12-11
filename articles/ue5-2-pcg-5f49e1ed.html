@@ -1,0 +1,1807 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5.2 PCG美术向入门攻略 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5.2 PCG美术向入门攻略</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="ue52-pcg美术向入门攻略">UE5.2 PCG美术向入门攻略</h2>
+<blockquote>
+<p><strong>导语</strong></p>
+<p>这篇文章记录了我最近学习UE5.2 PCG模块的一些知识积累，希望能给和我一样的美术同学提供学习便利。文章会分为上下两篇，上篇会介绍PCG模块的基础设置、制作思路以及常用节点，下篇会介绍Assembly使用、通过向量运算解决Actor朝向等进阶用法。</p>
+<p>文章中的内容来源于学习过程中看过的文章及教程，所以内容会有一定重复，如有侵权，我会立刻删除，如有错漏，也请各位大佬多多指正。</p>
+</blockquote>
+<hr />
+<h2 id="目录">目录</h2>
+<ul>
+<li><a href="#第一部分pcg基础概念">第一部分：PCG基础概念</a>
+<ul>
+<li><a href="#11-什么是pcg">1.1 什么是PCG</a></li>
+<li><a href="#12-pcg的核心优势">1.2 PCG的核心优势</a></li>
+<li><a href="#13-pcg与houdini对比">1.3 PCG与Houdini对比</a></li>
+</ul>
+</li>
+<li><a href="#第二部分快速上手">第二部分：快速上手</a>
+<ul>
+<li><a href="#21-启用pcg插件">2.1 启用PCG插件</a></li>
+<li><a href="#22-创建pcg图表">2.2 创建PCG图表</a></li>
+<li><a href="#23-添加到关卡的三种方法">2.3 添加到关卡的三种方法</a></li>
+<li><a href="#24-编辑界面和基础操作">2.4 编辑界面和基础操作</a></li>
+</ul>
+</li>
+<li><a href="#第三部分pcg核心思维模型">第三部分：PCG核心思维模型</a>
+<ul>
+<li><a href="#31-以点为核心的设计理念">3.1 以点为核心的设计理念</a></li>
+<li><a href="#32-pcg工作流三步骤">3.2 PCG工作流三步骤</a></li>
+<li><a href="#33-常用节点组合">3.3 常用节点组合</a></li>
+</ul>
+</li>
+<li><a href="#第四部分核心节点详解">第四部分：核心节点详解</a>
+<ul>
+<li><a href="#41-采样器节点sampler">4.1 采样器节点（Sampler）</a></li>
+<li><a href="#42-密度处理节点">4.2 密度处理节点</a></li>
+<li><a href="#43-点变换节点">4.3 点变换节点</a></li>
+<li><a href="#44-生成节点">4.4 生成节点</a></li>
+</ul>
+</li>
+<li><a href="#第五部分实战案例actor伴生系统">第五部分：实战案例——Actor伴生系统</a>
+<ul>
+<li><a href="#51-植被伴生createpointsgrid--copypoints">5.1 植被伴生：CreatePointsGrid + CopyPoints</a></li>
+<li><a href="#52-网格伴生meshsampler--copypoints">5.2 网格伴生：MeshSampler + CopyPoints</a></li>
+</ul>
+</li>
+<li><a href="#第六部分进阶技巧处理actor穿插">第六部分：进阶技巧——处理Actor穿插</a>
+<ul>
+<li><a href="#61-不同actor间的穿插处理">6.1 不同Actor间的穿插处理</a></li>
+<li><a href="#62-同种actor间的穿插处理">6.2 同种Actor间的穿插处理</a></li>
+</ul>
+</li>
+<li><a href="#第七部分模块化设计subgraph子图表">第七部分：模块化设计——SubGraph子图表</a>
+<ul>
+<li><a href="#71-子图表的概念与优势">7.1 子图表的概念与优势</a></li>
+<li><a href="#72-创建和使用子图表">7.2 创建和使用子图表</a></li>
+</ul>
+</li>
+<li><a href="#第八部分样条线应用splinesampler">第八部分：样条线应用——SplineSampler</a>
+<ul>
+<li><a href="#81-创建spline蓝图">8.1 创建Spline蓝图</a></li>
+<li><a href="#82-对spline进行采样">8.2 对Spline进行采样</a></li>
+<li><a href="#83-spline的高级应用">8.3 Spline的高级应用</a></li>
+</ul>
+</li>
+<li><a href="#第九部分最佳实践与性能优化">第九部分：最佳实践与性能优化</a>
+<ul>
+<li><a href="#91-性能优化建议">9.1 性能优化建议</a></li>
+<li><a href="#92-调试技巧">9.2 调试技巧</a></li>
+<li><a href="#93-常见问题与解决方案">9.3 常见问题与解决方案</a></li>
+</ul>
+</li>
+<li><a href="#附录">附录</a></li>
+</ul>
+<hr />
+<h2 id="第一部分pcg基础概念">第一部分：PCG基础概念</h2>
+<h3 id="11-什么是pcg">1.1 什么是PCG</h3>
+<p><strong>PCG（Procedural Content Generation，程序化内容生成）</strong> 是一种通过算法和规则自动生成游戏内容的技术。在UE5.2及以上版本中，PCG模块作为内置功能直接可用，无需依赖Houdini等外部软件。</p>
+<h4 id="pcg的本质">PCG的本质</h4>
+<p>PCG不是简单的随机生成，而是<strong>规则驱动的可控生成</strong>。它通过以下三个核心要素实现内容生成：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>核心要素</th>
+<th>说明</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>输入数据</strong></td>
+<td>生成内容的基础数据源</td>
+<td>地形、网格体、样条线、体积</td>
+</tr>
+<tr>
+<td><strong>生成规则</strong></td>
+<td>控制生成逻辑的算法</td>
+<td>密度分布、距离衰减、朝向筛选</td>
+</tr>
+<tr>
+<td><strong>输出结果</strong></td>
+<td>最终生成的游戏对象</td>
+<td>植被、岩石、建筑、道路</td>
+</tr>
+</tbody>
+</table></div><h4 id="pcg的工作原理">PCG的工作原理</h4>
+<pre><code>输入数据（地形/网格/样条线）
+    ↓
+采样生成点（SurfaceSampler/MeshSampler等）
+    ↓
+点数据处理（密度筛选、位置变换、属性添加）
+    ↓
+生成Actor（StaticMeshSpawner）
+</code></pre>
+<hr />
+<h3 id="12-pcg的核心优势">1.2 PCG的核心优势</h3>
+<p>对比传统的手工摆放、Houdini以及UE4 Procedural Foliage Tool，UE5.2 PCG具有以下显著优势：</p>
+<h4 id="优势对比表">优势对比表</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>特性</th>
+<th>UE5.2 PCG</th>
+<th>Houdini</th>
+<th>UE4 Procedural Foliage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>实时性</strong></td>
+<td>✅ 引擎内实时调试</td>
+<td>❌ 需要烘焙导入</td>
+<td>✅ 引擎内实时</td>
+</tr>
+<tr>
+<td><strong>学习曲线</strong></td>
+<td>✅ 节点化，易上手</td>
+<td>❌ 需要专业背景</td>
+<td>⚠️ 功能受限</td>
+</tr>
+<tr>
+<td><strong>灵活性</strong></td>
+<td>✅ 高度可定制</td>
+<td>✅ 高度可定制</td>
+<td>❌ 功能单一</td>
+</tr>
+<tr>
+<td><strong>集成度</strong></td>
+<td>✅ 原生集成</td>
+<td>❌ 需要插件</td>
+<td>✅ 原生功能</td>
+</tr>
+<tr>
+<td><strong>变化丰富度</strong></td>
+<td>✅ Assembly支持</td>
+<td>✅ HDA支持</td>
+<td>❌ 变化有限</td>
+</tr>
+<tr>
+<td><strong>团队协作</strong></td>
+<td>✅ SubGraph复用</td>
+<td>⚠️ 依赖流程</td>
+<td>❌ 不支持</td>
+</tr>
+</tbody>
+</table></div><h4 id="具体优势详解">具体优势详解</h4>
+<p><strong>1. 更直观——所见即所得</strong></p>
+<ul>
+<li>在引擎内直接调整参数</li>
+<li>每个节点可实时预览</li>
+<li>无需频繁导入导出</li>
+<li>调试效率大幅提升</li>
+</ul>
+<p><strong>2. 易上手——节点化编程</strong></p>
+<ul>
+<li>类似蓝图的节点系统</li>
+<li>无需编写代码</li>
+<li>逻辑清晰易理解</li>
+<li>美术也能快速掌握</li>
+</ul>
+<p><strong>3. 变化丰富——Assembly系统</strong></p>
+<ul>
+<li>通过Assembly创建组合变体</li>
+<li>层级结构提供无限可能</li>
+<li>轻松实现自然随机感</li>
+<li>提升场景丰富度</li>
+</ul>
+<p><strong>4. 复用和协同——SubGraph机制</strong></p>
+<ul>
+<li>子图表可重复使用</li>
+<li>便于团队共享资源</li>
+<li>统一生成规范</li>
+<li>提升工作效率</li>
+</ul>
+<hr />
+<h3 id="13-pcg与houdini对比">1.3 PCG与Houdini对比</h3>
+<p>虽然Houdini在程序化生成领域地位重要，但UE5.2 PCG在某些场景下更具优势：</p>
+<h4 id="适用场景对比">适用场景对比</h4>
+<p><strong>PCG更适合：</strong></p>
+<ul>
+<li>✅ 快速原型开发</li>
+<li>✅ 实时交互设计</li>
+<li>✅ 团队协作项目</li>
+<li>✅ 轻量级程序化需求</li>
+<li>✅ 美术主导的工作流</li>
+</ul>
+<p><strong>Houdini更适合：</strong></p>
+<ul>
+<li>✅ 复杂程序化建模</li>
+<li>✅ 跨引擎资产生产</li>
+<li>✅ 高精度地形生成</li>
+<li>✅ 物理模拟结合</li>
+<li>✅ 技术美术主导的工作流</li>
+</ul>
+<h4 id="选择建议">选择建议</h4>
+<pre><code>如果您的需求是：
+├── 仅在UE中使用 → 选择PCG
+├── 需要实时调试 → 选择PCG
+├── 团队协作为主 → 选择PCG
+├── 需要复杂建模 → 选择Houdini
+└── 跨引擎需求 → 选择Houdini
+</code></pre>
+<p><strong>重要提示</strong>：好的工具只是为创作提供了方便，最终决定场景品质的还是创作者本身。<strong>明确的思路和合理的编排是发挥UE5.2 PCG模块潜力的关键</strong>。</p>
+<hr />
+<h2 id="第二部分快速上手">第二部分：快速上手</h2>
+<h3 id="21-启用pcg插件">2.1 启用PCG插件</h3>
+<h4 id="操作步骤">操作步骤</h4>
+<p><strong>步骤1：打开插件管理器</strong></p>
+<ul>
+<li>在UE5.2及以上版本中</li>
+<li>点击菜单栏 <code>Edit → Plugins</code></li>
+<li>或使用快捷键 <code>Ctrl + Shift + E</code></li>
+</ul>
+<p><strong>步骤2：搜索并启用PCG插件</strong></p>
+<ul>
+<li>在搜索框输入 <code>PCG</code></li>
+<li>找到 <code>Procedural Content Generation</code> 插件</li>
+<li>勾选 <code>Enabled</code> 复选框</li>
+</ul>
+<p><strong>步骤3：重启引擎</strong></p>
+<ul>
+<li>点击提示框中的 <code>Restart Now</code> 按钮</li>
+<li>等待引擎重启完成</li>
+</ul>
+<p><img src="media/a9d94fcde486114e2274.webp" width="1540" height="292" loading="lazy" decoding="async" alt="文章配图"></p>
+<blockquote>
+<p><strong>注意</strong>：PCG插件在UE5.2及以后版本中默认可用，无需额外下载。</p>
+</blockquote>
+<hr />
+<h3 id="22-创建pcg图表">2.2 创建PCG图表</h3>
+<h4 id="创建方法">创建方法</h4>
+<p><strong>在Content Browser中创建</strong>：</p>
+<ol>
+<li>右键点击Content Browser空白处</li>
+<li>选择 <code>Blueprints → PCG Graph</code></li>
+<li>命名图表（如：<code>PCG_Vegetation</code>）</li>
+<li>双击打开图表编辑器</li>
+</ol>
+<p><img src="media/67d69acc88fba9e5f311.webp" width="387" height="116" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="pcg图表的基本结构">PCG图表的基本结构</h4>
+<p>每个PCG图表都包含：</p>
+<ul>
+<li><strong>输入节点</strong>：定义数据源</li>
+<li><strong>处理节点</strong>：处理点数据</li>
+<li><strong>输出节点</strong>：生成最终结果</li>
+</ul>
+<hr />
+<h3 id="23-添加到关卡的三种方法">2.3 添加到关卡的三种方法</h3>
+<p>将PCG图表添加到关卡中有三种常用方法，各有优缺点：</p>
+<h4 id="方法对比表">方法对比表</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>方法</th>
+<th>优点</th>
+<th>缺点</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>拖拽法</strong></td>
+<td>快速简单</td>
+<td>不易管理</td>
+<td>快速测试</td>
+</tr>
+<tr>
+<td><strong>PCGVolume</strong></td>
+<td>可视化范围</td>
+<td>功能受限</td>
+<td>简单生成</td>
+</tr>
+<tr>
+<td><strong>蓝图组件</strong></td>
+<td>灵活强大</td>
+<td>配置复杂</td>
+<td>实际项目</td>
+</tr>
+</tbody>
+</table></div><h4 id="方法1从content-browser拖拽">方法1：从Content Browser拖拽</h4>
+<p><strong>操作步骤</strong>：</p>
+<ol>
+<li>在Content Browser中找到PCG图表</li>
+<li>直接拖拽到关卡视口中</li>
+<li>自动创建PCG组件</li>
+</ol>
+<p><strong>适用场景</strong>：快速测试、原型开发</p>
+<h4 id="方法2使用pcgvolume">方法2：使用PCGVolume</h4>
+<p><strong>操作步骤</strong>：</p>
+<ol>
+<li>在关卡中添加 <code>PCGVolume</code> Actor</li>
+<li>在Details面板中找到 <code>PCG Component</code></li>
+<li>在 <code>Graph</code> 属性中指定PCG图表</li>
+</ol>
+<p><strong>适用场景</strong>：需要可视化生成范围的场景</p>
+<h4 id="方法3蓝图组件方式">方法3：蓝图组件方式</h4>
+<p><strong>操作步骤</strong>：</p>
+<ol>
+<li>创建Blueprint Class（继承Actor）</li>
+<li>添加 <code>Box Component</code>（定义范围）</li>
+<li>添加 <code>PCG Component</code></li>
+<li>在Details面板为PCG组件指定图表</li>
+</ol>
+<p><strong>适用场景</strong>：实际项目开发、需要复杂逻辑控制</p>
+<p><img src="media/b626e768441848ab90db.webp" width="388" height="168" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h3 id="24-编辑界面和基础操作">2.4 编辑界面和基础操作</h3>
+<h4 id="界面布局">界面布局</h4>
+<p>PCG图表编辑器包含三个主要面板：</p>
+<p><img src="media/29a6e29646524bc9d181.webp" width="1540" height="832" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>1. 节点列表（Palette）</strong></p>
+<ul>
+<li>提供所有可用节点</li>
+<li>按功能分类组织</li>
+<li>支持搜索功能</li>
+</ul>
+<p><strong>2. 图表编辑面板（Graph Editor）</strong></p>
+<ul>
+<li>节点连接和编辑区域</li>
+<li>支持拖拽、缩放、平移</li>
+<li>右键菜单快速添加节点</li>
+</ul>
+<p><strong>3. 细节面板（Details Panel）</strong></p>
+<ul>
+<li>显示选中节点的属性</li>
+<li>调整节点参数</li>
+<li>查看节点信息</li>
+</ul>
+<h4 id="常用快捷键">常用快捷键</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>快捷键</th>
+<th>功能</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>E</strong></td>
+<td>启用/禁用节点</td>
+<td>快速开关节点</td>
+</tr>
+<tr>
+<td><strong>D</strong></td>
+<td>预览节点</td>
+<td>在视口中预览该节点结果</td>
+</tr>
+<tr>
+<td><strong>Space</strong></td>
+<td>添加节点</td>
+<td>打开节点搜索菜单</td>
+</tr>
+<tr>
+<td><strong>Ctrl + C/V</strong></td>
+<td>复制/粘贴节点</td>
+<td>复制节点及其设置</td>
+</tr>
+<tr>
+<td><strong>Delete</strong></td>
+<td>删除节点</td>
+<td>删除选中节点</td>
+</tr>
+<tr>
+<td><strong>Ctrl + Z</strong></td>
+<td>撤销</td>
+<td>撤销上一步操作</td>
+</tr>
+</tbody>
+</table></div><h4 id="基础操作流程">基础操作流程</h4>
+<pre><code>1. 从节点列表拖拽节点到图表
+    ↓
+2. 连接节点输入输出
+    ↓
+3. 在Details面板调整参数
+    ↓
+4. 按D预览结果
+    ↓
+5. 调整直至满意
+</code></pre>
+<hr />
+<h2 id="第三部分pcg核心思维模型">第三部分：PCG核心思维模型</h2>
+<h3 id="31-以点为核心的设计理念">3.1 以点为核心的设计理念</h3>
+<h4 id="点point的概念">点（Point）的概念</h4>
+<p><strong>PCG系统是以点为核心的</strong>。理解&quot;点&quot;的概念是掌握PCG的关键：</p>
+<p><strong>点的定义</strong>：</p>
+<ul>
+<li>点是PCG中的基本数据单元</li>
+<li>每个点包含：位置、旋转、缩放、密度、法线等属性</li>
+<li>所有的生成都基于点的处理</li>
+</ul>
+<p><strong>点的属性表</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>属性名</th>
+<th>类型</th>
+<th>说明</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Position</strong></td>
+<td>FVector</td>
+<td>点的世界坐标</td>
+<td>确定Actor位置</td>
+</tr>
+<tr>
+<td><strong>Rotation</strong></td>
+<td>FRotator</td>
+<td>点的旋转</td>
+<td>确定Actor朝向</td>
+</tr>
+<tr>
+<td><strong>Scale</strong></td>
+<td>FVector</td>
+<td>点的缩放</td>
+<td>确定Actor大小</td>
+</tr>
+<tr>
+<td><strong>Density</strong></td>
+<td>float</td>
+<td>点的密度值</td>
+<td>用于筛选和权重</td>
+</tr>
+<tr>
+<td><strong>Normal</strong></td>
+<td>FVector</td>
+<td>点的法线方向</td>
+<td>用于朝向计算</td>
+</tr>
+<tr>
+<td><strong>Extents</strong></td>
+<td>FVector</td>
+<td>点的边界范围</td>
+<td>用于碰撞检测</td>
+</tr>
+</tbody>
+</table></div><h4 id="为什么以点为核心">为什么以点为核心？</h4>
+<p><strong>设计优势</strong>：</p>
+<ol>
+<li><strong>统一抽象</strong>：所有输入数据都被转换为点</li>
+<li><strong>灵活处理</strong>：可以自由修改点的任何属性</li>
+<li><strong>高效筛选</strong>：通过密度快速过滤点</li>
+<li><strong>易于理解</strong>：点比复杂几何体更直观</li>
+</ol>
+<p><strong>工作流程示例</strong>：</p>
+<pre><code>地形 → SurfaceSampler → 点集合
+                           ↓
+                      点处理（密度、变换）
+                           ↓
+                      StaticMeshSpawner
+                           ↓
+                         树木Actor
+</code></pre>
+<hr />
+<h3 id="32-pcg工作流三步骤">3.2 PCG工作流三步骤</h3>
+<p>在开始前，让我们先理解PCG的基本思路。再复杂的逻辑，概括出来也就是三个部分：</p>
+<p><img src="media/e9f2e36463572662bb4a.webp" width="874" height="375" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="第一步生成点generate-points">第一步：生成点（Generate Points）</h4>
+<p><strong>目标</strong>：通过各种采样器生成初始点集</p>
+<p><strong>常用方法</strong>：</p>
+<ul>
+<li><strong>SurfaceSampler</strong>：在表面上采样</li>
+<li><strong>MeshSampler</strong>：在网格体上采样</li>
+<li><strong>SplineSampler</strong>：沿样条线采样</li>
+<li><strong>VolumeSampler</strong>：在体积内采样</li>
+<li><strong>CreatePointsGrid</strong>：创建网格点阵</li>
+</ul>
+<p><strong>关键参数</strong>：</p>
+<ul>
+<li>点的数量或密度</li>
+<li>采样范围</li>
+<li>分布方式（随机/均匀/泊松盘）</li>
+</ul>
+<h4 id="第二步处理点process-points">第二步：处理点（Process Points）</h4>
+<p><strong>目标</strong>：筛选点并添加随机性</p>
+<p><strong>常用操作</strong>：</p>
+<ul>
+<li><strong>密度筛选</strong>：DensityFilter</li>
+<li><strong>属性修改</strong>：AttributeNoise、TransformPoints</li>
+<li><strong>距离计算</strong>：Distance</li>
+<li><strong>法线处理</strong>：NormalToDensity</li>
+<li><strong>穿插处理</strong>：Difference、SelfPruning</li>
+</ul>
+<p><strong>关键思路</strong>：</p>
+<ul>
+<li>通过密度控制生成概率</li>
+<li>通过属性噪波添加随机性</li>
+<li>通过距离衰减实现过渡</li>
+</ul>
+<h4 id="第三步生成actorspawn-actors">第三步：生成Actor（Spawn Actors）</h4>
+<p><strong>目标</strong>：在处理完的点上生成最终结果</p>
+<p><strong>常用节点</strong>：</p>
+<ul>
+<li><strong>StaticMeshSpawner</strong>：生成静态网格体</li>
+<li><strong>SplineMeshSpawner</strong>：生成样条网格</li>
+<li><strong>ActorSpawner</strong>：生成Actor实例</li>
+</ul>
+<p><strong>关键设置</strong>：</p>
+<ul>
+<li>指定要生成的资产</li>
+<li>设置生成权重</li>
+<li>配置生成规则</li>
+</ul>
+<hr />
+<h3 id="33-常用节点组合">3.3 常用节点组合</h3>
+<p>运用到PCG图表中，就是一套常用的节点组合：</p>
+<p><img src="media/36ece07b815e93f77c1a.webp" width="1242" height="731" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="标准节点流程">标准节点流程</h4>
+<pre><code>1. SurfaceSampler
+   └─ 在表面上采样点
+
+2. NormalToDensity（可选）
+   └─ 根据法线计算密度
+
+3. AttributeNoise
+   └─ 为点添加随机性
+
+4. DensityFilter
+   └─ 根据密度筛选点
+
+5. TransformPoints
+   └─ 设置位置、旋转、缩放
+
+6. StaticMeshSpawner
+   └─ 生成最终Actor
+</code></pre>
+<hr />
+<h2 id="第四部分核心节点详解">第四部分：核心节点详解</h2>
+<h3 id="41-采样器节点sampler">4.1 采样器节点（Sampler）</h3>
+<h4 id="surfacesampler">SurfaceSampler</h4>
+<p><strong>功能</strong>：在插入的Surface表面上采样点</p>
+<p><strong>常用场景</strong>：</p>
+<ul>
+<li>在地形上生成植被</li>
+<li>在模型表面生成细节</li>
+<li>在场景中生成物体</li>
+</ul>
+<p><img src="media/0ef8c137fa883b3ace47.webp" width="1006" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>关键参数</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>参数名</th>
+<th>说明</th>
+<th>推荐值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>PointsPerSquaredMeter</strong></td>
+<td>每平方米点数</td>
+<td>0.1-10</td>
+</tr>
+<tr>
+<td><strong>Seed</strong></td>
+<td>随机种子</td>
+<td>任意整数</td>
+</tr>
+<tr>
+<td><strong>PointExtents</strong></td>
+<td>点的边界大小</td>
+<td>根据资产调整</td>
+</tr>
+<tr>
+<td><strong>bKeepZeroDensityPoints</strong></td>
+<td>保留零密度点</td>
+<td>通常不勾选</td>
+</tr>
+</tbody>
+</table></div><p><strong>进阶用法</strong>：</p>
+<ul>
+<li>在SurfaceSampler后接入 <code>SampleLandscape</code> 节点可以采样地形材质层</li>
+<li>结合 <code>GetActorData</code> 可以在特定Actor表面采样</li>
+</ul>
+<hr />
+<h4 id="normaltodensity">NormalToDensity</h4>
+<p><strong>功能</strong>：根据每个点的朝向计算密度</p>
+<p><strong>应用场景</strong>：</p>
+<ol>
+<li><strong>根据坡度生成Actor</strong>：只在陡坡上生成岩石</li>
+<li><strong>顶部生成</strong>：在模型顶部生成伴生物</li>
+<li><strong>底部生成</strong>：在模型底部生成堆积物</li>
+</ol>
+<p><img src="media/0ef8c137fa883b3ace47.webp" width="1006" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>参数说明</strong>：</p>
+<pre><code>Normal: (0, 0, 1) → 上白下黑 → 顶部生成
+Normal: (0, 0, -1) → 上黑下白 → 底部生成
+Normal: (1, 0, 0) → 左黑右白 → 侧面生成
+</code></pre>
+<p><strong>实战示例</strong>：</p>
+<pre><code>// 在地形平坦处生成草地，陡坡处生成岩石
+SurfaceSampler → NormalToDensity → DensityFilter → StaticMeshSpawner
+                      ↓
+                Normal: (0, 0, 1)
+                比较阈值：0.7
+</code></pre>
+<hr />
+<h3 id="42-密度处理节点">4.2 密度处理节点</h3>
+<h4 id="attributenoise">AttributeNoise</h4>
+<p><strong>功能</strong>：为点的属性添加噪波，默认是添加到点的密度上</p>
+<p><strong>作用</strong>：</p>
+<ul>
+<li>打破均匀分布</li>
+<li>增加自然随机感</li>
+<li>创造聚集效果</li>
+</ul>
+<p><strong>关键参数</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>参数名</th>
+<th>说明</th>
+<th>效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>NoiseScale</strong></td>
+<td>噪波尺度</td>
+<td>值越大变化越平缓</td>
+</tr>
+<tr>
+<td><strong>NoiseMin/Max</strong></td>
+<td>噪波范围</td>
+<td>控制密度变化幅度</td>
+</tr>
+<tr>
+<td><strong>bInvertNoise</strong></td>
+<td>反转噪波</td>
+<td>改变分布模式</td>
+</tr>
+</tbody>
+</table></div><p><strong>进阶技巧</strong>：</p>
+<pre><code class="language-cpp">// 不同的噪波尺度产生不同效果
+NoiseScale = 0.1 → 大片聚集
+NoiseScale = 1.0 → 中等分布
+NoiseScale = 10.0 → 细碎随机
+</code></pre>
+<hr />
+<h4 id="densityfilter">DensityFilter</h4>
+<p><strong>功能</strong>：剔除给定密度范围以外的点</p>
+<p><strong>使用方法</strong>：</p>
+<pre><code>LowerBound = 0.3 → 剔除密度 &lt; 0.3 的点
+UpperBound = 0.7 → 剔除密度 &gt; 0.7 的点
+保留密度在 [0.3, 0.7] 范围内的点
+</code></pre>
+<p><strong>实际应用</strong>：</p>
+<ul>
+<li>分组生成：通过不同的密度范围生成不同的Actor</li>
+<li>质量控制：剔除低质量的生成点</li>
+<li>区域划分：根据密度值划分生成区域</li>
+</ul>
+<hr />
+<h3 id="43-点变换节点">4.3 点变换节点</h3>
+<h4 id="transformpoints">TransformPoints</h4>
+<p><strong>功能</strong>：设置点的位移、旋转、缩放范围，为点添加随机性</p>
+<p><img src="media/4dbdea59649c7edc48f3.webp" width="1006" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>关键参数</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>参数组</th>
+<th>参数名</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Offset</strong></td>
+<td>OffsetMin/Max</td>
+<td>位置偏移范围</td>
+</tr>
+<tr>
+<td><strong>Rotation</strong></td>
+<td>RotationMin/Max</td>
+<td>旋转角度范围</td>
+</tr>
+<tr>
+<td><strong>Scale</strong></td>
+<td>ScaleMin/Max</td>
+<td>缩放范围</td>
+</tr>
+</tbody>
+</table></div><p><strong>重要设置</strong>：</p>
+<p><strong>AbsoluteRotation</strong>：</p>
+<ul>
+<li><code>勾选</code>：沿Z轴向上放置（适合树木、建筑）</li>
+<li><code>不勾选</code>：沿采样点的法线方向（适合岩石、植被）</li>
+</ul>
+<p><strong>实战建议</strong>：</p>
+<pre><code>// 树木生成
+Rotation: Z轴随机0-360度
+Scale: 0.8-1.2倍随机缩放
+AbsoluteRotation: 勾选
+
+// 岩石生成
+Rotation: 三个轴都随机
+Scale: 0.5-1.5倍随机缩放
+AbsoluteRotation: 不勾选
+</code></pre>
+<hr />
+<h3 id="44-生成节点">4.4 生成节点</h3>
+<h4 id="staticmeshspawner">StaticMeshSpawner</h4>
+<p><strong>功能</strong>：在输入的点上生成静态模型</p>
+<p><img src="media/4dbdea59649c7edc48f3.webp" width="1006" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>关键设置</strong>：</p>
+<p><strong>Mesh Entries</strong>：</p>
+<ul>
+<li>在Details面板的Mesh Entries内指定静态模型</li>
+<li>可以指定多个模型</li>
+<li>可控制各个模型间的比例</li>
+</ul>
+<p><strong>参数详解</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>参数名</th>
+<th>说明</th>
+<th>用法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Mesh</strong></td>
+<td>静态网格体</td>
+<td>指定要生成的模型</td>
+</tr>
+<tr>
+<td><strong>Weight</strong></td>
+<td>生成权重</td>
+<td>多个模型时的选择概率</td>
+</tr>
+<tr>
+<td><strong>ScaleMethod</strong></td>
+<td>缩放方式</td>
+<td>通常使用继承</td>
+</tr>
+</tbody>
+</table></div><p><strong>多模型权重示例</strong>：</p>
+<pre><code>模型A: Weight = 0.5 → 50%概率
+模型B: Weight = 0.3 → 30%概率
+模型C: Weight = 0.2 → 20%概率
+</code></pre>
+<hr />
+<h3 id="其他常用采样器">其他常用采样器</h3>
+<p>除了SurfaceSampler，PCG还提供了其他采样器：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>采样器</th>
+<th>用途</th>
+<th>典型场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>MeshSampler</strong></td>
+<td>在静态网格体上采样</td>
+<td>物体表面细节</td>
+</tr>
+<tr>
+<td><strong>SplineSampler</strong></td>
+<td>沿样条线采样</td>
+<td>道路、河流</td>
+</tr>
+<tr>
+<td><strong>VolumeSampler</strong></td>
+<td>在体积内采样</td>
+<td>空间分布</td>
+</tr>
+<tr>
+<td><strong>CreatePointsGrid</strong></td>
+<td>创建点阵列</td>
+<td>网格分布</td>
+</tr>
+</tbody>
+</table></div><p><strong>节点更具体的介绍可以参考以下专业文章</strong>：</p>
+<ul>
+<li><a href="https://zhuanlan.zhihu.com/p/636291504">UE5中的PCG —— PCG in UE5</a></li>
+<li><a href="https://zhuanlan.zhihu.com/p/648208410">【UE5PCG-学习笔记1】基础上手UE PCG</a></li>
+</ul>
+<hr />
+<p><strong>演示资产来源</strong>：</p>
+<p>本文演示使用的资产来源于YouTube频道主 <a href="https://www.youtube.com/@FreetimeCoder">FreetimeCoder</a> 的项目，下载链接：</p>
+<ul>
+<li><a href="https://github.com/freetimecoder/unreal-pcg-examples">Unreal Procedural Content Generation Examples</a></li>
+</ul>
+<hr />
+<h2 id="第五部分实战案例actor伴生系统">第五部分：实战案例——Actor伴生系统</h2>
+<p>在自然环境中，植物之间往往存在伴生关系。比如树的周围可能有灌木，灌木的周围可能有小草，类似的还有岩石周围的碎石等。PCG提供了强大的工具来实现这种伴生逻辑。</p>
+<h3 id="51-植被伴生createpointsgrid--copypoints">5.1 植被伴生：CreatePointsGrid + CopyPoints</h3>
+<h4 id="场景描述">场景描述</h4>
+<p><strong>目标</strong>：在树木周围生成灌木，距离树木越远，灌木越小</p>
+<p><strong>实现思路</strong>：</p>
+<ol>
+<li>在树的位置创建点阵列</li>
+<li>将点阵列复制到每棵树周围</li>
+<li>根据距离调整灌木大小</li>
+</ol>
+<hr />
+<h4 id="节点详解">节点详解</h4>
+<p><img src="media/4fa592123242e9066bd9.webp" width="1516" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h5 id="createpointsgrid">CreatePointsGrid</h5>
+<p><strong>功能</strong>：创建点阵列</p>
+<p><strong>关键参数</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>参数名</th>
+<th>说明</th>
+<th>设置建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>GridSize</strong></td>
+<td>网格大小</td>
+<td>根据伴生范围设置</td>
+</tr>
+<tr>
+<td><strong>CellSize</strong></td>
+<td>单元格大小</td>
+<td>根据伴生物密度设置</td>
+</tr>
+<tr>
+<td><strong>PointExtents</strong></td>
+<td>点的大小</td>
+<td>根据伴生物体积设置</td>
+</tr>
+<tr>
+<td><strong>bCullPointsOutsideVolume</strong></td>
+<td>裁切体积外的点</td>
+<td>❌ 必须取消勾选</td>
+</tr>
+</tbody>
+</table></div><p><strong>重要提示</strong>：</p>
+<ul>
+<li>必须取消勾选 <code>CullPointsOutsideVolume</code></li>
+<li>否则PCG网格外的点都会被裁切掉</li>
+<li>导致伴生点无法正确生成</li>
+</ul>
+<h5 id="copypoints">CopyPoints</h5>
+<p><strong>功能</strong>：将源点复制到每一个目标上</p>
+<p><strong>工作原理</strong>：</p>
+<pre><code>源点（点阵列） → 复制到 → 目标点（树木位置）
+</code></pre>
+<p><strong>继承关系</strong>：</p>
+<ul>
+<li>继承目标点的位移</li>
+<li>继承目标点的旋转</li>
+<li>继承目标点的缩放</li>
+</ul>
+<p><strong>结果</strong>：每个树木周围都有一个点阵列</p>
+<h5 id="projectpointsonlandscape">ProjectPointsOnLandscape</h5>
+<p><strong>功能</strong>：将点投影到Landscape上</p>
+<p><strong>作用</strong>：让点贴地</p>
+<p><strong>替代方案</strong>：<code>Projection</code> 节点可以起到相同的作用</p>
+<hr />
+<p><img src="media/81ccb99d8d2e14eee36b.webp" width="1111" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h5 id="distance">Distance</h5>
+<p><strong>功能</strong>：计算每个源点到目标的距离，将距离转换为密度</p>
+<p><strong>工作原理</strong>：</p>
+<pre><code>距离近 → 密度高
+距离远 → 密度低
+</code></pre>
+<h5 id="densityramp">DensityRamp</h5>
+<p><strong>功能</strong>：将输入的密度映射到给定的区间</p>
+<p><strong>用途</strong>：平滑密度变化，避免突兀的过渡</p>
+<h5 id="scalebydensity">ScaleByDensity</h5>
+<p><strong>功能</strong>：通过密度改变大小</p>
+<p><strong>组合效果</strong>：</p>
+<pre><code>Distance → DensityRamp → ScaleByDensity
+   ↓           ↓              ↓
+距离转换   平滑过渡      缩放大小
+</code></pre>
+<p><strong>实现效果</strong>：离树越远，伴生植物越小</p>
+<p><strong>类似节点</strong>：</p>
+<ul>
+<li><code>ApplyDensityToHeight</code>：密度影响高度</li>
+<li><code>HeightToDensity</code>：高度转换为密度</li>
+</ul>
+<h5 id="densityfilter分组生成">DensityFilter（分组生成）</h5>
+<p><strong>功能</strong>：通过密度来分组，生成不同的伴生Actor</p>
+<p><strong>设置方法</strong>：</p>
+<pre><code>第一个DensityFilter：
+  LowerBound = 0.0
+  UpperBound = 0.5
+  → 生成小灌木
+
+第二个DensityFilter：
+  LowerBound = 0.5
+  UpperBound = 1.0
+  → 生成小草
+</code></pre>
+<p><img src="media/f35603027e5e07e6f0f1.webp" width="1118" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h3 id="52-网格伴生meshsampler--copypoints">5.2 网格伴生：MeshSampler + CopyPoints</h3>
+<h4 id="场景描述-1">场景描述</h4>
+<p><strong>目标</strong>：在腐朽的树干上长蘑菇，倒伏的树干下垂着藤蔓</p>
+<p><strong>实现思路</strong>：</p>
+<ol>
+<li>在网格体表面采样点</li>
+<li>根据法线方向筛选位置</li>
+<li>生成伴生物</li>
+</ol>
+<hr />
+<h4 id="节点详解-1">节点详解</h4>
+<p><img src="media/c76a923a35796ae15653.webp" width="1299" height="670" loading="lazy" decoding="async" alt="文章配图"></p>
+<h5 id="meshsampler">MeshSampler</h5>
+<p><strong>功能</strong>：指定一个静态网格体，在网格体上采样点</p>
+<p><strong>使用场景</strong>：</p>
+<ul>
+<li>在物体表面生成细节</li>
+<li>在特定模型上生成装饰物</li>
+</ul>
+<h5 id="getactordata">GetActorData</h5>
+<p><strong>功能</strong>：获取Actor数据</p>
+<p><strong>使用方式</strong>：通过Tag的方式选择关卡内摆放并打好Tag的Actor</p>
+<p><strong>类似节点</strong>：</p>
+<ul>
+<li><code>GetSplineData</code>：获取样条线数据</li>
+<li><code>GetTextureData</code>：获取纹理数据</li>
+</ul>
+<p><strong>Tag设置方法</strong>：</p>
+<ol>
+<li>在关卡中选择Actor</li>
+<li>在Details面板找到 <code>Tags</code> 属性</li>
+<li>添加自定义标签（如：<code>FallenTree</code>）</li>
+</ol>
+<hr />
+<p><img src="media/b5a409639c598163f44c.webp" width="407" height="270" loading="lazy" decoding="async" alt="文章配图"></p>
+<h5 id="normaltodensity高级用法">NormalToDensity（高级用法）</h5>
+<p><strong>功能</strong>：根据法线方向筛选生成位置</p>
+<p><strong>参数设置</strong>：</p>
+<pre><code>Normal = (0, 0, 1)
+→ 上白下黑的密度效果
+</code></pre>
+<p><strong>结合DensityFilter</strong>：</p>
+<pre><code>NormalToDensity → DensityFilter
+      ↓               ↓
+  计算密度      按密度范围分组
+</code></pre>
+<p><strong>效果</strong>：在采样Actor的指定位置生成伴生Actor</p>
+<p><strong>实际应用</strong>：</p>
+<pre><code>// 在树干顶部生成蘑菇
+Normal = (0, 0, 1) → 密度高
+Filter: LowerBound = 0.7 → 只保留顶部点
+
+// 在树干底部生成藤蔓
+Normal = (0, 0, -1) → 密度高
+Filter: LowerBound = 0.7 → 只保留底部点
+</code></pre>
+<hr />
+<p><img src="media/5e7cc7da3b8d7100a443.webp" width="1540" height="692" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="scalemethod详解">ScaleMethod详解</h4>
+<p><strong>问题背景</strong>：PCG图表Details面板里有三种ScaleMethod，让人容易困惑</p>
+<p><strong>三种ScaleMethod的区别</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>ScaleMethod</th>
+<th>说明</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Default</strong></td>
+<td>使用点的Extents</td>
+<td>正常工作流</td>
+</tr>
+<tr>
+<td><strong>Relative</strong></td>
+<td>相对缩放预览</td>
+<td>仅用于Debug</td>
+</tr>
+<tr>
+<td><strong>Absolute</strong></td>
+<td>绝对大小预览</td>
+<td>仅用于Debug</td>
+</tr>
+</tbody>
+</table></div><p><strong>重要结论</strong>（感谢知乎Helo大佬解答）：</p>
+<blockquote>
+<p>ScaleMethod是用来手动设置预览点的大小</p>
+<p>设置成Relative和Absolute只能临时改变点的显示大小</p>
+<p>只是方便Debug用的</p>
+<p>点的实际大小是默认的Extents</p>
+<p><strong>一般保持默认不变就好</strong></p>
+</blockquote>
+<p><img src="media/f34bd330c1abe329f898.webp" width="404" height="251" loading="lazy" decoding="async" alt="文章配图"></p>
+<hr />
+<h2 id="第六部分进阶技巧处理actor穿插">第六部分：进阶技巧——处理Actor穿插</h2>
+<p>在程序化生成中，Actor之间的穿插是一个常见问题。PCG提供了多种解决方案。</p>
+<h3 id="61-不同actor间的穿插处理">6.1 不同Actor间的穿插处理</h3>
+<h4 id="问题描述">问题描述</h4>
+<p>当生成多种Actor时（如树木和灌木），它们可能会互相穿插，影响视觉效果。</p>
+<h4 id="解决方案boundsmodifier--difference">解决方案：BoundsModifier + Difference</h4>
+<p><img src="media/198201d8b3610a81f347.webp" width="1291" height="665" loading="lazy" decoding="async" alt="文章配图"></p>
+<h5 id="boundsmodifier">BoundsModifier</h5>
+<p><strong>功能</strong>：将点的大小调整到合适的范围</p>
+<p><strong>使用方法</strong>：</p>
+<pre><code>// 分别调整树和灌木的Bounds
+BoundsModifier(树) → 点大小 = 树的模型范围
+BoundsModifier(灌木) → 点大小 = 灌木的模型范围
+</code></pre>
+<p><strong>关键参数</strong>：</p>
+<ul>
+<li><code>BoundsScale</code>：缩放Bounds大小</li>
+<li><code>BoundsMultiplier</code>：Bounds倍数</li>
+</ul>
+<h5 id="difference">Difference</h5>
+<p><strong>功能</strong>：相减操作</p>
+<p><strong>工作原理</strong>：</p>
+<pre><code>生成灌木的点 - 生成树的点 = 不穿插的点
+</code></pre>
+<p><strong>应用场景</strong>：</p>
+<ul>
+<li>剔除道路河流区域</li>
+<li>避免不同Actor穿插</li>
+<li>创建避让区域</li>
+</ul>
+<p><strong>节点连接</strong>：</p>
+<pre><code>灌木点 → Difference.Source
+   ↑
+树木点 → Difference.Target
+</code></pre>
+<p><strong>结果</strong>：生成灌木的点避开了生成树的位置</p>
+<hr />
+<p><img src="media/156dc49ed2b6fa395dff.webp" width="832" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="完整流程示例">完整流程示例</h4>
+<pre><code>树木生成流程：
+SurfaceSampler → BoundsModifier(树) → StaticMeshSpawner
+                        ↓
+                   树木点（保存）
+
+灌木生成流程：
+SurfaceSampler → BoundsModifier(灌木) → Difference → StaticMeshSpawner
+                        ↓                    ↑
+                   灌木点              树木点（输入）
+</code></pre>
+<hr />
+<h3 id="62-同种actor间的穿插处理">6.2 同种Actor间的穿插处理</h3>
+<h4 id="问题描述-1">问题描述</h4>
+<p>同一种Actor之间也可能穿插，比如两棵树距离太近导致模型重叠。</p>
+<h4 id="解决方案boundsmodifier--selfpruning">解决方案：BoundsModifier + SelfPruning</h4>
+<p><img src="media/7494b1681d6c9e8daba8.webp" width="767" height="342" loading="lazy" decoding="async" alt="文章配图"></p>
+<h5 id="selfpruning">SelfPruning</h5>
+<p><strong>功能</strong>：点的自修剪，处理模型之间的穿插问题</p>
+<p><strong>工作原理</strong>：</p>
+<ul>
+<li>检测点之间的重叠</li>
+<li>根据优先级或随机性删除重叠点</li>
+<li>确保保留的点不互相穿插</li>
+</ul>
+<p><strong>使用步骤</strong>：</p>
+<ol>
+<li>先用BoundsModifier修改好范围</li>
+<li>再接入SelfPruning节点</li>
+</ol>
+<p><strong>关键参数</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>参数名</th>
+<th>说明</th>
+<th>推荐值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>PruningMethod</strong></td>
+<td>修剪方法</td>
+<td>Random或Priority</td>
+</tr>
+<tr>
+<td><strong>bKeepPointOnBorder</strong></td>
+<td>保留边界点</td>
+<td>根据需求</td>
+</tr>
+</tbody>
+</table></div><hr />
+<p><img src="media/17af3825b38d03520ed2.webp" width="1540" height="1385" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="对比效果">对比效果</h4>
+<p><strong>不使用SelfPruning</strong>：</p>
+<ul>
+<li>点分布过密</li>
+<li>模型互相穿插</li>
+<li>视觉效果差</li>
+</ul>
+<p><strong>使用SelfPruning后</strong>：</p>
+<ul>
+<li>点分布合理</li>
+<li>模型互不穿插</li>
+<li>视觉效果好</li>
+</ul>
+<hr />
+<h2 id="第七部分模块化设计subgraph子图表">第七部分：模块化设计——SubGraph子图表</h2>
+<h3 id="71-子图表的概念与优势">7.1 子图表的概念与优势</h3>
+<h4 id="什么是subgraph">什么是SubGraph</h4>
+<p><strong>SubGraph</strong> 是PCG图表中可以嵌入的其他PCG图表，类似于编程中的函数或蓝图中的宏。</p>
+<h4 id="优势分析">优势分析</h4>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>优势</th>
+<th>说明</th>
+<th>收益</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>复用性</strong></td>
+<td>同一逻辑可多次使用</td>
+<td>减少重复工作</td>
+</tr>
+<tr>
+<td><strong>可维护性</strong></td>
+<td>修改一处即可更新所有引用</td>
+<td>易于迭代</td>
+</tr>
+<tr>
+<td><strong>模块化</strong></td>
+<td>按功能拆分图表</td>
+<td>逻辑清晰</td>
+</tr>
+<tr>
+<td><strong>团队协作</strong></td>
+<td>团队共享标准模块</td>
+<td>统一规范</td>
+</tr>
+<tr>
+<td><strong>性能优化</strong></td>
+<td>可单独调试和优化</td>
+<td>提升效率</td>
+</tr>
+</tbody>
+</table></div><h4 id="设计建议">设计建议</h4>
+<p><strong>提前规划生成逻辑</strong>：</p>
+<pre><code>植被生成系统（主图表）
+├── 树木生成（SubGraph）
+├── 灌木生成（SubGraph）
+├── 草地生成（SubGraph）
+└── 岩石生成（SubGraph）
+</code></pre>
+<p><strong>每个SubGraph负责一个独立功能</strong>：</p>
+<ul>
+<li>职责单一</li>
+<li>接口清晰</li>
+<li>易于测试</li>
+</ul>
+<hr />
+<h3 id="72-创建和使用子图表">7.2 创建和使用子图表</h3>
+<h4 id="创建subgraph">创建SubGraph</h4>
+<p><strong>步骤1：定义输入输出引脚</strong></p>
+<p>在Input和Output节点Details面板里可以自定义输入输出引脚：</p>
+<p><img src="media/65590d7bc155bcb0ed65.webp" width="1540" height="541" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>Input节点设置</strong>：</p>
+<ul>
+<li>添加需要的输入类型</li>
+<li>设置引脚名称</li>
+<li>定义数据类型</li>
+</ul>
+<p><strong>Output节点设置</strong>：</p>
+<ul>
+<li>定义输出数据</li>
+<li>设置输出引脚</li>
+</ul>
+<p><strong>步骤2：节点接口自动生成</strong></p>
+<p>在添加完输入输出引脚后，节点上会出现对应的接口：</p>
+<p><img src="media/3956d269dd3bf7e6d5c9.webp" width="1298" height="669" loading="lazy" decoding="async" alt="文章配图"></p>
+<h4 id="使用subgraph">使用SubGraph</h4>
+<p><strong>在主图表中拖入SubGraph</strong>：</p>
+<ol>
+<li>从Content Browser拖拽PCG图表到当前图表</li>
+<li>或在节点搜索中找到创建的SubGraph</li>
+<li>自动显示对应的输入输出接口</li>
+</ol>
+<p><strong>连接SubGraph</strong>：</p>
+<pre><code>外部数据 → SubGraph.Input → SubGraph处理 → SubGraph.Output → 后续处理
+</code></pre>
+<h4 id="信息传输机制">信息传输机制</h4>
+<p><strong>通过引脚实现SubGraph间的信息传输</strong>：</p>
+<pre><code>SubGraph A (树木生成)
+    ↓
+Output: 树木点数据
+    ↓
+SubGraph B (灌木伴生)
+    ↓
+Input: 树木点数据
+    ↓
+处理灌木伴生逻辑
+</code></pre>
+<p><strong>实际应用</strong>：</p>
+<ul>
+<li>树木SubGraph输出树木位置</li>
+<li>灌木SubGraph接收树木位置</li>
+<li>在树木周围生成灌木</li>
+</ul>
+<hr />
+<h2 id="第八部分样条线应用splinesampler">第八部分：样条线应用——SplineSampler</h2>
+<p>在制作道路和湖泊等区域相关的场景时，SplineSampler是必不可少的工具。本部分将详细介绍其用法。</p>
+<h3 id="81-创建spline蓝图">8.1 创建Spline蓝图</h3>
+<h4 id="步骤详解">步骤详解</h4>
+<p><img src="media/81a72f4dc6263ed4d6f7.webp" width="1540" height="438" loading="lazy" decoding="async" alt="文章配图"></p>
+<h5 id="步骤1创建蓝图">步骤1：创建蓝图</h5>
+<ol>
+<li>创建一个新Blueprint Class（继承Actor）</li>
+<li>点击 <code>Add</code> 添加一个 <code>Spline</code> 组件</li>
+</ol>
+<h5 id="步骤2配置spline组件">步骤2：配置Spline组件</h5>
+<p><strong>不同类型的Spline配置</strong>：</p>
+<p><strong>湖泊类（闭合区域）</strong>：</p>
+<ul>
+<li>勾选 <code>Closed Loop</code></li>
+<li>创建闭合样条线</li>
+<li>用于定义区域边界</li>
+</ul>
+<p><strong>道路类（线性区域）</strong>：</p>
+<ul>
+<li>勾选 <code>Scale Visualization Width</code></li>
+<li>方便预览道路宽度</li>
+<li>用于定义路径</li>
+</ul>
+<h5 id="步骤3添加tag">步骤3：添加Tag</h5>
+<p>在Components界面选中BP，在Details面板添加对应的Tag：</p>
+<p><strong>Tag的作用</strong>：</p>
+<ul>
+<li>在PCG图表中通过Tag获取Spline数据</li>
+<li>区分不同用途的样条线</li>
+<li>便于管理和识别</li>
+</ul>
+<p><strong>Tag命名建议</strong>：</p>
+<pre><code>Lake_01 → 湖泊1
+Road_Main → 主道路
+River_East → 东侧河流
+</code></pre>
+<hr />
+<h3 id="82-对spline进行采样">8.2 对Spline进行采样</h3>
+<h4 id="基本采样流程">基本采样流程</h4>
+<p><img src="media/0d349b3449b1681c7f9e.webp" width="1019" height="595" loading="lazy" decoding="async" alt="文章配图"></p>
+<h5 id="步骤1获取spline数据">步骤1：获取Spline数据</h5>
+<p><strong>节点</strong>：GetSplineData</p>
+<p><strong>使用方法</strong>：</p>
+<pre><code>GetSplineData → 通过Tag获取关卡中的样条线
+</code></pre>
+<p><strong>参数设置</strong>：</p>
+<ul>
+<li><code>ActorFilter</code>：选择筛选方式</li>
+<li><code>ActorTagFilter</code>：设置Tag名称</li>
+</ul>
+<h5 id="步骤2使用splinesampler">步骤2：使用SplineSampler</h5>
+<p><strong>节点</strong>：SplineSampler</p>
+<p><strong>不同Dimension模式</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>Dimension</th>
+<th>说明</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Segment</strong></td>
+<td>沿线段采样</td>
+<td>围栏、路灯</td>
+</tr>
+<tr>
+<td><strong>Area</strong></td>
+<td>区域采样</td>
+<td>湖泊、广场</td>
+</tr>
+<tr>
+<td><strong>Volume</strong></td>
+<td>体积采样</td>
+<td>三维空间分布</td>
+</tr>
+</tbody>
+</table></div><p><strong>关键参数</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>参数名</th>
+<th>说明</th>
+<th>用法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>NumSamples</strong></td>
+<td>采样点数量</td>
+<td>Segment模式</td>
+</tr>
+<tr>
+<td><strong>Step</strong></td>
+<td>采样步长</td>
+<td>控制密度</td>
+</tr>
+<tr>
+<td><strong>bComputeDirection</strong></td>
+<td>计算方向</td>
+<td>用于朝向</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h4 id="采样预览效果">采样预览效果</h4>
+<p><img src="media/76feec80edb04c26340d.webp" width="907" height="408" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>湖泊采样（Area模式）</strong>：</p>
+<ul>
+<li>在闭合区域内均匀分布点</li>
+<li>适合生成水面、植被</li>
+</ul>
+<p><strong>道路采样（Segment模式）</strong>：</p>
+<ul>
+<li>沿路径分布点</li>
+<li>适合生成路灯、树木</li>
+</ul>
+<hr />
+<h3 id="83-spline的高级应用">8.3 Spline的高级应用</h3>
+<h4 id="创建区域mask">创建区域Mask</h4>
+<p><img src="media/ef2d27fca4451e4c6e77.webp" width="1540" height="693" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>思路</strong>：通过改变采样点的大小输出一个Mask</p>
+<p><strong>步骤</strong>：</p>
+<pre><code>1. SplineSampler → 采样点
+2. TransformPoints → 放大点的大小
+3. 输出Mask区域
+</code></pre>
+<p><strong>用途</strong>：定义生成或排除区域</p>
+<h4 id="区域剔除">区域剔除</h4>
+<p><strong>使用Difference节点剔除区域</strong>：</p>
+<pre><code>全局生成点 → Difference.Source
+                ↑
+          Mask区域 → Difference.Target
+</code></pre>
+<p><strong>效果</strong>：在Mask区域内不生成Actor</p>
+<p><strong>实际应用</strong>：</p>
+<ul>
+<li>道路区域内不生成树木</li>
+<li>湖泊区域内不生成岩石</li>
+<li>建筑区域内不生成植被</li>
+</ul>
+<hr />
+<h2 id="第九部分最佳实践与性能优化">第九部分：最佳实践与性能优化</h2>
+<h3 id="91-性能优化建议">9.1 性能优化建议</h3>
+<h4 id="点数量控制">点数量控制</h4>
+<p><strong>原则</strong>：合理控制点的数量，避免过度生成</p>
+<p><strong>优化方法</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>方法</th>
+<th>说明</th>
+<th>效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>降低采样密度</strong></td>
+<td>减少PointsPerSquaredMeter</td>
+<td>大幅提升性能</td>
+</tr>
+<tr>
+<td><strong>提前剔除</strong></td>
+<td>尽早使用DensityFilter</td>
+<td>减少后续计算</td>
+</tr>
+<tr>
+<td><strong>合理Bounds</strong></td>
+<td>准确设置PointExtents</td>
+<td>优化碰撞检测</td>
+</tr>
+<tr>
+<td><strong>分批生成</strong></td>
+<td>使用SubGraph分模块</td>
+<td>便于管理优化</td>
+</tr>
+</tbody>
+</table></div><h4 id="节点优化">节点优化</h4>
+<p><strong>避免重复计算</strong>：</p>
+<pre><code>// 不推荐：多个分支重复计算
+分支A: SurfaceSampler → DensityFilter → ...
+分支B: SurfaceSampler → DensityFilter → ...
+
+// 推荐：共享计算结果
+SurfaceSampler → DensityFilter → 分支A
+                            ↓
+                        分支B
+</code></pre>
+<h4 id="内存优化">内存优化</h4>
+<p><strong>及时清理</strong>：</p>
+<ul>
+<li>禁用不需要的节点（按E）</li>
+<li>删除无用的节点连接</li>
+<li>避免保留大量中间数据</li>
+</ul>
+<hr />
+<h3 id="92-调试技巧">9.2 调试技巧</h3>
+<h4 id="可视化调试">可视化调试</h4>
+<p><strong>节点预览（快捷键D）</strong>：</p>
+<ul>
+<li>按D键预览节点输出</li>
+<li>查看点分布情况</li>
+<li>检查属性值是否正确</li>
+</ul>
+<p><strong>点可视化</strong>：</p>
+<ul>
+<li>在Details面板调整点显示方式</li>
+<li>使用不同的ScaleMethod辅助调试</li>
+<li>开启点的法线显示</li>
+</ul>
+<h4 id="分段调试">分段调试</h4>
+<p><strong>逐节点检查</strong>：</p>
+<pre><code>输入 → [节点1] → 检查输出
+                 ↓
+           [节点2] → 检查输出
+                 ↓
+           [节点3] → 检查输出
+</code></pre>
+<p><strong>常见检查点</strong>：</p>
+<ul>
+<li>点的数量是否合理</li>
+<li>密度值范围是否正确</li>
+<li>位置是否贴地</li>
+<li>旋转是否符合预期</li>
+</ul>
+<hr />
+<h3 id="93-常见问题与解决方案">9.3 常见问题与解决方案</h3>
+<h4 id="问题1生成的actor没有贴地">问题1：生成的Actor没有贴地</h4>
+<p><strong>原因</strong>：点没有被投影到地形上</p>
+<p><strong>解决方案</strong>：</p>
+<pre><code>添加 ProjectPointsOnLandscape 节点
+或使用 Projection 节点
+</code></pre>
+<h4 id="问题2生成的actor朝向不对">问题2：生成的Actor朝向不对</h4>
+<p><strong>原因</strong>：TransformPoints的AbsoluteRotation设置错误</p>
+<p><strong>解决方案</strong>：</p>
+<pre><code>树木/建筑：勾选 AbsoluteRotation
+岩石/植被：取消勾选 AbsoluteRotation
+</code></pre>
+<h4 id="问题3点在pcg-volume外消失">问题3：点在PCG Volume外消失</h4>
+<p><strong>原因</strong>：CreatePointsGrid的CullPointsOutsideVolume被勾选</p>
+<p><strong>解决方案</strong>：</p>
+<pre><code>取消勾选 bCullPointsOutsideVolume
+</code></pre>
+<h4 id="问题4生成结果过于均匀">问题4：生成结果过于均匀</h4>
+<p><strong>原因</strong>：缺少随机性</p>
+<p><strong>解决方案</strong>：</p>
+<pre><code>添加 AttributeNoise 节点
+调整 TransformPoints 的随机范围
+</code></pre>
+<h4 id="问题5actor穿插严重">问题5：Actor穿插严重</h4>
+<p><strong>原因</strong>：未处理穿插</p>
+<p><strong>解决方案</strong>：</p>
+<pre><code>不同Actor间：使用 BoundsModifier + Difference
+同种Actor间：使用 BoundsModifier + SelfPruning
+</code></pre>
+<hr />
+<h2 id="附录">附录</h2>
+<h3 id="附录apcg节点分类速查表">附录A：PCG节点分类速查表</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>分类</th>
+<th>节点名称</th>
+<th>功能</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>采样器</strong></td>
+<td>SurfaceSampler</td>
+<td>表面采样</td>
+</tr>
+<tr>
+<td></td>
+<td>MeshSampler</td>
+<td>网格采样</td>
+</tr>
+<tr>
+<td></td>
+<td>SplineSampler</td>
+<td>样条采样</td>
+</tr>
+<tr>
+<td></td>
+<td>VolumeSampler</td>
+<td>体积采样</td>
+</tr>
+<tr>
+<td></td>
+<td>CreatePointsGrid</td>
+<td>创建点阵</td>
+</tr>
+<tr>
+<td><strong>密度处理</strong></td>
+<td>NormalToDensity</td>
+<td>法线转密度</td>
+</tr>
+<tr>
+<td></td>
+<td>AttributeNoise</td>
+<td>属性噪波</td>
+</tr>
+<tr>
+<td></td>
+<td>DensityFilter</td>
+<td>密度筛选</td>
+</tr>
+<tr>
+<td></td>
+<td>Distance</td>
+<td>距离计算</td>
+</tr>
+<tr>
+<td></td>
+<td>DensityRamp</td>
+<td>密度映射</td>
+</tr>
+<tr>
+<td><strong>点变换</strong></td>
+<td>TransformPoints</td>
+<td>点变换</td>
+</tr>
+<tr>
+<td></td>
+<td>ScaleByDensity</td>
+<td>密度缩放</td>
+</tr>
+<tr>
+<td></td>
+<td>ProjectPointsOnLandscape</td>
+<td>投影到地形</td>
+</tr>
+<tr>
+<td><strong>生成器</strong></td>
+<td>StaticMeshSpawner</td>
+<td>生成静态网格</td>
+</tr>
+<tr>
+<td></td>
+<td>ActorSpawner</td>
+<td>生成Actor</td>
+</tr>
+<tr>
+<td><strong>逻辑运算</strong></td>
+<td>Difference</td>
+<td>相减</td>
+</tr>
+<tr>
+<td></td>
+<td>SelfPruning</td>
+<td>自修剪</td>
+</tr>
+<tr>
+<td></td>
+<td>CopyPoints</td>
+<td>复制点</td>
+</tr>
+<tr>
+<td><strong>数据获取</strong></td>
+<td>GetActorData</td>
+<td>获取Actor数据</td>
+</tr>
+<tr>
+<td></td>
+<td>GetSplineData</td>
+<td>获取样条数据</td>
+</tr>
+<tr>
+<td></td>
+<td>GetTextureData</td>
+<td>获取纹理数据</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h3 id="附录b常用工作流程模板">附录B：常用工作流程模板</h3>
+<h4 id="模板1地形植被生成">模板1：地形植被生成</h4>
+<pre><code>GetLandscapeData → SurfaceSampler
+                        ↓
+                  NormalToDensity（可选）
+                        ↓
+                  AttributeNoise
+                        ↓
+                  DensityFilter
+                        ↓
+                  TransformPoints
+                        ↓
+                  StaticMeshSpawner
+</code></pre>
+<h4 id="模板2道路两侧树木">模板2：道路两侧树木</h4>
+<pre><code>GetSplineData → SplineSampler
+                     ↓
+               TransformPoints（偏移）
+                     ↓
+               StaticMeshSpawner
+</code></pre>
+<h4 id="模板3伴生物生成">模板3：伴生物生成</h4>
+<pre><code>GetActorData → CopyPoints
+      ↓           ↓
+CreatePointsGrid → ProjectPointsOnLandscape
+                        ↓
+                    Distance
+                        ↓
+                   DensityRamp
+                        ↓
+                 ScaleByDensity
+                        ↓
+                StaticMeshSpawner
+</code></pre>
+<hr />
+<h3 id="附录c性能监控指标">附录C：性能监控指标</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>指标</th>
+<th>正常范围</th>
+<th>警告阈值</th>
+<th>优化建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>点数量</td>
+<td>&lt; 10,000</td>
+<td>&gt; 50,000</td>
+<td>降低采样密度</td>
+</tr>
+<tr>
+<td>节点数</td>
+<td>&lt; 50</td>
+<td>&gt; 100</td>
+<td>使用SubGraph简化</td>
+</tr>
+<tr>
+<td>生成时间</td>
+<td>&lt; 0.1秒</td>
+<td>&gt; 0.5秒</td>
+<td>优化节点连接</td>
+</tr>
+<tr>
+<td>内存占用</td>
+<td>&lt; 100MB</td>
+<td>&gt; 500MB</td>
+<td>分批生成</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h2 id="写在最后">写在最后</h2>
+<p>以上就是使用UE5.2 PCG的一些基础用法，用这些内容已经能够创作出丰富的场景。但是想得到更丰富的变化则需要依赖 <strong>Assembly</strong>。</p>
+<p><strong>Assembly简介</strong>：</p>
+<ul>
+<li>Assembly是一个带有层级结构的Level Instance</li>
+<li>制作Assembly不难，难的是需要巧妙地编排层级结构</li>
+<li>通过Assembly可以创造出更丰富的变化和组合</li>
+</ul>
+<p><strong>进阶学习建议</strong>：</p>
+<ol>
+<li>掌握本文的基础内容</li>
+<li>学习Assembly的创建和使用</li>
+<li>探索向量运算解决朝向问题</li>
+<li>研究更复杂的生成逻辑</li>
+</ol>
+<hr />
+<h2 id="学习资源汇总">学习资源汇总</h2>
+<p>最后附上学习过程中看过的文章和教程，文中知识点多来自于此，向分享知识的大佬们致敬！</p>
+<h3 id="视频教程">视频教程</h3>
+<p><strong>Bilibili</strong>：</p>
+<ul>
+<li><a href="https://www.bilibili.com/video/BV1Xm4y167U7/?spm_id_from=333.999.0.0&amp;vd_source=8e6ddd7b9610dd9792433c383b4f551f">UE5.2 ｜ PCG程序化新工具 ｜ 第1期 ｜ 像玩游戏一样学习 ｜ 基础连招+中文教程</a></li>
+</ul>
+<p><strong>YouTube</strong>：</p>
+<ul>
+<li><a href="https://www.youtube.com/watch?v=byouBYMuYPw&amp;list=PLA03OHAaHgYpo0enf8p-2oEpja3grLOKZ&amp;index=2">Unreal 5.2 Preview PCG Tutorial - Part 1 - Basics</a></li>
+<li><a href="https://www.youtube.com/watch?v=0F9PYdVG_hA">Unreal 5.2 Preview PCG Tutorial - Example Project on GitHub</a></li>
+<li><a href="https://www.youtube.com/@FreetimeCoder">FreetimeCoder频道</a></li>
+</ul>
+<h3 id="文章教程">文章教程</h3>
+<p><strong>知乎</strong>：</p>
+<ul>
+<li><a href="https://zhuanlan.zhihu.com/p/636291504">UE5中的PCG —— PCG in UE5</a> by 楸涵</li>
+<li><a href="https://zhuanlan.zhihu.com/p/648208410">【UE5PCG-学习笔记1】基础上手UE PCG</a> by Helo</li>
+</ul>
+<p><strong>CSDN</strong>：</p>
+<ul>
+<li><a href="https://blog.csdn.net/ttm2d/category_12359394.html">UE5程序化内容生成(PCG)</a></li>
+</ul>
+<h3 id="示例项目">示例项目</h3>
+<p><strong>GitHub</strong>：</p>
+<ul>
+<li><a href="https://github.com/freetimecoder/unreal-pcg-examples">Unreal Procedural Content Generation Examples</a> by FreetimeCoder</li>
+</ul>
+<hr />
+<h2 id="总结">总结</h2>
+<h3 id="核心要点回顾">核心要点回顾</h3>
+<p><strong>1. PCG的设计理念</strong></p>
+<ul>
+<li>以点为核心</li>
+<li>三步工作流：生成点 → 处理点 → 生成Actor</li>
+<li>规则驱动的可控生成</li>
+</ul>
+<p><strong>2. 常用节点组合</strong></p>
+<ul>
+<li>SurfaceSampler + DensityFilter + TransformPoints + StaticMeshSpawner</li>
+<li>CopyPoints + Distance + DensityRamp + ScaleByDensity</li>
+<li>BoundsModifier + Difference/SelfPruning</li>
+</ul>
+<p><strong>3. 最佳实践</strong></p>
+<ul>
+<li>合理控制点数量</li>
+<li>使用SubGraph模块化设计</li>
+<li>及时优化和调试</li>
+<li>参考优质学习资源</li>
+</ul>
+<h3 id="进阶方向">进阶方向</h3>
+<p><strong>下一步学习建议</strong>：</p>
+<ol>
+<li>深入学习Assembly的使用</li>
+<li>掌握向量运算解决复杂朝向问题</li>
+<li>研究更高级的生成算法</li>
+<li>实践完整项目流程</li>
+</ol>
+<hr />
+<p><strong>文档版本</strong>：v1.0<br />
+<strong>最后更新</strong>：2025-03-20<br />
+<strong>作者</strong>：原文作者 + AI Assistant优化<br />
+<strong>适用引擎</strong>：Unreal Engine 5.2+</p>
+<hr />
+<p><strong>相关文档推荐</strong>：</p>
+<ul>
+<li><span>Assembly高级应用</span></li>
+<li><span>PCG性能优化指南</span></li>
+<li><span>程序化地形生成</span></li>
+</ul>
+<hr />
+<p><strong>快速导航</strong></p>
+<ul>
+<li><a href="#目录">返回目录</a></li>
+<li><a href="#第一部分pcg基础概念">第一部分：PCG基础概念</a></li>
+<li><a href="#第二部分快速上手">第二部分：快速上手</a></li>
+<li><a href="#第三部分pcg核心思维模型">第三部分：PCG核心思维模型</a></li>
+<li><a href="#第四部分核心节点详解">第四部分：核心节点详解</a></li>
+<li><a href="#第五部分实战案例actor伴生系统">第五部分：实战案例</a></li>
+<li><a href="#第六部分进阶技巧处理actor穿插">第六部分：进阶技巧</a></li>
+<li><a href="#第七部分模块化设计subgraph子图表">第七部分：模块化设计</a></li>
+<li><a href="#第八部分样条线应用splinesampler">第八部分：样条线应用</a></li>
+<li><a href="#第九部分最佳实践与性能优化">第九部分：最佳实践</a></li>
+</ul>
+<hr />
+<p><strong>致谢</strong></p>
+<p>感谢所有分享PCG知识的开发者，特别是楸涵、Helo和FreetimeCoder，你们的专业文章和教程为本文提供了重要参考。向所有开源精神的践行者致敬！</p>
+<hr />
+<p><strong>文档结束</strong></p>
+<blockquote>
+<p>如果您发现文档中有任何错误或有改进建议，欢迎反馈！</p>
+</blockquote>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#ue52-pcg美术向入门攻略">UE5.2 PCG美术向入门攻略</a></li>
+<li><a href="#第一部分pcg基础概念">第一部分：PCG基础概念</a></li>
+<li><a href="#第二部分快速上手">第二部分：快速上手</a></li>
+<li><a href="#第三部分pcg核心思维模型">第三部分：PCG核心思维模型</a></li>
+<li><a href="#第四部分核心节点详解">第四部分：核心节点详解</a></li>
+<li><a href="#第五部分实战案例actor伴生系统">第五部分：实战案例——Actor伴生系统</a></li>
+<li><a href="#第六部分进阶技巧处理actor穿插">第六部分：进阶技巧——处理Actor穿插</a></li>
+<li><a href="#第七部分模块化设计subgraph子图表">第七部分：模块化设计——SubGraph子图表</a></li>
+<li><a href="#第八部分样条线应用splinesampler">第八部分：样条线应用——SplineSampler</a></li>
+<li><a href="#第九部分最佳实践与性能优化">第九部分：最佳实践与性能优化</a></li>
+<li><a href="#附录">附录</a></li>
+<li><a href="#写在最后">写在最后</a></li>
+<li><a href="#学习资源汇总">学习资源汇总</a></li>
+<li><a href="#总结">总结</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

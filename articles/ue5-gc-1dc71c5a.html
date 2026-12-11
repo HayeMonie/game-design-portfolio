@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>源码分析UE5官方做的那些GC优化 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">源码分析UE5官方做的那些GC优化</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="前言">前言</h2>
+<p>UE4时代，通过宏标记+UHT，UE为C++增加了基于标记清除算法的GC功能。UE4的GC流程，是全量标记+增量清除。UE5.4开始，更进一步，增加了实验性的增量标记功能，并实现了若干其它优化。本文将从源码层面来分析UE5的GC优化是如何实现的。</p>
+<p>分析的代码版本是UE5.5.4。</p>
+<h2 id="ue4现有的gc算法">UE4现有的GC算法</h2>
+<p>先来简单复习一下UE4的GC算法（<a href="ue4-gc-321d8ac9.html" data-localized>UE4的GC机制分析</a>、<a href="ue4-gc-31a7e1b7.html" data-localized>UE4 GC优化方案</a>）。</p>
+<p>常见的一些语言所用的GC算法，包括引用计数（Python）、全量标记清除（UE4、很多语言的老版本）、增量标记清除（Lua5.1、Go）、分代综合GC（Java、C#、Lua5.4）等等。（其基本原理和优劣对比可以参考这篇文章：<a href="gc-a9d8a607.html" data-localized>一文搞懂七种基本的GC垃圾回收算法</a>）。</p>
+<p>UE4通过宏标记+UHT代码生成，构建了反射系统（<a href="ue4-940b9669.html" data-localized>UE4 反射系统详细剖析</a>），能够拿到每个UProperty变量相对于对象起始地址的偏移。基于此，能够实现完整的可达性分析，即标记过程。UE4使用多线程并行标记来加速标记过程。在标记之后，会进行分帧清除（默认每帧分配2ms），减少卡顿时间。</p>
+<p>因此，UE4的GC算法可以概括为：多线程全量标记 + 单线程增量清除。</p>
+<h2 id="为什么ue4无法实现增量gc">为什么UE4无法实现增量GC</h2>
+<p>首先明确，这里的增量GC是针对标记清除算法而言的（引用计数也可以看作广义上的增量GC，不在本文讨论范围）。</p>
+<h3 id="传统两色标记的缺陷">传统两色标记的缺陷</h3>
+<p>两色标记，即对象只有两种状态，要么可达（黑色），要么不可达（白色）。</p>
+<p>标记清除之所以需要StopTheWorld，是因为其无法处理标记过程中引用关系的变更。标记一般的实现，是<strong>遍历</strong> Root 数组。试想，如果要增量标记的话，那标记势必会分为多帧。</p>
+<p>举个例子，有三个对象ABC，其中对象A可达且引用了对象B。对象C不可达。</p>
+<p><img src="media/234b442c28d827978b4a.webp" width="342" height="256" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>如果是全量标记，那当扫描到A时，会将其标记为可达，并递归扫描到其引用的对象B，也将其标记为可达。等待清除时，由于AB都是可达，因此都会保留下来。而C不可达，将被清除。</p>
+<p><img src="media/2dbbb2642da1d0d33f89.webp" width="447" height="242" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>而如果是增量标记，那势必要将标记分为多帧执行。我们假定分为两轮进行标记。</p>
+<ol>
+<li>第一轮标记之后，对象A和B都被标记为可达。</li>
+</ol>
+<p><img src="media/fc97e1713718e904ec68.webp" width="456" height="240" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="2">
+<li>在第一轮和第二轮之间，对象A引用了对象C。</li>
+</ol>
+<p><img src="media/eeeb8270157167fa1d0d.webp" width="593" height="234" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="3">
+<li>由于对象A已经标记过，其不会再被遍历到，因此无法标记对象C。</li>
+</ol>
+<p>最终对象C和对象D都会被错误地清除。</p>
+<h3 id="三色标记">三色标记</h3>
+<p>那 Go 和<a href="lua-gc-1-5-3-3bc89a00.html" data-localized>源码分析Lua的GC机制(1)：5.3的三色标记算法</a>是怎么解决这个问题的呢？</p>
+<p>三色就是在可达和不可达的状态之间，加了一个中间状态。可达称为黑色，不可达称为白色，中间状态称为灰色，表示已经开始进行标记，但还没有完全标记完其引用的所有对象的状态。</p>
+<p>在全量 GC 时，这个灰色状态相比两色 GC 只是多了几次赋值。</p>
+<p>而在增量 GC 时，灰色状态需要与另一个机制共同作用，那就是write-barrier，写屏障。写屏障简单来说，就是可以追踪引用的变更。拿 Lua 来说，在一个黑色对象引用一个白色对象时，<strong>要么将引用的白色对象设置为灰色（称为 barrier），要么将黑色对象回退为灰色（称为 barrier-back）</strong>。</p>
+<p>barrier，下次标记会重新开始扫描对象C：</p>
+<p><img src="media/2b809084b15000c70af0.webp" width="576" height="218" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>barrier-back，下次标记会重新开始扫描对象A：</p>
+<p><img src="media/4b6217ba06e2260f7979.webp" width="607" height="223" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>由于每次标记都是遍历灰色链表，这两种方式，都会在灰色链表中添加新的对象，可以使得在下次扫描的时候能够成功地扫描到这个新对象。</p>
+<p>而写屏障的实现基础，则是语言具有定制化变量写入的能力。例如 lua，在为 table 添加对象的代码中强行判断了当前 table 的颜色，并修改其颜色。</p>
+<h2 id="ue5的gc优化">UE5的GC优化</h2>
+<h2 id="ue5的写屏障tobjectptr">UE5的写屏障：TObjectPtr</h2>
+<p>在 UE4 中，对象的引用，是通过在裸指针定义上添加 UPROPERTY 宏实现的。但是引用的变更，依然是简单的UObject裸指针赋值。在传统的 C++中，与对象赋值不同，这种变更是无法被追踪的。</p>
+<p>UE5 做了一个大刀阔斧的改动，将所有的裸指针定义替换为了<code>TObjectPtr</code>！</p>
+<p>你依然可以在函数形参、临时变量等地方使用 UObject 裸指针，但是在定义 UPROPERTY 的地方，都已经改成 TObjectPtr。</p>
+<pre><code class="language-javascript">// UE5.4存储的都是裸指针
+UPROPERTY()
+UMyObject* MyObject_RawPtr;
+
+// UE5.5都改成了ObjectPtr
+UPROPERTY()
+TObjectPtr&lt;UMyObject&gt; MyObject_ObjectPtr;
+
+// UE5.5都改成了ObjectPtr
+UPROPERTY()
+TArray&lt;TObjectPtr&lt;UMyObject&gt;&gt; MyObjectArray_ObjectPtr;
+</code></pre>
+<p>笔者之前分析过 TObjectPtr 的延迟加载功能（<a href="ue5-tobjectptr-9409e233.html" data-localized>浅析UE5基于TObjectPtr的延迟加载</a>），这里分析其在GC方面的作用，写屏障。这种暴力的方式，使得C++无法追踪的裸指针赋值，变成了对象的赋值函数！与共享智能指针类似，我们<strong>只需要实现自定义版本的拷贝构造函数、赋值函数，即可追踪对象引用的变化。</strong></p>
+<h2 id="ue5的增量gc">UE5的增量GC</h2>
+<p>UE5默认关闭了增量标记功能。可以通过配置CVar<code>gc.AllowIncrementalReachability</code>来开启。</p>
+<pre><code class="language-ini">[ConsoleVariables]
+gc.AllowIncrementalReachability=True	; 开启增量标记
+gc.IncrementalReachabilityTimeLimit=0.005	; 增量标记每帧最大时间，默认是5ms
+</code></pre>
+<h3 id="待处理队列">待处理队列</h3>
+<p>UE5的增量标记的实现，与传统的三色标记略有区别，但大同小异。</p>
+<p>前文分析过，三色标记有一个中间颜色灰色来表示需要遍历且还未标记完的对象。那UE5是不是也加了一个中间状态呢？</p>
+<p>其实，仔细一想，两种颜色与三种颜色的区别是什么？灰色最大的作用，是灰色链表，是在两次标记之间，那些引用的变更都可以加入灰色链表，在下一次标记时重新进行扫描。这样可以防止误清除掉那些新引用的白色对象。灰色链表相当于一个<strong>待处理队列</strong>，显示处理那些灰色状态的对象。</p>
+<p>那如果我不新增加一个灰色，但是也提供一个待处理队列呢？</p>
+<p>没错，这就是UE5选择的方案。UE5只有黑白两色，但是提供了一个待处理队列<code>GReachableObjects</code>（这个名字很容易造成误解。。）。</p>
+<pre><code class="language-javascript">namespace UE::GC::Private
+{
+	// 这个变量名看着似乎会让人觉得这完全是记录可达对象的数组，但其实它只是一个待处理队列，部分相当于传统三色标记中的灰色队列
+	/** List of objects marked as reachable by GC barrier (see UObject::MarkAsReachable()) */
+	static TExpandingChunkedList&lt;UObject*&gt; GReachableObjects;
+}
+</code></pre>
+<p>并提供了一个函数<code>MarkAsReachable()</code>，用来将对象添加到待处理队列。</p>
+<pre><code class="language-javascript">template &lt;bool bIsVerse&gt;
+static void MarkAsReachable(const UObjectBase* Obj)
+{
+	using namespace UE::GC::Private;
+
+	FUObjectItem* ObjectItem = GUObjectArray.ObjectToObjectItem(Obj);
+	if (FGCFlags::IsMaybeUnreachable_ForGC(ObjectItem))
+	{
+		// 标记Object
+		MarkObjectItemAsReachable&lt;bIsVerse&gt;(ObjectItem);
+	}
+	else if (ObjectItem-&gt;GetOwnerIndex() &gt; 0) // Clustered objects are never marked as MaybeUnreachable so we need to check if the cluster root is MaybeUnreachable
+	{
+		FUObjectItem* ClusterRootObjectItem = GUObjectArray.IndexToObject(ObjectItem-&gt;GetOwnerIndex());
+		if (FGCFlags::IsMaybeUnreachable_ForGC(ClusterRootObjectItem))
+		{
+			// 标记Cluster
+			MarkObjectItemAsReachable&lt;bIsVerse&gt;(ClusterRootObjectItem);
+		}
+	}
+}
+
+template &lt;bool bIsVerse&gt;
+static void MarkObjectItemAsReachable(FUObjectItem* ObjectItem)
+{
+	if (FGCFlags::MarkAsReachableInterlocked_ForGC(ObjectItem))
+	{
+		if (ObjectItem-&gt;GetOwnerIndex() &gt;= 0)
+		{
+			// 标记Object
+			GReachableObjects.Push(static_cast&lt;UObject*&gt;(ObjectItem-&gt;Object));
+		}
+		else
+		{
+			// 标记Cluster
+			GReachableClusters.Push(ObjectItem);
+		}
+	}
+}
+</code></pre>
+<h3 id="引用变更时加入待处理队列">引用变更时加入待处理队列</h3>
+<p>前面我们分析过，增量标记要求在引用变化时，通过写屏障的捕获能力，改变对象的颜色。对于UE5来说也是一样。UE5定义了一个宏<code>UE_OBJECT_PTR_GC_BARRIER</code>来决定写屏障是否开启，默认开启。ObjectPtr拷贝构造函数、移动构造函数，都会将当前这个对象添加到待处理队列，而赋值函数，则会将对方对象添加到待处理队列。</p>
+<pre><code class="language-javascript">struct FObjectPtr
+{
+// 这里只展示与写屏障有关的部分代表性函数代码，是不同重载版本的拷贝构造函数、移动构造函数和赋值函数。
+// 核心点就是在于这些函数内都调用了ConditionallyMarkAsReachable函数
+public:
+    explicit FORCEINLINE FObjectPtr(UObject* Object)
+       : Handle(UE::CoreUObject::Private::MakeObjectHandle(Object))
+    {
+#if UE_OBJECT_PTR_GC_BARRIER
+		// 使用Object来构造ObjectPtr，将Object加入待处理列表
+       ConditionallyMarkAsReachable(Object);
+#endif // UE_OBJECT_PTR_GC_BARRIER
+    }
+
+#if UE_OBJECT_PTR_GC_BARRIER
+    FObjectPtr(const FObjectPtr&amp; InOther)
+       : Handle(InOther.Handle)
+    {
+		// 拷贝构造函数，接收另一个FObjectPtr对象，需要将自己加入待处理列表
+       ConditionallyMarkAsReachable(*this);
+    }
+
+    FObjectPtr&amp; operator=(const FObjectPtr&amp; InOther)
+    {
+		// 赋值函数，相当于修改了对象的引用。将引用的新对象加入待处理列表
+       ConditionallyMarkAsReachable(InOther);
+       Handle = InOther.Handle;
+       return *this;
+    }
+#endif // UE_OBJECT_PTR_GC_BARRIER
+	
+	// ... 还有其他版本的移动构造函数、移动赋值函数、拷贝构造函数等
+}
+</code></pre>
+<h3 id="标记流程">标记流程</h3>
+<p>在每次标记开始时，会取出这个待处理队列中的对象，依次进行遍历和可达性分析进行标记。</p>
+<pre><code class="language-javascript">// 以下代码为关键步骤，简化版
+void PerformReachabilityAnalysisPass(const EGCOptions Options)
+{
+	// ...
+	if (!Private::GReachableObjects.IsEmpty())
+	{
+		// 从待处理列表GReachableObjects中拿到所有待处理对象
+		// Add objects marked with the GC barrier to the inital set of objects for the next iteration of incremental reachability
+		Private::GReachableObjects.PopAllAndEmpty(InitialObjects);
+		GGCStats.NumBarrierObjects += InitialObjects.Num();
+	}
+	
+	// ... 同样的步骤，处理Cluster对象
+
+	Context-&gt;SetInitialObjectsUnpadded(InitialObjects);
+
+	// 对于所有InitialObjects，进行可达性分析，标记为可达
+	PerformReachabilityAnalysisOnObjects(Context, Options);
+	
+	// ...
+}
+</code></pre>
+<p>如果检测到超时，会停止标记，在下次启动标记时，再重新扫描。超时时间由<code>gc.IncrementalReachabilityTimeLimit</code>控制，默认是5ms。</p>
+<pre><code class="language-javascript">void ProcessObjectArray(FWorkerContext&amp; Context)
+{
+	// ...
+	TConstArrayView&lt;UObject*&gt; CurrentObjects = Context.InitialObjects;
+	while (true)
+	{
+		Context.Stats.AddObjects(CurrentObjects.Num());
+		// 进行引用分析
+		ProcessObjects(Dispatcher, CurrentObjects);
+
+		// ...
+
+		// 如果超时，提前返回
+		if (Processor.IsTimeLimitExceeded())
+		{
+			FlushWork(Dispatcher);
+			Dispatcher.Suspend();
+			SuspendWork(Context);
+			return;
+		}
+	}
+}
+</code></pre>
+<p>超时之后，什么时候开启下一次标记呢？在下一次调用<code>GEngine-&gt;ConditionalCollectGarbage()</code>函数的时候。默认情况下，引擎会在场景的Tick函数<code>LevelTick()</code>中每帧调用<code>GEngine-&gt;ConditionalCollectGarbage()</code>。内部检测逻辑会检测如果当前处于增量标记Pending状态，那么会立刻开始下一次标记。</p>
+<pre><code class="language-javascript">void UEngine::ConditionalCollectGarbage()
+{
+	// ...
+	else if (IsIncrementalReachabilityAnalysisPending())
+	{
+		// 只要当前处于增量标记Pending状态，每帧都会走到这个分支，即增量标记将在连续的几帧之内完成
+		SCOPE_CYCLE_COUNTER(STAT_GCMarkTime);
+		PerformIncrementalReachabilityAnalysis(GetReachabilityAnalysisTimeLimit());
+	}
+	// ...
+}
+</code></pre>
+<p>当然，你也可以用<code>gc.DelayReachabilityIterations</code>来控制间隔的帧数。默认这个值是0，即在下一帧立刻开启GC。</p>
+<p>在默认情况下，UE5的增量标记与传统的三色标记不太一样。不像Lua的三色标记，这次标记与下一次标记之间可能间隔时间比较长，UE5的多次标记会在连续几帧内进行。这样仅仅在这连续的几帧内误标记的黑色对象会存活，等到下一次GC时这些对象依然会被正确地标记为白色释放掉，从而最大化的减少了浮动垃圾的影响。</p>
+<p>下图是UE官方文档，绿色范围表示增量标记期间单帧耗时。可以看到，无增量，在一帧内完成标记，有增量，在连续多帧内完成标记。</p>
+<p><img src="media/4779ddf720d662280165.webp" width="1540" height="530" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>与其将其称为增量标记+增量清除，不如将其称为分帧标记+分帧清除更为准确。</p>
+<h3 id="增量清除">增量清除</h3>
+<p>这部分总体来说与UE4的逻辑保持一致。清理逻辑只能由主线程完成，逻辑在<code>IncrementalDestroyGarbage()</code>函数中。</p>
+<pre><code class="language-javascript">bool IncrementalDestroyGarbage(bool bUseTimeLimit, double TimeLimit)
+{
+	// ... 以下代码只展示了核心逻辑
+	while (GObjCurrentPurgeObjectIndex &lt; GUnreachableObjects.Num())
+	{
+		if (ObjectItem-&gt;IsUnreachable())
+		{
+			UObject* Object = static_cast&lt;UObject*&gt;(ObjectItem-&gt;Object);
+
+			// 要求Object自己已经准备好FinishDestroy
+			if(Object-&gt;IsReadyForFinishDestroy())
+			{
+				UE::GC::GDetailedStats.IncPurgeCount(Object);
+				// 实际执行FinishDestroy函数
+				Object-&gt;ConditionalFinishDestroy();
+			}
+			else
+			{
+				// 如果还有Object未准备好，那么将其加入PendingDestruction列表
+				GGCObjectsPendingDestruction.Add(Object);
+				GGCObjectsPendingDestructionCount++;
+			}
+		}
+
+		// 检查是否超时
+		const bool bPollTimeLimit = ((TimeLimitTimePollCounter++) % TimeLimitEnforcementGranularityForDestroy == 0);
+		if( bUseTimeLimit &amp;&amp; bPollTimeLimit &amp;&amp; ((FPlatformTime::Seconds() - GCStartTime) &gt; TimeLimit) )
+		{
+			bTimeLimitReached = true;
+			break;
+		}
+	}
+	// ...
+	
+	if (GObjFinishDestroyHasBeenRoutedToAllObjects &amp;&amp; !bTimeLimitReached)
+	{
+		// ...
+
+		// 在这个函数中会真正释放Object内存并调用析构函数
+		GUObjectPurge.DestroyObjects(bUseTimeLimit, TimeLimit, GCStartTime);
+		
+		// ... 检查及日志
+	}
+	
+	// ... 记录时间，输出日志
+}
+</code></pre>
+<p>驱动逻辑同样在<code>ConditionalCollectGarbage</code>中，同样，在LevelTick中每帧都会调用，只要当前处于清理Pending状态，那么每帧都会再次调用清理函数。</p>
+<pre><code class="language-javascript">void UEngine::ConditionalCollectGarbage()
+{
+	// ...
+	else if (IsIncrementalReachabilityAnalysisPending())
+	{
+		// 只要当前处于增量标记Pending状态，每帧都会走到这个分支，即增量标记将在连续的几帧之内完成
+		SCOPE_CYCLE_COUNTER(STAT_GCMarkTime);
+		PerformIncrementalReachabilityAnalysis(GetReachabilityAnalysisTimeLimit());
+	}
+	else if (!IsIncrementalPurgePending()
+		// Purge reference to pending kill objects every now and so often.
+		&amp;&amp; (TimeSinceLastPendingKillPurge &gt; TimeBetweenPurgingPendingKillObjects) &amp;&amp; TimeBetweenPurgingPendingKillObjects &gt; 0.f)
+	{
+		// 如果当前距离上一次清理完成已经超过了60s（默认值），那么重新启动一次GC
+		SCOPE_CYCLE_COUNTER(STAT_GCMarkTime);
+		PerformGarbageCollectionAndCleanupActors();
+	}
+	else
+	{
+		// 只要当前处于增量清除Pending状态，每帧都会走到这个分支，即增量清除将在连续的几帧之内完成
+		SCOPE_CYCLE_COUNTER(STAT_GCSweepTime);
+		float IncGCTime = GetIncrementalGCTimePerFrame();
+		IncrementalPurgeGarbage(true, IncGCTime);
+	}
+}
+</code></pre>
+<p>LevelTick中的逻辑可以概括为:</p>
+<p><img src="media/dc9b9b7b4eb97045c0f2.webp" width="719" height="1464" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="翻转可达与不可达">翻转可达与不可达</h2>
+<p>除了增加了增量GC之外，UE5 GC代码相对于UE4做了大刀阔斧的改动，可以说基本上重构了。这里我也简单列举一些重要的优化。</p>
+<p>在UE4中，每次GC之前，都需要遍历所有对象将其标记为不可达。这也无形中造成了很大的开销。</p>
+<p>试想，每次GC完成之后，所有存活的对象都已经被标记为可达了，这个时候假设我交换一下可达与不可达的含义，旧的可达被认为新的不可达，旧的不可达被认为新的可达，是不是就可以了？</p>
+<p>UE5确实是这么做的。</p>
+<p>在UE5中，其定义了两个可达<code>ReachableObjectFlag</code>和不可达<code>MaybeUnreachableObjectFlag</code>两个Flag。</p>
+<pre><code class="language-javascript">EInternalObjectFlags FGCFlags::ReachableObjectFlag = EInternalObjectFlags::ReachabilityFlag0;
+EInternalObjectFlags FGCFlags::MaybeUnreachableObjectFlag = EInternalObjectFlags::ReachabilityFlag1;
+</code></pre>
+<p>每次GC之前将所有对象标记为不可达的函数，优化成了简简单单的翻转可达与不可达标记。从一个O(N)的操作优化为了O(1)的操作。</p>
+<pre><code class="language-javascript">FORCENOINLINE void MarkObjectsAsUnreachable(const EObjectFlags KeepFlags)
+{
+	using namespace UE::GC;
+	using namespace UE::GC::Private;
+
+	// Don't swap the flags if we're re-entering this function to track garbage references
+	if (const bool bInitialMark = !Stats.bFoundGarbageRef)
+	{
+		// 简单的Swap了一下ReachableObjectFlag和MaybeUnreachableObjectFlag的值
+		FGCFlags::SwapReachableAndMaybeUnreachable();
+	}
+
+	// ...
+
+	EGatherOptions GatherOptions = GetObjectGatherOptions();
+
+	// 在已经将所有对象标记为不可达之后，将Root对象和Cluster标记为可达
+	MarkClusteredObjectsAsReachable(GatherOptions, InitialObjects);
+	MarkRootObjectsAsReachable(GatherOptions, KeepFlags, InitialObjects);
+}
+</code></pre>
+<p>翻转函数实现如下:</p>
+<pre><code class="language-javascript">FORCEINLINE static void SwapReachableAndMaybeUnreachable()
+{
+    // It's important to lock the global UObjectArray so that the flag swap doesn't occur while a new object is being created
+    // as we set the GReachableObjectFlag on all newly created objects
+    GUObjectArray.LockInternalArray();
+    
+	// 简单的Swap
+    Swap(ReachableObjectFlag, MaybeUnreachableObjectFlag);
+
+    GUObjectArray.UnlockInternalArray();
+}
+</code></pre>
+<p>还有一点需要考虑，在上次GC之后<strong>新创建的对象的可达标记也需要直接标记为可达</strong>，这样在下次GC启动时才能被正确翻转为不可达。UE5是在UObjectBase的构造函数中添加的这个逻辑的。</p>
+<pre><code class="language-javascript">void FUObjectArray::AllocateUObjectIndex(UObjectBase* Object, EInternalObjectFlags InitialFlags, int32 AlreadyAllocatedIndex, int32 SerialNumber)
+{
+	// ...
+	if (!(IsOpenForDisregardForGC() &amp; GUObjectArray.DisregardForGCEnabled())) //-V792
+	{
+		// 这里将新对象标记为可达，这样在下次GC启动时会正确翻转为不可达
+		ObjectItem-&gt;Flags |= (int32)UE::GC::Private::FGCFlags::GetReachableFlagValue_ForGC();
+	}
+	// ...
+}
+</code></pre>
+<h2 id="新的引用分析预处理类fschemaview">新的引用分析预处理类FSchemaView</h2>
+<p>UE每次GC都需要进行引用分析。我们肯定不可能每次都通过反射系统去遍历属性，这样速度是不可接受的。因此，需要预处理。在UE4中，这个预处理类是<code>FGCReferenceTokenStream</code>。而UE5重新实现了引用分析的预处理逻辑。使用了新的<code>FSchemaView</code>类，来取代UE4的<code>TokenStream</code>。</p>
+<p>预处理的入口函数是<code>AssembleReferenceTokenStream()</code>，对于C++类，会在初始化完所有C++类，关闭常驻区（DisregardForGC）时，进行预处理。</p>
+<blockquote>
+<p>UE的GUObjectArray数组分为两个区，从引擎启动到初始化完成的某个时间点，所创建的对象都会放在常驻区，不会参与GC。会在<code>PreInitPostStartupScreen()</code>函数的某个时间点关闭常驻区，此后所有的新创建的对象都会放在GC区。</p>
+</blockquote>
+<pre><code class="language-javascript">void FUObjectArray::CloseDisregardForGC()
+{
+	// ...
+	// 预处理所有已经在常驻区的UClass，其实就相当于预处理所有的C++类
+	UClass::AssembleReferenceTokenStreams();
+	// ...
+}
+</code></pre>
+<p>对于蓝图类，则会在蓝图加载完成之后进行预处理。在<code>Link()</code>函数和<code>PostLoad()</code>函数的末尾都会调用。</p>
+<pre><code class="language-javascript">void UBlueprintGeneratedClass::Link(FArchive&amp; Ar, bool bRelinkExistingProperties)
+{
+	// ...
+	// 预处理当前蓝图类
+	AssembleReferenceTokenStream(true);
+}
+
+void UBlueprintGeneratedClass::PostLoad()
+{
+	// ...
+	// 预处理当前蓝图类
+	AssembleReferenceTokenStream(true);
+}
+</code></pre>
+<p>这个预处理函数内部，会构建一个<code>FSchemaBuilder</code>对象。通过反射系统，遍历当前UClass的所有Property，通过调用FProperty派生类的<code>EmitReferenceInfo()</code>函数，将每个与GC相关的Property的偏移、类型，记录在SchemaBuilder的<code>Members</code>数组中，并最终压缩为<code>FMemberWord</code>数组之后存储在堆上（还会加上一个<code>FSchemaHeader</code>头部），由<code>UClass::ReferenceSchema</code>变量指向数组的首地址。</p>
+<p>内部实现细节很枯燥，我会放在文章最后的附录中讲解。</p>
+<p>在实际进行引用分析时，通过遍历当前Class的Schema指向的数组，就能快速获取到当前类所引用的所有对象。这段具体逻辑在<code>VisitMembers()</code>函数中。</p>
+<p>注意，对于普通的引用（UObject指针）、数组引用（TArray）、FieldPath，每个Word内部都会记录四个Member对象。</p>
+<p>而如果是结构体（UStruct）、结构体数组（UStruct array）、字典引用（TMap）、Optional对象（TOptional），每个Word只会记录一个内部Schema对象，在引用分析的时候需要通过InnerSchema对象来分析引用。</p>
+<p>如果是ARO，每个Word只会记录ARO函数指针，在引用分析的时候会通过调用ARO函数来分析引用。</p>
+<pre><code class="language-javascript">template&lt;class DispatcherType, typename ObjectType&gt;
+FORCEINLINE_DEBUGGABLE void VisitMembers(DispatcherType&amp; Dispatcher, FSchemaView Schema, ObjectType* Instance)
+{
+	check(!Schema.IsEmpty());
+
+	const EOrigin Origin = Schema.GetOrigin();
+	uint64* InstanceCursor = (uint64*)Instance;	// Advanced via Jump to reach far members
+	uint32 DebugIdx = 0;
+	// 遍历每个Word。根据对象类型不同进行不同的处理
+	for (const FMemberWord* WordIt = Schema.GetWords(); true; ++WordIt)
+	{
+		const FMemberWordUnpacked Quad(WordIt-&gt;Members);
+		for (FMemberUnpacked Member : Quad.Members)
+		{
+			uint8* MemberPtr = (uint8*)(InstanceCursor + Member.WordOffset);
+			Dispatcher.SetDebugSchemaStackMemberId(FMemberId(DebugIdx));
+
+			switch (Member.Type)
+			{
+			// 如果是普通对象引用，直接获取2字节的Member引用对象
+			case EMemberType::Reference:				Dispatcher.HandleKillableReference(*(UObject**)MemberPtr, FMemberId(DebugIdx), Origin);
+			break;
+			// ...
+			// 如果是复杂嵌套类型，例如结构数组，需要通过InnerSchema来解析引用，此时直接++WordIt，相当于向后移动了8个字节
+			case EMemberType::StructArray:				VisitStructArray(			Dispatcher, FSchemaView((++WordIt)-&gt;InnerSchema, Origin), *(FScriptArray*)MemberPtr);
+			break;
+			// ...
+			// 如果是ARO，那么需要调用ARO函数来解析引用，此时也是直接++WordIt，相当于向后移动了8个字节
+			case EMemberType::ARO:						CallARO(Dispatcher, Instance, *++WordIt);
+			return; // Instance ARO is an implicit stop
+			// ...
+		}
+	}
+}
+</code></pre>
+<p>可以看到，新的Schema相比于旧的TokenStream，存储数据更扁平，也更紧凑。不再采用旧方案中对于Map/Set/结构体数组的深度优先遍历顺序，而是也替换成了扁平的数据存储和遍历。根据UE5的提交记录，在UE的内部项目测试中，减少了0.5MB的内存占用，实时可达性分析速度提升了3-4%。</p>
+<blockquote>
+<p>这是UE5新GC的提交日志，供有兴趣的同学参考:<br />
+New GC schema that replaces token stream</p>
+<p>Flat, simpler and more compact representation that doesn't bake in depth-first visitation order of maps/sets and arrays-of-structs.</p>
+<p>~0.5MB memory saved and 3-4% walltime reachability speedup for an internal project, despite making two things slower:</p>
+<ol>
+<li>The new unbounded queue for arrays-of-structs lack work-stealing support</li>
+<li>Struct schemas are allocated separately for simplicity, which is likely slower than inlining them with class schemas.<br />
+Both work-stealing and inlining struct schemas might be implemented as future optimizations.</li>
+</ol>
+</blockquote>
+<p>此时已经将Schema优化的基本原理和流程讲清楚了。接下来这个小节是实现细节，会有点枯燥。不感兴趣的可以跳过。（也可以收藏下来，需要查阅实现细节的时候再来翻阅 ^_^）</p>
+<h3 id="schema构建的实现细节">Schema构建的实现细节</h3>
+<p>此部分为实现细节，会有点枯燥。</p>
+<p>预处理函数内部，会构建一个<code>FSchemaBuilder</code>对象。通过反射系统，遍历当前UClass的所有Property，通过调用FProperty派生类的<code>EmitReferenceInfo()</code>函数，将每个与GC相关的Property的偏移、类型，记录在SchemaBuilder的<code>Members</code>数组中</p>
+<pre><code class="language-javascript">void UClass::AssembleReferenceTokenStreamInternal(bool bForce)
+{
+	// 如果当前Class已经生成过Schema，跳过
+	if (!HasAnyClassFlags(CLASS_TokenStreamAssembled) || bForce)
+	{		
+		if (bForce)
+		{
+			ClassFlags &amp;= ~CLASS_TokenStreamAssembled;
+		}
+
+		FSchemaBuilder Schema(/* don't store sizeof(class) to enable super class schema reuse */ 0);
+		
+		// 构造父类的Schema
+		FSchemaView SuperSchema;
+		if (UClass* SuperClass = GetSuperClass())
+		{
+			SuperClass-&gt;AssembleReferenceTokenStreamInternal();	
+			SuperSchema = SuperClass-&gt;ReferenceSchema.Get();
+			Schema.Append(SuperSchema);
+		}
+		const int32 NumSuperMembers = Schema.NumMembers();
+
+		{
+			FPropertyStack DebugPath;
+			TArray&lt;const FStructProperty*&gt; EncounteredStructProps;
+
+			// 通过反射系统，遍历当前Class拥有的所有属性，将需要参与GC的添加到Schema的Members数组中
+			for (TFieldIterator&lt;FProperty&gt; It(this, EFieldIteratorFlags::ExcludeSuper); It; ++It)
+			{
+				FProperty* Property = *It;
+				FPropertyStackScope PropertyScope(DebugPath, Property);
+				Property-&gt;EmitReferenceInfo(Schema, 0, EncounteredStructProps, DebugPath);
+			}
+		}
+		
+		// ...
+
+		// 判断是否可以直接复用父类的Schema
+		bool bReuseSuper = Schema.NumMembers() == NumSuperMembers &amp;&amp; NumSuperMembers &gt; 0 &amp;&amp; GetARO(this) == GetARO(GetSuperClass());
+		
+		// 通过Schema.Build在堆上构造FSchemaPacker对象来实际存储属性的偏移和类型。
+		// 构造FSchemaView对象，引用堆上的FSchemaPacker对象。
+		FSchemaView View(bReuseSuper ? SuperSchema : Schema.Build(GetARO(this)), Origin);
+		ReferenceSchema.Set(View);
+		
+		// 标记当前Class为已生成Schema状态
+		ClassFlags |= CLASS_TokenStreamAssembled;
+	}
+}
+</code></pre>
+<p>Members数组的struct结构为：</p>
+<pre><code class="language-javascript">struct FMemberDeclaration
+{
+    FName DebugName;	// 用于Debug的显示名称
+	uint32 Offset = 0;	// 当前属性成员的偏移
+    EMemberType Type = EMemberType::Stop;	// 成员类型，例如是对象、还是数组、还是Map
+	FMemberWord ExtraWord = {{}};	// 对于复杂嵌套类型（例如TArray、TMap等），记录额外的引用数据
+};
+</code></pre>
+<p>例如，以下为<code>FObjectProperty</code>的实现：</p>
+<pre><code class="language-javascript">void FObjectProperty::EmitReferenceInfo(UE::GC::FSchemaBuilder&amp; Schema, int32 BaseOffset, TArray&lt;const FStructProperty*&gt;&amp; EncounteredStructProps, UE::GC::FPropertyStack&amp; DebugPath)
+{
+	// ArrayDim表示静态数组的长度。如果是单个指针，那么这个长度就是1
+	for (int32 Idx = 0, Num = ArrayDim; Idx &lt; Num; ++Idx)
+	{
+		// 记录当前属性相对于基地址的偏移和属性类型
+		Schema.Add(UE::GC::DeclareMember(DebugPath, BaseOffset + GetOffset_ForGC() + Idx * sizeof(FObjectPtr), UE::GC::EMemberType::Reference));
+	}
+}
+</code></pre>
+<p>并不是所有属性都需要记录引用，只有有引用关系的属性才会覆写EmitReferenceInfo函数来记录信息。目前，只有<code>FObjectProperty</code>、<code>FArrayProperty</code>、<code>FMapProperty</code>、<code>FSetProperty</code>、<code>FStructProperty</code>、<code>FInterfaceProperty</code>、<code>FFieldPathProperty</code>、<code>FOptionalProperty</code>这些属性才会参与GC引用收集。</p>
+<p>在<code>FSchemaBuilder::Build()</code>中，会基于Members数组，构造一个极度压缩的<code>TArray&lt;FMemberWord&gt;</code>对象，来存储每个类的属性的各个偏移和类型。</p>
+<p>其中<code>FMemberWord</code>是一个union，对于不同的类型有不同的编码方式，不过总大小是8个字节。</p>
+<blockquote>
+<p>ARO，全称是AddReferenceObject，是一个自定义函数，可以由类自己调用此函数来决定它引用了哪些对象。</p>
+</blockquote>
+<pre><code class="language-javascript">union FMemberWord
+{
+	FMemberPacked Members[4];	// 正常情况下属性引用记录在这里。每个Word可以存储4个属性成员。相当于每个属性只需要两个字节。
+	FSchemaView InnerSchema{NoInit};	// 记录复杂嵌套内部使用的SchemaView
+	ObjectAROFn ObjectARO;	// 记录Object的ARO函数指针
+	StructAROFn StructARO;	// 记录Struct的ARO函数指针
+	FStridedLayout StridedLayout;	// 对于Optional对象适用
+};
+</code></pre>
+<p>这样，压缩数据时不再需要根据不同类型的属性进行不同格式的存储，而是统一简化成为了这几种类型，具有更紧凑的排布。</p>
+<h2 id="我们还能做哪些优化">我们还能做哪些优化？</h2>
+<ol>
+<li>
+<p><strong>为常驻区添加更多对象</strong>。那些贯穿游戏始终的资源，我们都可以放入常驻区，这样可以减少GC遍历的Object的数量。代价是会减慢游戏启动的时间。以笔者上一个项目的经验，还是可以接受的。</p>
+</li>
+<li>
+<p>在手机平台，都是大小核，大核的性能要数倍于小核。在多线程标记、多线程收集不可达对象的时候，会造成大核早早完成了任务在空等。我们可以<strong>减少任务的粒度</strong>，平衡各个核心的负载，让大核处理完任务之后能够更快从任务队列中获取新的任务来处理。</p>
+</li>
+<li>
+<p><strong>定义自己的GC策略</strong>。UE5原生是60s启动一次GC。我们可以通过覆写<code>UEngine::ShouldForceGarbageCollection()</code>函数，来根据当前内存、Object数量等信息，定义我们自己的GC策略。</p>
+</li>
+</ol>
+<h2 id="总结">总结</h2>
+<p>UE5的垃圾回收引入了增量垃圾回收，并且为了性能优化做了大刀阔斧的改动。</p>
+<p>新增的功能增量标记，没有明确定义一个灰色状态，但是也通过定义了一个待处理队列，模拟了三色标记中的灰色链表，并且通过将裸指针替换为TObjectPtr的方式，引入了写屏障，使得其可以在分帧标记之间追踪引用关系的变更，将新引用的对象加入待处理队列，从而实现了增量标记的功能。</p>
+<p>另外它还通过新增可达与不可达标记翻转来加速标记不可达过程、重新实现引用分析预处理对象FSchemaView来加速可达性分析，从而整体上加速了整个GC的过程。</p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#前言">前言</a></li>
+<li><a href="#ue4现有的gc算法">UE4现有的GC算法</a></li>
+<li><a href="#为什么ue4无法实现增量gc">为什么UE4无法实现增量GC</a></li>
+<li><a href="#ue5的gc优化">UE5的GC优化</a></li>
+<li><a href="#ue5的写屏障tobjectptr">UE5的写屏障：TObjectPtr</a></li>
+<li><a href="#ue5的增量gc">UE5的增量GC</a></li>
+<li><a href="#翻转可达与不可达">翻转可达与不可达</a></li>
+<li><a href="#新的引用分析预处理类fschemaview">新的引用分析预处理类FSchemaView</a></li>
+<li><a href="#我们还能做哪些优化">我们还能做哪些优化？</a></li>
+<li><a href="#总结">总结</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

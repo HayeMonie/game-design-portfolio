@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE移动同步分析：预测与回滚 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE移动同步分析：预测与回滚</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="认识移动同步">认识移动同步</h2>
+<p>在当今游戏行业中，多人联网游戏已成为主流形态之一，其核心魅力在于玩家之间的实时互动与协作。然而，为实现这一体验，开发者必须克服网络同步带来的重大技术挑战——<strong>如何在不同的网络延迟与波动条件下，仍能为所有玩家提供流畅、一致且公平的游戏环境</strong>。状态同步作为解决这一问题的关键方案，通过**预测与回滚（Prediction and Rollback）**机制，在客户端本地提前模拟操作并适时校正，有效掩盖网络延迟，提升响应速度与体验连贯性。</p>
+<p>在众多需同步的游戏状态中，<strong>移动同步</strong>是最基础且关键的一环。角色位置的实时同步不仅直接影响玩家的操作反馈，也决定了战斗、碰撞等核心玩法的公平性与准确性。本文将以移动同步为切入点，深入探讨UE（Unreal Engine）是如何通过其底层网络架构与移动组件实现高效、平滑的<strong>预测与回滚</strong>机制。</p>
+<p>如果您对非本地操控角色（3P角色）的移动同步实现感兴趣，欢迎阅读我的另一篇文章<a href="ue-3p-706361a7.html" data-localized>UE移动同步分析：3P角色的平滑</a></p>
+<h2 id="分析主线">分析主线</h2>
+<p>UE常用的多人游戏框架是<strong>Client/DedicatedServer</strong>，该模式有一个专门的服务器，连接服务器的玩家称为客户端。玩家控制的角色存在于三个地方：本地客户端、服务器、其他客户端，相应的，角色的网络类型分别为Autonomous(主控)，Authority(权威)和Simulate(模拟)。</p>
+<p>本文将深入探讨 UE 移动同步框架的内部机制。文章的主线将紧紧围绕 ​<strong>​“预测与回滚”​</strong>​ 这一核心思想，并剖析其如何通过 ​<strong>​RPC</strong>构建起前后端协同的交互框架。</p>
+<p>我们的讨论将聚焦于 ​<strong>​主控角色与权威角色之间的交互流程​</strong>​，详细拆解从输入预测、服务端校验到错误修正回滚的完整核心链路。我们将关注移动数据如何在<strong>主控角色与权威角色</strong>间传递、揭示 UE 如何营造出“即时响应”的操控手感，同时保证游戏世界的权威状态一致。</p>
+<p>为使论述更加集中和深入，本文将不会涉及以下方面：</p>
+<ol>
+<li>模拟角色的表现层优化（如其他玩家的平滑插值）</li>
+<li>网络同步框架的全局概述</li>
+<li>具体的移动控制逻辑（如角色移动组件驱动）</li>
+<li>动画根运动（Root Motion）的处理</li>
+<li>网络安全（防作弊）。</li>
+</ol>
+<p>本文的分析与代码示例均基于 ​<strong>​Unreal Engine 5.5​</strong>​ 版本，希望能为各位开发者同行提供一个清晰、深入的视角，共同理解并驾驭这套复杂而精妙的系统。</p>
+<h2 id="基于rpc的前后端移动同步交互框架">基于RPC的前后端移动同步交互框架</h2>
+<p>客户端主控角色与服务端权威角色通过频繁且复杂的交互来做到<strong>预测与回滚</strong>，而预测与回滚的实现则依赖两个重要的前置机制——<strong>移动时间戳和本地缓存移动包</strong>。</p>
+<h2 id="移动时间戳">移动时间戳</h2>
+<p>在UE的移动同步框架中，移动时间戳是一个至关重要的核心数据，它本质上是​<strong>​客户端为主控角色每次移动执行所标记的本地发生时间​</strong>。</p>
+<p>这个时间戳并非来自服务端或世界时间，而是基于客户端本地时钟的一个单调递增计数器。这一设计使得时间戳具备了第二个关键特性：​<strong>​其生成完全独立，不受网络延时波动和服务端时间差异的影响​</strong>​。这意味着无论网络状况如何（高延迟、抖动），或是客户端与服务端之间存在微小的时间不同步，移动数据包的先后顺序与时间关系都能通过这个本地时间戳被清晰、无误地记录和传递。</p>
+<p>正是由于时间戳的这两个特性——​<strong>​标记本地时间​</strong>​和​<strong>​网络无关性​</strong>​——它成为了实现​<strong>​移动同步中预测与回滚机制的基石​</strong>​。通过时间戳，移动同步框架能够：</p>
+<ol>
+<li>正确排序​​：即使移动包因网络延迟乱序到达，服务端也能依据时间戳重建移动发生的正确时间序列。</li>
+<li>执行预测与回滚​​：权威角色执行远端带时间戳的移动包，若本端执行后的结果与远端上报的结果不一致，就会将状态同步给远端并覆盖，从而解决预测错误问题。</li>
+</ol>
+<p>下方就是<strong>移动时间戳</strong>的传递流水线，可以看到该数据在客户端生成后，通过<strong>移动输入复制包</strong>发送给了服务端，最后又通过<strong>移动结果反馈包</strong>发回客户端。</p>
+<p><img src="media/413bc682e3c36c8867c9.webp" width="1540" height="1068" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="本地缓存移动包">本地缓存移动包</h2>
+<p>在UE的移动同步框架中，主控类型角色会将每帧的<strong>移动时间戳、移动输入数据、部分移动中间数据以及移动结果数据</strong>转化成<strong>本地移动包</strong>并缓存起来。</p>
+<p><img src="media/288214a410fef161040f.webp" width="1540" height="1340" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>本地缓存移动包</strong>可转化成<strong>网络移动包</strong>发送到服务端，除此之外，通过<strong>本地缓存移动包</strong>移动同步框架还可以实现以下几个子特性。</p>
+<h3 id="合并移动包降低发送频率减少网络负载">合并移动包，降低发送频率，减少网络负载</h3>
+<p>主控角色当帧产出的<strong>本地移动包</strong>并不会立即转化为<strong>网络移动包</strong>发送到服务端，而是会进行延迟发送条件校验（移动模式与上一帧一致、发送时间间隔未达阈值等）。若满足条件，本次移动包会被定义为<strong>待处理包</strong>；</p>
+<p><img src="media/00022e98c25d6e62fe16.webp" width="960" height="224" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>但是在已有<strong>待处理包</strong>的情况下，若当帧产出的<strong>新包</strong>与<strong>待处理包</strong>符合合并条件（移动模式一致、加速度向量一致等），则会进行合并；</p>
+<p><img src="media/d489fe9b2a0778e0fbe5.webp" width="960" height="462" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="冗余发送抗丢包">冗余发送，抗丢包</h3>
+<p>主控角色本端会维护一个<strong>未Ack队列</strong>，队列内元素就是<strong>本地缓存移动包</strong>。<strong>元素添加通过本端移动包的产出，元素移除则是通过远端移动结果的Ack</strong>。</p>
+<p>主控角色在移动包发送阶段，不仅会发送当帧移动包，还会发送一个在<strong>未Ack队列</strong>中的<strong>重要旧包</strong>；该旧包一般是相对于<strong>最新Ack包</strong>产生了<strong>移动模式的变更</strong>或<strong>重要输入的注入。</strong></p>
+<p>下图中，黄色块是<strong>未Ack队列重要旧包</strong>，连线则是发送示意图。</p>
+<p><img src="media/608d33586aae9e0b2e7d.webp" width="1151" height="475" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>通过冗余发送机制，在一定程度上可以做到，即使发生了丢包情况，服务端权威角色依然可以正常运行。</p>
+<p>下图Move 2线条和Mov 3线条发生了丢包，但是服务端在接收到了Move 4发送的Move 2 &amp; 4之后，权威角色依然正常运行并通过了校验；</p>
+<p><img src="media/1a4e116a2885c57f1359.webp" width="1151" height="475" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>注意：<strong>未Ack队列重要旧包</strong>有个潜规则，那就是对<strong>未Ack队列</strong>筛选的轮询顺序不是从0-&gt;(End)，而是从0-&gt;(End-1)。这样做的原因是因为<strong>End包</strong>是有可能与当前包进行合并的。假如<strong>End包</strong>被筛选为<strong>重要旧包</strong>，并与<strong>新包</strong>合并，然后一并发送给了服务端，那么服务器会出现重复执行<strong>End包</strong>的情况；</p>
+<h3 id="未ack队列重播">未Ack队列重播</h3>
+<p><strong>未Ack队列</strong>还可以用来执行重播，这一特性在后面的篇幅中会提到。</p>
+<h2 id="客户端主控角色发起的预测">客户端主控角色发起的【预测】</h2>
+<p>下方视频展示了预测效果：蓝色胶囊体的主控角色先行，绿色胶囊体的权威角色跟随；</p>
+<p><video src="media/15f5f50be345fca71650.mp4" controls playsinline preload="metadata" aria-label="文章演示"></video></p>
+<h2 id="预测流程先行与跟随">预测流程（先行与跟随）</h2>
+<p>理想情况：相同的输入+相同步长+相同的移动执行环境=相同的移动结果</p>
+<p>在UE的移动同步框架中，为了玩家操作的<strong>及时性</strong>，客户端主控角色会直接处理输入并执行移动，而不用等待服务端的返回，这就是<strong>预测。</strong></p>
+<p>同时，为了提高客户端主控角色预测的准确性，会通过<strong>输入的传递</strong>维护<strong>步长的一致、移动执行环境的一致</strong>，从而尽量做到<strong>前后双端移动结果的一致性</strong>。</p>
+<p><img src="media/6983f0b8fd8cf685324a.webp" width="1107" height="1232" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="移动输入复制驱动移动执行">移动输入复制驱动移动执行</h2>
+<p>权威角色的移动执行依赖远端<strong>移动输入复制</strong>的接收（非强制更新情况下）。</p>
+<p>在客户端，主控类型角色通过移动Tick来驱动角色<strong>移动执行</strong>与<strong>移动输入复制</strong>的发送；在服务端，权威类型角色移动执行并不会受移动Tick驱动，而是直接由<strong>移动输入复制</strong>的接收来驱动；</p>
+<p><img src="media/d1b486471a043901f87e.webp" width="1419" height="1091" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>移动输入复制</strong>结构中包含3个由<strong>本地缓存移动包</strong>转化而来的<strong>网络移动包</strong>：</p>
+<ol>
+<li>NewMoveData：最新包；</li>
+<li>PendingMoveData：待处理包；</li>
+<li>OldMoveData：未Ack队列重要旧包；</li>
+</ol>
+<p><img src="media/f490d0cdc6ca9d7aea90.webp" width="1397" height="802" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>相对于<strong>本地缓存移动包</strong>的数据量而言，受网络带宽限制，<strong>网络移动包</strong>的数据量大大精简，仅包含了<strong>时间戳、加速度向量、位置和朝向以及移动标签</strong>等数据。</p>
+<h2 id="步长的一致性维护时间戳校验">步长的一致性维护（时间戳校验）</h2>
+<p>通过<strong>移动时间戳</strong>，移动同步可以做到：即使移动包因网络延迟乱序到达，服务端也能依据时间戳重建移动发生的正确时间序列。这一特性是如何实现的呢？</p>
+<p>服务端权威角色在收到<strong>网络移动包</strong>后，会对移动包中的时间戳做校验（是否小于已缓存当前客户端时间戳）。若校验通过，则会使用<strong>新旧客户端时间戳差量</strong>作为本次移动执行的<strong>移动步长</strong>。</p>
+<p><img src="media/f5b0c53987ff30df716c.webp" width="1540" height="492" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>上图服务端权威角色在执行了Move 4后，客户端时间戳刷新。后续即使接收到了Move 3，也无法通过时间戳校验。</p>
+<p>时间戳的校验算法其实并没有如此简单，但是在此不做赘述。</p>
+<h2 id="移动执行环境的一致性维护输入映射">移动执行环境的一致性维护（输入映射）</h2>
+<p>时间戳校验通过并获取移动步长后，<strong>网络移动包</strong>的移动输入参数会被映射到服务端权威角色的移动执行环境中。</p>
+<p>加速度向量、控制器朝向数据会直接赋值，<strong>可压缩移动标签</strong>则需要解压提取其中的跳跃、蹲姿等输入并执行。映射流程结束后，服务端权威角色就会执行移动。</p>
+<h2 id="服务端权威角色发起的回滚">服务端权威角色发起的【回滚】</h2>
+<p>下方视频展示了回滚效果：蓝色胶囊体的主控角色左行，绿色胶囊体的权威角色右行，最终左行的客户端角色被拉扯到右行；</p>
+<p><video src="media/2bd2551afa7fa1ce01ef.mp4" controls playsinline preload="metadata" aria-label="文章演示"></video></p>
+<h2 id="回滚流程校验与修正">回滚流程（校验与修正）</h2>
+<p>有时候，预测结果并不会那么理想</p>
+<p>在UE的移动同步框架中，玩家操作的<strong>及时性</strong>并不会以损害<strong>公平性</strong>为代价。服务端主控角色在执行移动后会使用<strong>移动最终结果</strong>去校验客户端主控发来的<strong>移动预测结果</strong>，若校验失败，则会向客户端主控角色发起修正，这就是<strong>回滚</strong>。</p>
+<p>移动结果的校验主要是基于<strong>位置</strong>和<strong>移动模式</strong>，若客户端位置（传过来的位置并不会直接用，而是会经过一系列处理）与服务端<strong>位置差量小于一定阈值</strong>且<strong>移动模式一致</strong>，则校验成功；反之，则校验失败；</p>
+<p><strong>移动结果反馈</strong>的发送并不会由移动校验触发，因为在服务端权威角色单帧有可能会产生多次移动执行，对应的移动校验也会多次执行。所以，<strong>移动结果反馈</strong>会由同步系统统一发送。</p>
+<p><img src="media/daee34aa53a16397d961.webp" width="996" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="移动结果反馈触发移动修正">移动结果反馈触发移动修正</h2>
+<p>客户端主控角色当前的位置和移动模式等状态并不是最终合法结果，仅是预测结果。</p>
+<p>客户端主控角色在接收到服务端权威角色发送的<strong>移动结果反馈</strong>后。若移动结果合法，仅会对<strong>未Ack队列</strong>进行Ack操作；反之，不仅会进行Ack操作，还会触发修正。</p>
+<p>下图中，权威角色在Move 3校验失败，触发了客户端主控角色的修正。</p>
+<p><img src="media/12364b167519477bab50.webp" width="1459" height="717" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>移动结果反馈</strong>中，除了<strong>时间戳，还包含了位置、移动模式等</strong>状态修正数据。主控角色触发修正后，角色本端的位置、移动模式等状态数据会被修正数据所覆盖。</p>
+<p><img src="media/8eaead4c41dea913bd8f.webp" width="1173" height="1374" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="弱网环境对一致性的破坏">弱网环境对一致性的破坏</h2>
+<p>尽管在预测流程中，移动同步框架通过各种机制来维护<strong>步长的一致性</strong>以及<strong>移动执行环境的一致性</strong>，从而尽量做到<strong>前后双端移动结果的一致性</strong>。但是在弱网环境下，一致性依然会被破坏。</p>
+<ol>
+<li>基于不可靠包的移动包（移动输入复制包和移动结果反馈包），其天然就存在<strong>丢包、乱序</strong>的特征；</li>
+<li>丢包、乱序会破坏权威角色中<strong>客户端时间戳的有序递进</strong>，既而破坏<strong>步长的一致性</strong>；</li>
+<li>丢包、乱序还会导致<strong>移动输入的差异</strong>，既而破坏<strong>移动执行环境的一致性</strong>；</li>
+<li>即使未发生丢包、乱序，网络环境的波动也会导致移动包到达时间存在波动，这可能会导致<strong>前后端移动执行与其他逻辑的执行时序不一致</strong>，既而破坏<strong>移动结果的一致性</strong>；</li>
+</ol>
+<p>总之，网络环境导致的一致性被破坏是无法避免的，开发者应尽量理解移动同步，维护玩家在正常网络下的游戏同步体验。</p>
+<h2 id="前后端角色自主机制">前后端角色自主机制</h2>
+<p>前后端的预测与回滚流程中除了上述由交互直接驱动的机制，两端还各有一个自主驱动机制，分别是<strong>重播与强更</strong>。</p>
+<h2 id="客户端主控角色的重播机制">客户端主控角色的重播机制</h2>
+<p>主控角色触发修正后会进行标记，然后在下次移动Tick中触发重播。</p>
+<p><img src="media/58d622edb0e5ef436bdb.webp" width="257" height="375" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>重播机制会轮询<strong>未Ack队列</strong>中的所有<strong>本地缓存移动包</strong>，提取包内移动参数覆盖移动组件当前数据，然后执行移动。</p>
+<p>通过这一做法，可以让玩家的输入即使在回滚之后依然生效。</p>
+<p><img src="media/a8f2f827bd05b34085d8.webp" width="1453" height="320" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="服务端权威角色的强更机制">服务端权威角色的强更机制</h2>
+<p>大部分情况下，服务端权威角色的移动是由移动RPC驱动执行的。但是若长时间未正确收到移动RPC，服务端的玩家控制器会触发权威角色的强制位置更新。</p>
+<p><a class="long-media" href="media/6185a3f21856273c5470.webp" target="_blank" rel="noopener"><img src="media/6185a3f21856273c5470.webp" width="167" height="531" loading="lazy" decoding="async" alt="文章配图"><span>查看完整长图 ↗</span></a></p>
+<p>但是强更机制只是一个权威角色移动执行的补丁机制（避免弱网络下角色长时间处于空中），该机制会有<strong>冷却时间以及最大持续时间</strong>。若长时间未收到正确移动包，强更机制就会进入休眠状态。</p>
+<p><img src="media/af8460af896e181d1a68.webp" width="688" height="331" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="总结">总结</h2>
+<p>以上就是关于UE移动同步分析：预测与回滚的全部内容，在此引用一下《光环（Halo）》GDC分享中<strong>基于联网的玩法开发的4要素</strong>作为本篇文章的总结。</p>
+<ol>
+<li>玩法开发中，需要明确哪一部分需要走强校验；</li>
+<li>时刻问自己：Lag如何隐藏；</li>
+<li>为了同步体验，玩法设计是可以做到一定牺牲的，去跟策划Battle吧；</li>
+<li>预留时间去迭代，没有最完美，只有更完美；</li>
+</ol>
+<h2 id="参考资料">参考资料</h2>
+<p><a href="https://zhuanlan.zhihu.com/p/114341957">UE4移动的网络同步 - 知乎</a></p>
+<p><a href="https://www.zhihu.com/question/29076648">FPS游戏中，在玩家的延时都不一样的情况下是如何做到游戏的同步性的？ - 知乎</a></p>
+<p><a href="https://www.youtube.com/watch?v=h47zZrqjgLc">I Shot You First: Networking the Gameplay of Halo: Reach</a></p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#认识移动同步">认识移动同步</a></li>
+<li><a href="#分析主线">分析主线</a></li>
+<li><a href="#基于rpc的前后端移动同步交互框架">基于RPC的前后端移动同步交互框架</a></li>
+<li><a href="#移动时间戳">移动时间戳</a></li>
+<li><a href="#本地缓存移动包">本地缓存移动包</a></li>
+<li><a href="#客户端主控角色发起的预测">客户端主控角色发起的【预测】</a></li>
+<li><a href="#预测流程先行与跟随">预测流程（先行与跟随）</a></li>
+<li><a href="#移动输入复制驱动移动执行">移动输入复制驱动移动执行</a></li>
+<li><a href="#步长的一致性维护时间戳校验">步长的一致性维护（时间戳校验）</a></li>
+<li><a href="#移动执行环境的一致性维护输入映射">移动执行环境的一致性维护（输入映射）</a></li>
+<li><a href="#服务端权威角色发起的回滚">服务端权威角色发起的【回滚】</a></li>
+<li><a href="#回滚流程校验与修正">回滚流程（校验与修正）</a></li>
+<li><a href="#移动结果反馈触发移动修正">移动结果反馈触发移动修正</a></li>
+<li><a href="#弱网环境对一致性的破坏">弱网环境对一致性的破坏</a></li>
+<li><a href="#前后端角色自主机制">前后端角色自主机制</a></li>
+<li><a href="#客户端主控角色的重播机制">客户端主控角色的重播机制</a></li>
+<li><a href="#服务端权威角色的强更机制">服务端权威角色的强更机制</a></li>
+<li><a href="#总结">总结</a></li>
+<li><a href="#参考资料">参考资料</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

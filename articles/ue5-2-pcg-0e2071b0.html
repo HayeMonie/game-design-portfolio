@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>UE5.2 PCG美术向入门攻略 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">UE5.2 PCG美术向入门攻略</h1></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><p>丨 导语 这篇文章记录了我最近学习UE5.2 PCG 模块的一些知识积累，希望能给和我一样的美术同学提供学习便利，文章会分为上下两篇，上篇会介绍PCG模块的基础设置，制作思路以及常用节点，下篇会介绍Assembly使用，通过向量运算解决Actor朝向等进阶用法。文章中的内容来源于学习过程中看过的文章及教程，所以内容会有一定重复，如有侵权，我会立刻删除，如有错漏，也请各位大佬多多指正。</p>
+<hr />
+<h2 id="1-ue52pcg简述">1. UE5.2PCG简述</h2>
+<p>PCG即程序化内容生成框架，在UE5.2及以上版本中可以直接使用该功能创作程序化场景，而不需要再依赖其他外部软件。对比Houdini以及UE4 Procedural Foliage tool功能而言，UE5.2 PCG有如下几个优点：</p>
+<ul>
+<li>更直观，在引擎内就可以对每个节点进行实时调试，所见即所得</li>
+<li>易上手，通过不同的节点组合可以实现各种生成逻辑</li>
+<li>变化丰富，通过Assembly能创造出更丰富的变化</li>
+<li>复用和协同，通过SubGraph的嵌套，在方便复用的同时也为团队协同提供了便利</li>
+</ul>
+<p>当然好的工具只是为创作提供了方便，最终决定场景品质的还是创作者本身，明确的思路和合理的编排是发挥UE5.2 PCG模块潜力的关键。</p>
+<h2 id="2-使用pcg的前期准备工作">2. 使用PCG的前期准备工作</h2>
+<h3 id="21-启用pcg插件">2.1. 启用PCG插件</h3>
+<p>在UE5.2及以上版本中开启PCG插件，按提示重启引擎。</p>
+<p><img src="media/a9d94fcde486114e2274.webp" width="1540" height="292" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="22-创建pcg图表并添加到关卡中">2.2. 创建PCG图表并添加到关卡中</h3>
+<p>在引擎Content Browser里创建PCG图表。</p>
+<p><img src="media/67d69acc88fba9e5f311.webp" width="387" height="116" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>将PCG图表添加到关卡中常有如下三种方法：</p>
+<ul>
+<li>从Content Browser中拖拽PCG图表到关卡中</li>
+<li>在关卡中添加PCGVolume，在细节面板中指定创建好的PCG图表</li>
+<li>创建蓝图，在蓝图中添加Box和PCG组件，在细节面板为PCG组件指定创建好的PCG图表</li>
+</ul>
+<p><img src="media/b626e768441848ab90db.webp" width="388" height="168" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="23-编辑界面和基础操作">2.3. 编辑界面和基础操作</h3>
+<p>双击图表可以打开图表编辑界面，常用的是节点列表，图表编辑面板和细节面板，通过快捷键E和快捷键D可以快速控制节点的启用与预览。</p>
+<p><img src="media/29a6e29646524bc9d181.webp" width="1540" height="832" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="3-基本思路">3. 基本思路</h2>
+<p>在开始前让我们来看看基本思路，PCG系统是以点为核心的，再复杂的逻辑，概括出来也就是三个部分，通过不同的采样器生成点，筛选点并添加随机性，最后在处理完的点上生成Actor。</p>
+<p><img src="media/e9f2e36463572662bb4a.webp" width="874" height="375" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>运用到PCG图表中就是这样一套常用的节点组合，下面简单介绍各个节点的用法：</p>
+<p><img src="media/36ece07b815e93f77c1a.webp" width="1242" height="731" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li>SurfaceSampler：在插入的Surface表面上采样点（在SurfaceSampler后接入SampleLandscape节点还可以采样地形材质层）</li>
+<li>NormalToDensity：根据每个点的朝向计算密度（这个节点有很多用处，比如根据坡度生成Actor，或是在StaicMesh的顶部或底部生成伴生Actor等）</li>
+<li>AttributeNoise：为点的属性添加噪波，默认是添加到点的密度上</li>
+</ul>
+<p><img src="media/0ef8c137fa883b3ace47.webp" width="1006" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li>DensityFilter：剔除给定密度范围以外的点</li>
+<li>TransformPoints：设置点的位移旋转缩放范围，为点添加随机性（如果生成的Actor需要沿Z轴向上放置，则需勾选AbsoluteRotation，否则就会沿采样点的法线方向）</li>
+<li>StaticMeshSpawner：在输入的点上生成静态模型（在细节面板Mesh Entries内指定静态模型，可以指定多个并控制各个模型间的比例）</li>
+</ul>
+<p><img src="media/4dbdea59649c7edc48f3.webp" width="1006" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>除了SurfaceSampler以外，常用的还有MeshSampler，SplineSampler和VolumeSampler等，具体应用场景会在后面一一介绍，节点更具体的介绍可以参考知乎大佬楸涵和Helo的文章，非常地专业和详细。</p>
+<p><a href="https://zhuanlan.zhihu.com/p/636291504">UE5中的PCG —— PCG in UE5</a></p>
+<p><a href="https://zhuanlan.zhihu.com/p/648208410">【UE5PCG-学习笔记1】基础上手UE PCG</a></p>
+<p>演示中使用资产来源于Youtube频道主<a href="https://www.youtube.com/@FreetimeCoder">FreetimeCoder</a>的项目，下载链接如下：</p>
+<p><a href="https://github.com/freetimecoder/unreal-pcg-examples">Unreal Procedural Content Generation Examples</a></p>
+<h2 id="4-actor伴生">4. Actor伴生</h2>
+<h3 id="41-createpointsgrid和copypoints">4.1. CreatePointsGrid和CopyPoints</h3>
+<p>制作场景时有许多伴生关系，比如树的周围可能会灌木，灌木的周围可能会有小草，类似的关系还有岩石周围会有一些碎石等等，CreatePointsGrid和CopyPoints节点结合可以很好地实现这一逻辑，下面简单介绍各个节点的用法：</p>
+<p><img src="media/4fa592123242e9066bd9.webp" width="1516" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li>CreatePointsGrid：创建点阵列，细节面板里可以调节阵列的范围和点的大小，需要勾掉CullPointsOutsideVolume，否则PCG网格外的点都会被裁切掉</li>
+<li>CopyPoints：将源点复制到每一个目标上，在下图中即将每个点阵列复制到树的周围,并继承目标点的位移旋转缩放值</li>
+<li>ProjectPointsOnLandscape：将点投影到Landscape上，这一步的目的是让点贴地(Projection节点可以起到相同的作用)</li>
+</ul>
+<p><img src="media/81ccb99d8d2e14eee36b.webp" width="1111" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li>Distance：计算每个源点到目标的距离，将距离转换为密度</li>
+<li>DensityRamp：将输入的密度映射到给定的区间</li>
+<li>ScaleByDensity：通过密度改变大小，这三个节点结合起来使用可以实现离树越远，伴生植物越小的效果(类似的节点还有ApplyDensityToHeight，HeightToDensity)</li>
+<li>DensityFilter：这里用了两个DensityFilter，目的是通过密度来分组，生成不同的伴生Actor</li>
+</ul>
+<p><img src="media/f35603027e5e07e6f0f1.webp" width="1118" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="42-meshsampler和copypoints">4.2. MeshSampler和CopyPoints</h3>
+<p>在编辑场景时还会出现一类伴生情况，比如腐朽的树干上会长蘑菇，倒伏的树干下垂缀着藤蔓等，用MeshSampler结合CopyPoints就能很容易实现这一逻辑，下面简单介绍各个节点的用法：</p>
+<p><img src="media/c76a923a35796ae15653.webp" width="1299" height="670" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li>MeshSampler：指定一个静态网格体，在网格体上采样点</li>
+<li>GetActorData：获取Actor数据，在这里是通过Tag的方式选择关卡内摆放并打好Tag的Actor（类似的节点还有GetSplineData，GetTextureData等）</li>
+</ul>
+<p><img src="media/b5a409639c598163f44c.webp" width="407" height="270" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li>NormalToDensity：这里给定Normal的XYZ值分别是0，0，1，这样就能得到下图上白下黑的密度效果，再结合DensityFilter节点按密度范围分组，就可以在采样Actor轴需要的位置生成伴生Actor</li>
+</ul>
+<p><img src="media/5e7cc7da3b8d7100a443.webp" width="1540" height="692" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这里补充一下PCG图表细节面板里三种ScaleMethod的区别，在尝试过程中这三种模式让人有点摸不着头脑，在知乎上问了Helo大佬后得到了解答，ScaleMethod是用来手动设置预览点的大小，设置成Relative和Sbsolute只能临时改变点的显示大小，只是方便Debug用的，点的实际大小是默认的Extents，一般保持默认不变就好。</p>
+<p><img src="media/f34bd330c1abe329f898.webp" width="404" height="251" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="5-处理actor穿插">5. 处理Actor穿插</h2>
+<h3 id="51-处理actor间的互相穿插">5.1. 处理Actor间的互相穿插</h3>
+<p>通过Bounds Modifier，Difference两个节点可以解决生成的Actor间互相穿插的问题，下面简单介绍各个节点的用法:</p>
+<p><img src="media/198201d8b3610a81f347.webp" width="1291" height="665" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li>BoundsModifier：将点的大小调整到合适的范围，这个案例中通过BoundsModifier节点分别调整了树和灌木的Bounds，将其与模型相匹配</li>
+<li>Difference：相减，这个案例中的作用是生成灌木的点与生成树的点相减，实现解决Actor间穿插的目的，在剔除道路河流等情况都会用到Difference节点</li>
+</ul>
+<p><img src="media/156dc49ed2b6fa395dff.webp" width="832" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="52-处理同种actor间的穿插">5.2. 处理同种Actor间的穿插</h3>
+<p>通过BoundsModifier节点修改好范围后再接入Self Pruning节点可以解决生成的同一种Actor间穿插的问题。</p>
+<p><img src="media/7494b1681d6c9e8daba8.webp" width="767" height="342" loading="lazy" decoding="async" alt="文章配图"></p>
+<ul>
+<li>Self Pruning：点的自修剪，处理模型之间的穿插问题，具体效果如下</li>
+</ul>
+<p><img src="media/17af3825b38d03520ed2.webp" width="1540" height="1385" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="6-subgraph子图表嵌套">6. SubGraph子图表嵌套</h2>
+<p>PCG图表编辑面板内也可以拖拽入创建好的其他PCG图表作为子图表，可以提前规划好生成的逻辑，然后根据逻辑拆分多个子图表，每个图表负责生成这一部分的Actor。</p>
+<ul>
+<li>在Input和Output节点细节面板里可以自定义输入输出引脚</li>
+<li>在添加完输入输出引脚后节点上会出现对应的接口</li>
+<li>图表作为子图表使用时就会出现对应的接口了，通过这种方式就能实现子图表间的信息传输</li>
+</ul>
+<p><img src="media/65590d7bc155bcb0ed65.webp" width="1540" height="541" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/3956d269dd3bf7e6d5c9.webp" width="1298" height="669" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="7-splinesampler">7. SplineSampler</h2>
+<p>在制作道路和湖泊一类和区域相关的场景时，包括Assembly的使用，都会用到样条线和SplineSampler，这里简单讲一下SplineSampler的用法。</p>
+<h3 id="71-创建spline蓝图设置tag">7.1. 创建Spline蓝图，设置Tag</h3>
+<ul>
+<li>创建一个新蓝图，点击Add添加一个Spline组件</li>
+<li>点击创建好的Spline组件，如果是需要表现类似湖泊这样的区域，则在细节面板勾选Closed Loop，创建闭合样条线，如果要变现道路一类线性的区域，则勾选Scale Bisualization width方便预览</li>
+<li>在Components界面选中BP，在细节面板添加对应的Tag，方面在PCG图表中通过Tag获取Spline数据采样</li>
+</ul>
+<p><img src="media/81a72f4dc6263ed4d6f7.webp" width="1540" height="438" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="72-对spline进行采样">7.2. 对Spline进行采样</h3>
+<ul>
+<li>将PCG图表和创建好的Spline样条线蓝图添加到关卡中，在图表中添加GetSplineData节点，通过Tag获取到关卡中摆放的样条线（获取设置同4.2）</li>
+<li>添加SplineSampler节点，不同类型样条线，采样时可以根据需要使用不同的Dimension模式</li>
+</ul>
+<p><img src="media/0d349b3449b1681c7f9e.webp" width="1019" height="595" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>采样完后的预览效果见下图：</p>
+<p><img src="media/76feec80edb04c26340d.webp" width="907" height="408" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>再结合之前讲到的CreatePointsGrid和Distance等节点，就可以实现丰富的效果，也可以通过改变采样点的大小来输出一个Mask，然后通过Difference来达到剔除区域的目的。</p>
+<p><img src="media/ef2d27fca4451e4c6e77.webp" width="1540" height="693" loading="lazy" decoding="async" alt="文章配图"></p>
+<h2 id="写在最后">写在最后</h2>
+<p>以上就是使用UE5.2 PCG的一些基础用法，用这些内容已经能够创作出丰富的场景，但是想得到更丰富的变化则需要依赖Assembly，Assembly简单来说就是一个带有层级结构的Level Instance，制作Assembly不难，难的是需要巧妙地编排层级结构。</p>
+<p>最后附上学习过程中看过的文章和教程，文中知识点多来自于此，向分享知识的大佬们致敬！</p>
+<p><a href="https://www.bilibili.com/video/BV1Xm4y167U7/?spm_id_from=333.999.0.0&amp;vd_source=8e6ddd7b9610dd9792433c383b4f551f">UE5.2 ｜ PCG程序化新工具 ｜ 第1期 ｜ 像玩游戏一样学习 ｜ 基础连招+中文教程</a></p>
+<p><a href="https://www.youtube.com/watch?v=byouBYMuYPw&amp;list=PLA03OHAaHgYpo0enf8p-2oEpja3grLOKZ&amp;index=2">Unreal 5.2 Preview PCG Tutorial - Part 1 - Basics</a></p>
+<p><a href="https://www.youtube.com/watch?v=0F9PYdVG_hA">Unreal 5.2 Preview PCG Tutorial - Example Project on GitHub</a></p>
+<p><a href="https://zhuanlan.zhihu.com/p/636291504">UE5中的PCG —— PCG in UE5</a></p>
+<p><a href="https://zhuanlan.zhihu.com/p/648208410">【UE5PCG-学习笔记1】基础上手UE PCG</a></p>
+<p><a href="https://blog.csdn.net/ttm2d/category_12359394.html">UE5程序化内容生成(PCG)</a></p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#1-ue52pcg简述">1. UE5.2PCG简述</a></li>
+<li><a href="#2-使用pcg的前期准备工作">2. 使用PCG的前期准备工作</a></li>
+<li><a href="#3-基本思路">3. 基本思路</a></li>
+<li><a href="#4-actor伴生">4. Actor伴生</a></li>
+<li><a href="#5-处理actor穿插">5. 处理Actor穿插</a></li>
+<li><a href="#6-subgraph子图表嵌套">6. SubGraph子图表嵌套</a></li>
+<li><a href="#7-splinesampler">7. SplineSampler</a></li>
+<li><a href="#写在最后">写在最后</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

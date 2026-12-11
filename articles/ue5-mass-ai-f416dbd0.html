@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>大世界专栏开篇——UE5 MASS AI分析（一） · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ue">UE5 知识点总结</span><h1 lang="zh-CN" class="original">大世界专栏开篇——UE5 MASS AI分析（一）</h1></header>
+      <div class="article-shell single">
+        <article class="prose original" lang="zh-CN"><p>目录：<br />
+一.UE5 MASS AI分析</p>
+<p>二.UE5 MotionMatching分析</p>
+<p>三.大世界UE5 World Partition&amp;HLOD分析和应用</p>
+<p>四.大世界World Partition Streamming的几种有效优化方法</p>
+<p>五.UE5物理Chaos引擎基础解析</p>
+<p>六.UE5物理Chaos引擎大规模破碎系统GeometryCollection解析</p>
+<p>七.大世界游戏AI的分析与探索分享</p>
+<p>八.大世界物理优化的几种方案分析</p>
+<p>九.大世界通用Streaming技术分析和区域管理(空间划分）分析</p>
+<p>十.大世界攀爬技术分析和应用</p>
+<p>十一.大世界内容工业化生成分析(PCG)</p>
+<p>十二.大世界超大规模真实物理模拟破碎的应用与优化</p>
+<p>导读：</p>
+<p>离上次更新文章已经超过1年了，除了这期间的世界变化以外，一直在默默地边学边走；一边学习也一边和大家分享。从踏入UE5开始学习，首先研究的就是支持大规模AI群体的MassAI，然后也学习了UE5 最新的一些动画技术和动画特性，其中包括MotionMaching；这是前2章的主要内容。</p>
+<p>然后结合项目深入研究了UE5的World Partition的大世界切分和Chaos系统，同时落地了几个很有用的Streamming方案和物理优化方案。因此后边几章重点分析UE5引擎本身的World Partition的引擎方案和其支持大规模破碎的Chaos方案。实践下来WorldPartition和Chaos也有不少的问题(比如破碎的性能并不太好，要支持大规模破碎并不容易)，通用引擎要考虑的面太广导致代码冗余也挺高的，我们尽量用简单易懂的原理解析其结构， 把底层原理弄明白，搞清楚了其运行原理以后，开发功能会事半功倍，优化方案自然会涌入你的大脑。这是3-6章的主要内容。</p>
+<p>趁着去年AI热火热荼的在行业兴起，期间紧急系统性的重新学习了深度神经网络课程和强化学习课程，并畅想了如何在游戏世界中落地，遗憾的是我根据脑图分析，短期前景并不太乐观，主要是成本之大非一人之力可为之。不过在这个学习期间我最大的收获不是技术本身，而是把AI的技术理念和哲学观念结合在一起了，感觉受益匪浅。我们人类个体何尝不是一个被训练的AI？你被环境训练成什么样了？你打算将自己训练成什么样？环境对个体的成长和训练到底扮演什么角色？奖励和惩罚对我们的成长的帮助有多大？个人对外界环境的奖励和惩罚的感受又是如何的呢？ （总体来说个人感觉是正反馈可激励别人进步，负反馈可以逼自己成长。），这是第七章。</p>
+<p>第8-12章，主要是一些比较底层的技术优化方案；大多和物理技术相关，比如如何支持大规模破碎等。同一个优化方向，有很多种实现方案，不同的项目采用了不同的方案，方案之间的优劣之比感觉并不是特别重要，符合项目的现状 结合实践把方案落地更重要。比如有的团队喜欢利用UE的优势，工具全部用UE的，如果哪里不好就改哪里；也有的团队会觉得UE的工具很难用支持不够广，因此引入外部工具，整套系统基于自研框架，自己定制优化得比较好。因此理论和实践结合，所谓知行合一可能更重要一些。（当然很多方案我们尽量只探讨原理和公开技术，不涉及项目隐私）</p>
+<p>前言：</p>
+<p>我们都知道大世界游戏要生动一定离不开AI角色，其中MassAI是不可少的技术之一，比如大规模丧尸，大规模的虫子，以及MMO游戏里边超远距离的氛围AI显示等。以刺客信条奥德赛为例，当老鹰视角飞到天空的时候，整个城镇尽收眼底，其中有大量的建筑和大量的行走的NPC AI，做过游戏的都知道，当NPC数量一旦上升一个量级(比如从10个变成500个)，机器性能肯定是承担不了的。</p>
+<p>如果让你来优化以上Case的远距离AI 你会怎么做呢？很简单的原理大家都能想到LOD的思路，比如超远距离的角色没必要用高模可以用合批以后的低模，比如超远距离的角色没必要播全量骨骼动画只需要播简化后的骨骼动画，比如超远距离的角色很多AI行为和角色行为逻辑都可以停掉或者简化，比如所有组件的TickFunction进行并行化，这是我们在UE4项目里边常用的方案，UE4上没有大规模AI解决方案因此这些优化我们都要自己做。因此UE5的MassAI应运而生，和大家在UE4里边要解决的问题是差不多的，只是官方的技术会考虑更全面一些。</p>
+<p>(以下分析来自UE5.3，每个版本之间还是有不少细节差异)</p>
+<p>正文：</p>
+<p>我们通常在游戏中设计玩家的角色类的时候通常会设计一个CharacterActor类，这个类用来管理玩家的基础状态信息比如模型播放动画特效等，同时还有一些组件可以挂在在该类上用于功能扩展。为了方便和服务器同步通常还会参考ECS结构设计entity类，通常用来存储玩家类的实时同步信息。同时还会有一些管理类比如CharacterManager或EntityManager等。相同的原理MassAI的基础代码也分为四大模块，分别是：MassEntity， MassGamePlay，MassAI，MassCrod，可以在相应目录找到代码块：</p>
+<p><img src="media/30042fa7282b2715dc90.webp" width="1049" height="1329" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>MassEntity模块是MassAI最基础也是数据结构较难理解的模块，因为UE5完全采用了ECS结构，比如archetype原型，entity，fagment，processor等类型，相比简单的(Actor-Entity结构)其结构会更复杂。MassGamePlay模块是MassAI的核心玩法模块，包括角色Actor，移动，LOD等管理。MassAI模块主要包括行为树，statetree，道路和导航系统等，MassCrowd是为群体AI设计的模块，主要包括环境感知，群体避让算法等。</p>
+<p>Mass主要管理器：</p>
+<p>学习基础分类以后，我们再从上帝视角先了解Mass的所有管理器，比如UMassEntitySubsystem是框架中最重要的子系统。该子系统创建并托管实体Archetype。该子系统用作实体操作的接口，例如添加和删除片段。它还负责在Archetype之间移动实体。其他子系统可以使用MassCommandBuffer命令异步调用此功能。功能主要靠EntityManager。以及负责群体AI的UMassAgentSubsystem和UMassCrowdSubsystem等管理器，参考以下图：</p>
+<p><img src="media/641d43ac05e3ff3456bf.webp" width="1440" height="566" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>UMassRepresentationSubsystem系统是负责所有大规模代理可视化的LOD系统，将处理角色生成和静态网格实例。生成实体通过 UMassActorSpawner 子系统完成。这个系统负责所有MassAI角色的Spawn管理，其内部实现了队列管理，内部维护了actor的对象池，待spawn列表SpawnRequests，待销毁列表等数据，这些功能都是用来防止大批量角色加载卸载卡顿和内存碎片等问题。角色加载卸载卡顿在UE4的时候大家也会经常遇到，常用的办法就是简化组件，分帧加载，异步加载，异步Spawn等队列式管理，Mass系统也都给我们实现好了。其次这个组件还有一个很重要的功能就是角色的LOD，他支持定义不同的蓝图进行LOD，比如近景角色和远景角色，你自己定义好远近景的角色蓝图，然后设置好，这个组件会自动给你替换蓝图进行LOD优化。其相关代码参考UMassVisualizationComponent::BeginVisualChanges()准备batch staticmesh，生成UInstancedStaticMeshComponent相关内容。</p>
+<p><img src="media/9d308e32ef28b313124b.webp" width="1440" height="257" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>UMassActorSubsystem将跟踪由MassEntity生成的Actor。主要依靠FMassActorManager管理将entity和acotor关联，主要是提供一些获取handle的函数，让actor和entity之间可以相互获取，用于玩法需要。</p>
+<p><img src="media/2ebc720cb89b58ef4880.webp" width="1440" height="197" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>UMassSpawnerSubsystem 将根据MassSpawner和程序调用生成和管理实体。此子系统拥有 MassEntityTemplateRegistry 实例，该实例托管有关可用实体模板的信息。提供了统一生成和销毁Entity的统一接口：SpawnEntities()和DestroyEntities()。</p>
+<p><img src="media/d0eccbbbd7616df3bdd1.webp" width="1440" height="196" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>UMassSimulationSubsystem是ECS并行Tick的核心管理组件，系统负责协调MassEntity的每帧的tick阶段维护。该子系统使用 MassProcessingPhaseManager 将处理器分成在不同引擎函数更新阶段执行的组。提供每个阶段的查询和管理。关于ECS可以参考<a href="https://zhuanlan.zhihu.com/p/648526369">郭袁：引擎架构剖析——UE4多线程使用和分析(三)</a>最后一段。UE4引擎为了保持和物理引擎同步，每帧设计了PrePhysics ，StartPhysics，DuringPhysics，EndPhysics等阶段。所有的组件都可以选择在这一帧的某个阶段进行Tick执行，但是随着组件的增多，tick的消耗越来越大，那么海量角色的组件Tick就会造成严重的卡帧现象。那么这个组件的设计就是为了解决GameThread组件Tick卡顿的问题，将所有的Tick执行并行化；由于有的组件之间一定有先后执行的时序要求，因此即使并行执行了也需要维护时序关系，所以其内部通过phase去维护和管理并行Tick的时序，维护TickFunction的各个阶段Pre，Start，during，End等。使用ProcessingPhases去管理组件tick的执行。</p>
+<p><img src="media/977069a90367f6a9c012.webp" width="1440" height="578" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>基础数据结构的理解：</p>
+<p><img src="media/d2969b74d17419b3b0b8.webp" width="827" height="478" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>以下主要是UE5的定义，和UE4里边我们常规的结构不一样</p>
+<p>Archetype原型：Entity的原型定义，也就是相当于Entity对象的类。</p>
+<p>entity：对象,主要数据结构是fragment</p>
+<p>trait特性：也只能定义数据和身份，trait组成entity。使用DataAsset-MassEntityConfigAsset创建entity的数据类traits数据，这里边可以添加很多类，都是作为定义entity的数据组件。</p>
+<p>fragment：实际数据存储，比如Transform或多个Float，多个fragment组合成一个trait。</p>
+<p>processor：实际处理函数的地方。</p>
+<p><img src="media/45a9f5aa9314b6b5a1ae.webp" width="1047" height="319" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>Archetype 是一组拥有相同构成（composition）的实体。不同Archetype，其片段组合都会有所不同。比如玩家A的类包含一个Transform和2个SkillID，玩家B类包含Transform和3个float值，那么他们就是不同的archetype，类比普通玩家Character类和MonsterCharacter类是不同的实体类型，他们包含的数据结构不一样。</p>
+<p><img src="media/be006a2fbeb859aecfd7.webp" width="1221" height="282" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>处理器（Processors） 是为片段提供处理逻辑的无状态类。处理器使用 EntityQuery 来指定操作哪种片段。EntityQueries会向处理器批量提供片段，而不考虑单个实体ID。也就是说处理器会并行批量的处理原型类，后边会继续介绍。</p>
+<p>以上简单的了解了Mass的ECS的基本结构，关于其内存布局我们后面再继续分析。</p>
+<p>MassSpawn生成过程分析(逻辑起点)</p>
+<p>官方案例中使用了AMassSpawner这个actor进行生成触发，在设置界面选择需要生成的模版EntityTypes进行生成，整个过程都是使用异步回调实现。在doSpawning函数里边遍历配置进行Spawn生成，同时会使用EQS进行环境查询，保证生成的位置正确。生成完以后所有的数据存储在AllGeneratedResults和AllSpawnedEntities上边。细节见下图：</p>
+<p><img src="media/27232079ca1374bd3615.webp" width="1540" height="479" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>一般在生成Actor之前，我们会先配置其相关的数据，这其中就包括EntityConfig ,Traits,MassFragment等。以下的参数在配置界面可见。</p>
+<p><img src="media/930cd82072fad32588ef.webp" width="1440" height="601" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>配置好模版，通过DoSpawning调用生成，然后通过管理器UMassSpawnerSubsystem 进行调用SpawnEntiry (上边管理器小节介绍过)，最后会通过FMassEntityManager管理器 entityManager-&gt;BatchCreateEntities()批量创建所有entity。那么我们先来了解一下这个MassEntityManager的组成：</p>
+<p>FMassEntityManager</p>
+<p><img src="media/a12a38cc9ac8141eb5d0.webp" width="1440" height="554" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>这个管理器上存储了大量的核心数据，比如AllArchetypes存储了所有的原型数据，Entities存储了所有的entity数据，该结构的数组下标就是entity的ID(Index)，内容是原型指针。那么通过该结构就可以拿到Entity的原型数据序列，然后通过原型数据序列和其chunk就可以获取Entity的实际数据内存。</p>
+<p>FragmentHashToArchetypeMap存储了管理器所有原型模板创建的原型。key为hashid，由(FMassFragment，FMassTag，FMassChunkFragment，FMassSharedFragment)组成的bitArray进行编码。因此只要fragment组件的数量不一样，就会分配到不同地方。value作为该原型模板创建的具体原型的共享指针列表。只是辅助查询数据。</p>
+<p>FragmentTypeToArchetypeMap存储的是FragmentType对应的原型数据列表，比如transform这个fragment有哪些原型列表包含？这个数据感觉是用来辅助查询使用的。</p>
+<p>BatchCreateEntities()函数主要用来批量创建Entity，在这里主要需要创建Entity的原型数据ArchetypeData .原型结构是最核心和复杂的数据结构之一，理解了它就理解了Mass的ECS内存布局。</p>
+<p>ECS内存布局FMassArchetypeData</p>
+<p>在真正理解原型内存布局之前，我们先来了解FMassArchetypeData这个类,这个结构还是比较复杂的：</p>
+<p><img src="media/605f98e5cc221308de0f.webp" width="1440" height="792" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>每个FMassArchetypeData类里边包含了Chunks队列，原型是由很多个chunk块组成的，每个chunk是由多个entity的实际数据组成，比如在传统的结构下玩家A类包含一个Transform和1个SkillID，那么我们只需要声明一个A类{ transform,Skill}，然后实例化20对象A，那么就得到了20个对象A的信息，其内存布局为{ transform,Skill}{ transform,Skill}{ transform,Skill}.......</p>
+<p>但是在ECS结构中主要讲究的是数据的连续性来提高cache命中率，基于数据的编程，所以其内存布局为{Transform....20个}{Skill.....20个}，然后通过一些索引关系去知道第一个Transform是哪个对象的，第二个Transform是哪个对象的。假设我们有一个Entity一定会存储一堆索引，这些索引指向原型的内存分布的实际内存index，因此在ECS中数据内存是连续的，但是Entity本身的内存却是分散的。比如我们要遍历场景中1w个角色的坐标，对于ECS是遍历一块连续的内存就很快。但是假如我们要遍历1w个角色中某几个角色的所有属性，那么其内存是分散的反而会更慢。因此在ECS中最重要的思想就是面向数据思维。</p>
+<p>理解了上边的例子，我们再来分析FMassArchetypeData类：EntityMap是所有entity的键值信息，key是entityID，value是在原型archetype里边的顺序值Index，也叫AbsoluteIndex。</p>
+<p>FragmentIndexMap：key是原型的fragment的配置数据，value是FragmentIndex，也就是顺序ID。是FragmentConfigs的顺序ID，就是要通过fragment的类型查询属于第几个fragment片段，加上顺序就可以求得entity的具体组件数据。</p>
+<p>FragmentConfigs预分配16个类型空间，该数据存储的是原型的fragment片段的模板配置信息，非实例数据，相当于entity有哪些属性的配置表。叫fragmentconfig。每个config会有很多个(entity个)实例 使用chunk的RawMemory 初始化实例数据。比如10个entity，每个entity8个组件，那么这里的fragmentConfigs是8个，每个里边定义了在chunk里边的内存段位置(每段10个fragment)。</p>
+<p>FMassArchetypeChunk ：是最重要的原型trunk的结构，所有的实际内存存储在RawMemory 中，然后该结构中定义了ChunkFragmentData队列和SharedFragmentValues共享数据，ChunkFragmentData是RawMemory实际内存中的索引。</p>
+<p><img src="media/ada228c8c26d0c98f363.webp" width="1440" height="295" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>(这个不太好理解吧？没关系 ，我们看图理解，网上很多图不太对，我自己根据代码绘制了一份)。</p>
+<p><img src="media/678059d7d62113f84fe3.webp" width="1440" height="1016" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>每个Entity通过外部索引关系对应一个Archetype，每个ArchetypeData由多个chunk组成，每个Entity根据索引序列对应chunk的某一序列内存：</p>
+<p><img src="media/ee84ace0d36f9249b13b.webp" width="1440" height="808" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>以上图文并茂的分析了archetypeData和ArchetypeChunk的内存布局，结合上边的说明应该很容易理解。</p>
+<p>Entity结构分析</p>
+<p>FMassEntityHandle是主要的MassEntity结构，只包含2个数据，Index(唯一ID)和SerialNumber(用作校验)。这个结构作为使用entity的句柄使用。FMassArchetypeHandle主要的原型数据，这里边就只包含了FMassArchetypeData的共享指针。FEntityData只存储了FMassArchetypeData原型的共享指针，和一个SerialNumber用来校验。这个SerialNumber必须和entityhandle的SerialNumber一致才能保证valid。</p>
+<p><img src="media/88190950609a8c26afcd.webp" width="1440" height="913" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>FMassEntityQuery</p>
+<p>我们在开发中必然会大量使用Entity查询，比如查询Entity的详细信息，因此UE封装了FMassEntityQuery进行内存访问，提供了ForEachEntityChunk(...)进行遍历chunk内所有entity进行数据访问。也提供了并行访问接口：ParallelForEachEntityChunk(..) 并行遍历chunk内所有entity进行数据访问。详细见下：</p>
+<p><img src="media/28ead7030e27210714a0.webp" width="1440" height="698" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>CommandBuffer:</p>
+<p>这个command和渲染流程类似，就是具体业务提交的命令缓冲区。它定义了entity创建修改销毁等一系列的流程阶段，每个阶段要做不同的事情，内部会封装一些不同阶段做不同的事，同时外部会在不同阶段执行一些回调处理不同逻辑。比如我在prePhysics阶段就提交一个隐藏actor的命令，但是希望在PostPhysics阶段才执行，就可以用这个命令缓冲区。</p>
+<p><img src="media/3e7a93f0330579199493.webp" width="1440" height="185" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>举例来说明，使用PushCommand进行相应的任务提交，然后flush的时候会遍历 CommandInstances根据CommandTypeOrder 分批执行Execute()函数和Function回调. 以下列举了各种Command。</p>
+<p><img src="media/07e75359436b2a388ab2.webp" width="1440" height="624" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>UMassProcessor</p>
+<p>Processor主要是用于并行函数执行，结合UMassSimulationSubsystem进行并行Tick和函数管理，基础用法如下：</p>
+<p><img src="media/a62aa096966a40094591.webp" width="1440" height="661" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>基础属性和Execute执行流程：首先在FMassProcessingPhase::ExecuteTick()里边执行UE::Mass::Executor:: TriggerParallelTasks(...) 进行创建Graph，主要由FMassProcessingPhaseManager管理。然后在MassExecutor内的TriggerParallelTasks()内进行调用Processor.DispatchProcessorTasks()，其次在DispatchProcessorTasks内启动FMassProcessorTask进行任务创建执行，.最后在FMassProcessorTask的任务里边进行DoTask调用CallExecute然后Execute(...) 。Execute()就调用到子类去处理逻辑或者数据了。见下：</p>
+<p><img src="media/4357496709ff47c0c2e4.webp" width="1440" height="653" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>Processor子类具体实现(比如角色高低模切换)</p>
+<p>UMassCompositeProcessor主要的处理器在实现上参考了事件系统，也有相应的dependNode的实现，需要等依赖的节点执行完再执行该节点，用来提供时序保证。</p>
+<p><img src="media/c8b98a3e3d73ede794d5.webp" width="1440" height="573" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>以UMassVisualizationProcessor和UMassRepresentationProcessor为例，主要处理AI远离之后的高低模切换，这也是最核心的LOD系统。LOD配置在 UMassVisualizationTrait类里边，可以配置远处的高低模。</p>
+<p>在Execute中遍历所有entity进行LOD值计算，然后下一步再根据LOD值进行显示和隐藏Entity。在UpdateRepresentation中去遍历计算是否需要spawn或者Destroyactor，以及是否更新InstanceMesh等逻辑。</p>
+<p><img src="media/bd4acb1b631e97aac144.webp" width="1440" height="668" loading="lazy" decoding="async" alt="文章配图"></p>
+</article>
+        
+      </div>
+    </main>
+</body>
+</html>
