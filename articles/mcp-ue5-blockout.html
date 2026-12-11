@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>关于第一次使用MCP遥控UE5搭建建筑白盒 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="ai">AI 赋能</span><h1 lang="zh-CN" class="original">关于第一次使用MCP遥控UE5搭建建筑白盒</h1><p class="byline">AdrianXia</p></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><p>MCP来源于：<a href="https://github.com/flopperam/unreal-engine-mcp">unreal-engine-mcp</a>
+IDE使用：<a href="https://copilot.tencent.com/ide/">CodeBuddy IDE iOA版</a>（使用Cursor、Claude Desktop等等MCP Server平台也是一样的，在Jetbrains或者VS Code的AI智能体插件中，应该也有相应的MCP配置方法）</p>
+<p>前置需求：UE 5.5+、Python 3.12+、MCP Server（CodeBuddy、Cursor……）</p>
+<h2 id="简单介绍mcp-server">简单介绍MCP Server</h2>
+<p>MCP Server可以算是<strong>LLM与外部世界的“桥梁”</strong>。LLM本身无法直接访问外部数据或执行实际操作（如查询数据库、调用API、读写文件），需通过MCP Server提供的标准化接口，将外部资源（如本地文件、数据库记录、云服务）包装成LLM可理解的“工具”或“资源”，让LLM能通过自然语言指令调用这些工具，完成复杂任务（如生成报告、查询天气、操作数据库）。</p>
+<p>视频推荐：<a href="https://www.bilibili.com/video/BV1AnQNYxEsy">MCP是啥？技术原理是什么？一个视频搞懂MCP的一切。Windows系统配置MCP，Cursor Cline使用MCP</a></p>
+<h2 id="配置mcp流程概述">配置MCP流程概述：</h2>
+<p>视频教程：<a href="https://youtu.be/ct5dNJC-Hx4?si=33-XBd9uckmSns9V">Unreal Engine MCP Installation Guide - Automate World Creation</a></p>
+<ol>
+<li>从Github上下载对应的文件，可以得到下图的内容</li>
+</ol>
+<p><img src="media/5b68f2ba3b0c305b2740.webp" width="1685" height="1065" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="2">
+<li>将其中的UnrealMCP文件复制粘贴到UE项目根目录下的Plugins文件夹下（如果没有Plugins文件夹则可以自己手动创建一个），随后右键我们的项目的uproject，然后点击“Generate Visual Studio project files”</li>
+</ol>
+<p><img src="media/5e44bb883ec64d55ef77.webp" width="1440" height="1080" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="3">
+<li>启动引擎，Edit -&gt; Plugins -&gt;勾选上UnrealMCP（不同插件名字不同，像图中的CreatelexGenAI就是其他的AI辅助插件）</li>
+</ol>
+<p><img src="media/9bb22073dc0ad136a2b8.webp" width="1760" height="1142" loading="lazy" decoding="async" alt="文章配图"></p>
+<ol start="4">
+<li>打开CodeBuddy（或者其他的MCP Server，以下都用CodeBuddy为例），点击AI对话框右上角的齿轮按钮进入配置设置界面，选中MCP视图后点击 +Add MCP，此时会弹出mcp的配置json代码文件，一般的MCP会附带上该mcp.json，复制粘贴后需要将args的第二个路径参数替换为MCP文件夹下的Python文件夹路径；</li>
+</ol>
+<p><video src="media/a0aecc6cdae1bedeab0c.mp4" controls playsinline preload="metadata" aria-label="文章演示"></video></p>
+<p><img src="media/bf1c42b624aa914602fe.webp" width="1685" height="1064" loading="lazy" decoding="async" alt="文章配图"></p>
+<pre><code class="language-json">{
+  &quot;mcpServers&quot;: {
+    &quot;unrealMCP&quot;: {
+      &quot;command&quot;: &quot;uv&quot;,
+      &quot;args&quot;: [
+        &quot;--directory&quot;,
+        &quot;/path/to/unreal-engine-mcp/Python&quot;,
+        &quot;run&quot;,
+        &quot;unreal_mcp_server_advanced.py&quot;
+      ]
+    }
+  }
+}
+</code></pre>
+<ol start="5">
+<li>完成上述步骤后，在MCP Server的配置栏中我们就可以看到该MCP正常出现了，点开下拉栏后也可以看到该MCP所拥有的工具</li>
+</ol>
+<p><img src="media/66d6dc27e64c8a71c921.webp" width="921" height="667" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>如果MCP提示：<code>MCP error -32000: Connection closed 'uv' 不是内部或外部命令，也不是可运行的程序 或批处理文件。</code> 则说明系统找不到名为 uv 的可执行程序，这需要我们在下载完python后手动下载；可以直接在Terminal或者Powershell中输入以下代码<code>pip install uv</code>进行下载。</p>
+<p>在执行完以上内容之后，我选择Claude 4.5 Sonnet大模型进行建筑生成的测试，如视频所示：</p>
+<p><video src="media/1f19248b3a3b5ed11f1b.mp4" controls playsinline preload="metadata" aria-label="文章演示"></video></p>
+<p>简单来说，我用了一分钟的时间思考并给出提示词，剩下完全由AI自主发挥进行建筑的搭建，撇开AI制作的质量不谈，我们的确可以看到这是一条打通了的方法，从自然语言到代码再到UE5，甚至可以从语音到文本到代码再到UE5（<a href="https://www.bilibili.com/video/BV1WsrMBYE77">言出法随！开口说话就能创造虚拟世界的时代来了！虚幻引擎超强AI生成插件开源咯</a>；到时候研究研究）</p>
+<h2 id="关于ai的回顾">关于AI的回顾</h2>
+<p>想当年AlphaGo击败李世石的时候，我还在上小学，虽说这是一次AI里程碑式的进步结果，但对于当时的我并没有多大触动，只是觉得人工智能真厉害。直到2022年上了大学，正好在同年的11月份，OpenAI推出ChatGPT，标志着<strong>生成式AI</strong>进入公众视野，才切实体会到AI的强大，后来直至现在，发现AI已经深入我的学习与生活了。</p>
+<p>AI的发展从2022年到现在可以说是爆炸式的，人工智能经历了从<strong>技术突破</strong>到<strong>产业赋能</strong>的跨越式发展，AI不仅成为科技领域的核心赛道，更深度渗透到经济社会各领域，成为推动高质量发展的“新质生产力”。2022年、2023年的时候，我正巧上大一大二，那个时候我只能用GPT3.5去解决一些水课的作业或者在一些无聊的大作业上作作弊，甚至让GPT3.5做一道关于贪心的算法题都没法解决。再到现在，视频音频文字图片建模配音等等，都有着对应的强大的大模型，LLM、GenAI、ML、DL、NLP、MCP Server、Agent、Skills、Transformer架构、多模态等等专业名词一一出现，相信接下来的AI一定会更加辉煌。</p>
+<h2 id="对ai的展望">对AI的展望</h2>
+<p>我毕竟学识尚浅，没法对AI整体做出展望，这里也谨以上述使用MCP遥控UE5搭建建筑白盒的内容进行展开，关于AI在游戏行业中的使用的一些碎碎念。</p>
+<p>既然现在可以使用MCP遥控UE5完成一些简单的白盒搭建，与一些简单的蓝图配置，那么在不久的将来，有理由相信我们可以依靠AI进行系统的关卡搭建。从前几年AI辅助写代码，再到2025年年末斯坦福大学推出「不写一行代码」的《现代软件开发者课程》，那么在未来几年，「不写一行代码」的AI能力也许会扩展到游戏行业，“不摆任何一个方块”完成关卡搭建似乎很有可能实现。</p>
+<p>关于建模相关的内容，目前的确有BlenderMCP，可以对模型进行简单的调整，但我并没有实际实践过，所以就跳过了。但是基于BlenderMCP+UE5MCP，再加上AI的不断发展，也许在以后，一名普通的游戏开发爱好者，可以配合AI独立制作自己想要的模型与地图场景，即使他对Blender和UE5的使用流程并不熟悉。</p>
+<p>前段时间我收到了Aura的使用体验邀请（官网链接：<a href="https://www.tryaura.dev/">Aura</a>；视频：<a href="https://youtu.be/x5HWCl_otLg?si=KrT60qGi-L535RA8">Aura the Unreal AI Agent | Cut Dev Time in Unreal Engine</a>），这才发现AI已经开始嵌入到UE5引擎的使用了，现在的Aura貌似已经可以生成并导入3D模型、搭建地图关卡、蓝图调试、C++代码编写与调试等等，可以说将游戏行业的主要流程内容进行了集成。他的使用界面和正常的AI工具很像，与CodeBuddy、Cursor等的使用界面大相径庭，也分为Ask和Agent，也可以使用Opus、Claude等主流大模型，然而碍于网络问题，我并没有良好的使用体验，所以也就只能言尽于此了。但是Aura在Youtube视频中展示出来的功能，的的确确非常吸引人。</p>
+<h2 id="关于ai与知识库">关于AI与知识库</h2>
+<p>我自己在制作项目的时候（包括跟做教程），都会习惯性进行阶段性的总结，像图中所示的一样（使用的软件是Obsidian），当AI插件出来后，大大降低了我做笔记和总结的时间与精力成本，当我学习完一个阶段的内容后，我会将代码和图片甩给AI，让他进行总结，最终使用Markdown格式输出（提一嘴，元宝可以直接复制为Markdown格式），有时候也会生成一些流程图、类图等等的内容。当我的笔记内容逐渐变多变大的时候，我开始思考，能不能将我现在所做的内容整理成知识库呢？当然这是一个很好的想法，我目前正在制作的UE5游戏项目刚好可以成为我的毕业设计，那么在这个项目的基础上，我在增设一个知识库+AI助手，岂不美哉？那么我接下来的努力目标也已经确定了，在Obsidian的基础上，搭设一个本地AI，配合Copilot插件，建立一个以Obsidian为载体的本地项目知识库。其中将包含项目流程的描述，具体内容的配置与实施、代码编写流程、代码中函数、变量、类的分类整理归纳、动画资源的配置、GAS配置的流程以及其他一系列文绉绉的定义与理论内容等等。</p>
+<p><img src="media/ebb4157f9fbd7ac649a0.webp" width="1760" height="986" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>那么在有了以上搭建知识库的想法后，我意识到，我这些知识库的内容也许可以反过来喂给AI，那么我完全可以将知识库的内容配置为AI的Skills，恰好Skills可以用Markdown格式编写，而Obsidian正是编写Markdown文档的高效工具。</p>
+<h5 id="那么什么是skills呢">那么什么是Skills呢？</h5>
+<p>Skills一开始是由Claude发布的一种为<strong>跨平台可移植性的开放标准</strong>。它是指一个包含指令、脚本和资源的有序文件夹，代理可以动态发现并加载这些文件夹，从而更好地完成特定任务。（引用于[Agent Skills 全指南：是什么、怎么玩、如何把 GitHub 变成技能](链接已移除。</p>
+<p>类似的，配合GAS优秀的Ability管理系统，可以高效的构建起一款游戏的知识库，通过Skills与Rules进行内容复用，避免了开发者大量重复的内容配置，像明明GA_BasicLightMeleeAttack和GA_EnhancedLightMeleeAttack的代码只有一点点差别，却需要开发者重新写一遍的情况。</p>
+<p>当然以上内容受限于我的视野，讲的比较繁琐复杂，我也并没有对Skills相关的技能进行实践，也许上述的问题有很多其他的解决办法，但我也只是以此为例，提出一个增效的方法。</p>
+<h2 id="ai与ue5的使用计划">AI与UE5的使用计划</h2>
+<p>在完成当前这个项目后，我打算使用CodeBuddy、MCP、Skills、Blender与UE5去搭建一个城市场景，模仿逃离塔科夫街区交易中心的场景内容白盒，使用MCP搭建基本场景白盒、使用Skills与Obsidian的文档给出足够详细的Prompt、Blender制作一些简单的生活场景物品（例如桌子椅子杯子箱子等等），同时使用MCP随机化的在场景里加上杂物和可互动的内容。</p>
+<p>对于可交互的物品，例如门、可搜索物、阔剑地雷、电梯等等，使用GAS编写交互逻辑。</p>
+<p><img src="media/bac975e7cfce4cc63e57.webp" width="1760" height="1120" loading="lazy" decoding="async" alt="文章配图"></p>
+<p>待我制作完这个关卡白盒后，再写一篇相应的文章。</p>
+<h2 id="后话">后话</h2>
+<p>以上谨代表我在学习UE与AI过程中的一些想法与碎碎念，并不保证完全正确，更多是作为一种特殊形式的日记或者笔记。</p>
+<p>以上。</p>
+<h2 id="参考内容">参考内容：</h2>
+<ol>
+<li>
+<p>[<a href="https://github.com/flopperam/unreal-engine-mcp">unreal-engine-mcp</a>](https://github.com/flopperam/unreal-engine-mcp)</p>
+</li>
+<li>
+<p><span>UE5 生产环境中部署 MCP 智能助手</span></p>
+</li>
+<li>
+<p><a href="https://www.bilibili.com/video/BV1kpZHYSEPi">UE能够自己做游戏了？AI智能体通过MCP接管控制UE、Blender</a></p>
+</li>
+<li>
+<p><a href="https://www.bilibili.com/video/BV1WsrMBYE77">言出法随！开口说话就能创造虚拟世界的时代来了！虚幻引擎超强AI生成插件开源咯</a></p>
+</li>
+<li>
+<p><a href="https://www.bilibili.com/video/BV1AnQNYxEsy">MCP是啥？技术原理是什么？一个视频搞懂MCP的一切。Windows系统配置MCP，Cursor Cline使用MCP</a></p>
+</li>
+<li>
+<p><a href="https://youtu.be/x5HWCl_otLg?si=zMe0lWfiHPRnj8pe">Aura the Unreal AI Agent | Cut Dev Time in Unreal Engine</a></p>
+</li>
+<li>
+<p><span>AI赋能游戏开发文集</span></p>
+</li>
+<li>
+<p><span>Agent Skills 全指南：是什么、怎么玩、如何把 GitHub 变成技能</span></p>
+</li>
+<li>
+<p><span>这次，换你来做AI的老师—Agent Skills（AI产品必修课）</span></p>
+</li>
+<li>
+<p><span>基于 CodeBuddy + Skills 驱动的 AI 编程实践</span></p>
+</li>
+<li>
+<p><span>如何构建大模型友好的知识库</span></p>
+</li>
+<li>
+<p><span>【Prompt工作手册】人人都能成为Prompt工程师 - 方法篇</span></p>
+</li>
+</ol>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#简单介绍mcp-server">简单介绍MCP Server</a></li>
+<li><a href="#配置mcp流程概述">配置MCP流程概述：</a></li>
+<li><a href="#关于ai的回顾">关于AI的回顾</a></li>
+<li><a href="#对ai的展望">对AI的展望</a></li>
+<li><a href="#关于ai与知识库">关于AI与知识库</a></li>
+<li><a href="#ai与ue5的使用计划">AI与UE5的使用计划</a></li>
+<li><a href="#后话">后话</a></li>
+<li><a href="#参考内容">参考内容：</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>

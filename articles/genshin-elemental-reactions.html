@@ -1,0 +1,1584 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fcf9ff">
+  <title>原神的元素反应 · AdrianXia</title>
+  <link rel="stylesheet" href="library.css">
+  <script src="library.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">跳到主要内容</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="../index.html" data-localized data-scene="true"><span class="mark" aria-hidden="true">AX</span> AdrianXia</a>
+      <nav class="nav" aria-label="AdrianXia">
+        <a class="nav-link" href="index.html" data-localized data-i18n="library">文章库</a>
+        <a class="nav-link" href="../index.html" data-localized data-scene="true" data-i18n="scene">3D 沙盘</a>
+        <div class="language" role="group" aria-label="切换语言" data-i18n="language" data-attr="aria-label" hidden>
+      <button type="button" data-locale="zh-CN" lang="zh-CN" aria-label="简体中文">中文</button>
+      <button type="button" data-locale="en" lang="en" aria-label="English">EN</button>
+      <button type="button" data-locale="ja" lang="ja" aria-label="日本語">日本語</button>
+    </div>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap" id="main" tabindex="-1">
+      <header class="article-head"><span class="article-topic" data-i18n="analysis">游戏拆解</span><h1 lang="zh-CN" class="original">原神的元素反应</h1><p class="byline">AdrianXia · clipli</p></header>
+      <div class="article-shell">
+        <article class="prose original" lang="zh-CN"><h2 id="原神元素反应系统详解">《原神》元素反应系统详解</h2>
+<h2 id="前言">前言</h2>
+<p>本文档系统性地解析《原神》的元素反应机制，包括元素量系统、元素附着机制、各类元素反应规则以及破盾机制。这些机制是原神战斗系统的核心，理解它们对于提升战斗效率和角色培养具有重要意义。</p>
+<hr />
+<h2 id="part-01-元素量与元素附着">Part 01 元素量与元素附着</h2>
+<h2 id="11-基本概念定义">1.1 基本概念定义</h2>
+<h3 id="111-附着元素与触发元素">1.1.1 附着元素与触发元素</h3>
+<p>在元素反应中，根据元素施加到目标身上的顺序，可将元素分为两类：</p>
+<p><strong>附着元素（先手元素）：</strong></p>
+<ul>
+<li>定义：先手附着到无元素附着的目标身上的元素</li>
+<li>特点：存在最长持续时间，是元素反应的基础</li>
+<li>示例：先用芭芭拉的攻击给敌人挂上水元素，这个水元素就是附着元素</li>
+</ul>
+<p><strong>触发元素（后手元素）：</strong></p>
+<ul>
+<li>定义：后手附着到已有元素附着的目标身上，触发元素反应的元素</li>
+<li>特点：用于引发元素反应，通常不会残留（感电反应除外）</li>
+<li>示例：在已有水元素的敌人身上使用雷元素攻击，雷元素就是触发元素</li>
+</ul>
+<p><strong>特殊说明：</strong></p>
+<ul>
+<li>风、岩元素不可作为附着元素</li>
+<li>这意味着风和岩元素只能作为触发元素参与反应</li>
+</ul>
+<h3 id="112-元素量的意义">1.1.2 元素量的意义</h3>
+<p>元素量是一个量化概念，用于：</p>
+<ul>
+<li>计算元素附着的持续时间</li>
+<li>计算元素反应时的消耗比例</li>
+<li>判断元素反应后是否有元素残留</li>
+</ul>
+<hr />
+<h2 id="12-元素量系统">1.2 元素量系统</h2>
+<h3 id="121-元素量的三档强度">1.2.1 元素量的三档强度</h3>
+<p>根据角色通过攻击/技能施加元素伤害的附着时长，元素量分为三档强度：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>强度等级</th>
+<th>元素量</th>
+<th>代表技能示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>弱元素</strong></td>
+<td>1元素量</td>
+<td>普通攻击、部分低等级技能</td>
+</tr>
+<tr>
+<td><strong>强元素</strong></td>
+<td>2元素量</td>
+<td>大多数角色技能、部分爆发技能</td>
+</tr>
+<tr>
+<td><strong>超强元素</strong></td>
+<td>4元素量</td>
+<td>高等级爆发技能、特定角色大招</td>
+</tr>
+</tbody>
+</table></div><p><strong>重要说明：</strong></p>
+<ul>
+<li>元素附着在对象身上时，存在20%的元素损耗</li>
+<li>实际附着元素量 = 理论元素量 × 0.8</li>
+<li>例如：强元素2.0附着后实际为2.0 × 0.8 = 1.6</li>
+</ul>
+<h3 id="122-元素量的实际意义">1.2.2 元素量的实际意义</h3>
+<p>元素量决定了：</p>
+<ol>
+<li><strong>元素附着持续时间</strong>：元素量越大，持续时间越长</li>
+<li><strong>元素反应强度</strong>：元素量影响反应后的元素残留</li>
+<li><strong>多次反应可能性</strong>：元素量足够时可能触发多次反应（如感电）</li>
+</ol>
+<hr />
+<h2 id="13-元素附着持续时间">1.3 元素附着持续时间</h2>
+<h3 id="131-三档最大持续时间">1.3.1 三档最大持续时间</h3>
+<p>元素附着存在三档最大持续时间：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>元素强度</th>
+<th>最大持续时间</th>
+<th>元素量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>弱元素</td>
+<td>9.5秒</td>
+<td>1元素量</td>
+</tr>
+<tr>
+<td>强元素</td>
+<td>12秒</td>
+<td>2元素量</td>
+</tr>
+<tr>
+<td>超强元素</td>
+<td>17秒</td>
+<td>4元素量</td>
+</tr>
+</tbody>
+</table></div><h3 id="132-持续时间计算公式">1.3.2 持续时间计算公式</h3>
+<p><strong>基本公式：</strong></p>
+<pre><code>元素附着持续时间 = 7s + 2.5s × 附着前元素量
+</code></pre>
+<p><strong>验证计算：</strong></p>
+<ul>
+<li>弱元素（1元素量）：7 + 2.5 × 1 = 9.5秒 ✓</li>
+<li>强元素（2元素量）：7 + 2.5 × 2 = 12秒 ✓</li>
+<li>超强元素（4元素量）：7 + 2.5 × 4 = 17秒 ✓</li>
+</ul>
+<p><strong>重要说明：</strong></p>
+<ul>
+<li>附着前元素量是指施加到目标身上时的实际元素量</li>
+<li>考虑20%损耗后，实际持续时间会略短</li>
+</ul>
+<hr />
+<h2 id="14-元素附着冷却机制icd">1.4 元素附着冷却机制（ICD）</h2>
+<h3 id="141-什么是元素附着冷却">1.4.1 什么是元素附着冷却？</h3>
+<p>元素附着冷却（Internal Cooldown，简称ICD）是游戏控制元素施加频率的机制，防止角色攻击过快导致无限挂元素。</p>
+<h3 id="142-冷却规则">1.4.2 冷却规则</h3>
+<p>元素附着冷却根据攻击命中次数和时间来控制：</p>
+<p><strong>按攻击次数冷却：</strong></p>
+<ul>
+<li>规则：每3次命中（3 Hit）才施加一次元素</li>
+<li>示例：普通攻击连续命中，每第3次才会挂元素</li>
+</ul>
+<p><strong>按冷却重置：</strong></p>
+<ul>
+<li>规则：每2.5秒重置一次计数器</li>
+<li>示例：即使没有达到3次攻击，2.5秒后也会重置</li>
+</ul>
+<p><strong>本质理解：</strong></p>
+<ul>
+<li>这是一个【限时计数器】机制</li>
+<li>每隔2.5秒，对应攻击的计数就会被重置</li>
+<li>同一次攻击对多个被攻击对象各自独立计算冷却</li>
+</ul>
+<h3 id="143-冷却标签与冷却组别">1.4.3 冷却标签与冷却组别</h3>
+<p>为了更精细地控制元素附着，游戏引入了冷却标签和冷却组别系统。</p>
+<h4 id="①-冷却标签">① 冷却标签</h4>
+<p><strong>定义：</strong> 决定一种攻击的附着冷却使用情况</p>
+<p><strong>作用：</strong></p>
+<ul>
+<li>有标签：表明这种攻击使用附着冷却</li>
+<li>无标签：表明这种攻击不使用附着冷却（每次都挂元素）</li>
+</ul>
+<p><strong>示例：</strong></p>
+<ul>
+<li>普通攻击通常有冷却标签（遵循3 Hit / 2.5s规则）</li>
+<li>部分技能无冷却标签（每次攻击都挂元素）</li>
+</ul>
+<h4 id="②-冷却组别">② 冷却组别</h4>
+<p><strong>定义：</strong> 决定一种攻击的附着冷却控制幅度</p>
+<p><strong>作用：</strong> 对于有冷却标签的多种攻击，判断是否共用一套附着冷却</p>
+<p><strong>组别判断规则：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>情况</th>
+<th>说明</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>同标签，同组别</td>
+<td>这几种攻击共用一套附着冷却</td>
+<td>计数器共享</td>
+</tr>
+<tr>
+<td>异标签，同组别</td>
+<td>标签不同但组别相同</td>
+<td>不共用冷却</td>
+</tr>
+<tr>
+<td>同标签，异组别</td>
+<td>标签相同但组别不同</td>
+<td>不共用冷却</td>
+</tr>
+<tr>
+<td>异标签，异组别</td>
+<td>标签和组别都不同</td>
+<td>不共用冷却</td>
+</tr>
+</tbody>
+</table></div><p><strong>注：</strong> 无标签的攻击不参与比较</p>
+<h4 id="③-冷却控制幅度">③ 冷却控制幅度</h4>
+<p>冷却组别中的两个参数：</p>
+<p><strong>重置时限：</strong></p>
+<ul>
+<li>决定每轮计数保留的时长</li>
+<li>通常为2.5秒</li>
+</ul>
+<p><strong>元素量控制方式：</strong></p>
+<ul>
+<li>决定对应攻击实际施加的元素量</li>
+<li>可能是弱/强/超强元素量</li>
+</ul>
+<hr />
+<h2 id="part-02-同元素附着叠加">Part 02 同元素附着叠加</h2>
+<h2 id="21-元素衰减速度">2.1 元素衰减速度</h2>
+<h3 id="211-衰减速度的概念">2.1.1 衰减速度的概念</h3>
+<p>元素附着在目标身上后，元素量会随时间自然衰减，直到消失。衰减速度取决于元素的初始强度。</p>
+<h3 id="212-三档衰减速度计算">2.1.2 三档衰减速度计算</h3>
+<p>由于元素附着存在20%损耗，依据三档元素持续时间可得出三档元素衰减速度：</p>
+<p><strong>计算公式：</strong></p>
+<pre><code>衰减速度 = (元素量 × 0.8) / 持续时间
+</code></pre>
+<p><strong>具体计算：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>元素强度</th>
+<th>元素量</th>
+<th>实际附着量</th>
+<th>持续时间</th>
+<th>衰减速度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>弱元素</td>
+<td>1</td>
+<td>0.8</td>
+<td>9.5秒</td>
+<td>0.0842元素/秒</td>
+</tr>
+<tr>
+<td>强元素</td>
+<td>2</td>
+<td>1.6</td>
+<td>12秒</td>
+<td>0.1333元素/秒</td>
+</tr>
+<tr>
+<td>超强元素</td>
+<td>4</td>
+<td>3.2</td>
+<td>17秒</td>
+<td>0.1882元素/秒</td>
+</tr>
+</tbody>
+</table></div><p><strong>详细计算过程：</strong></p>
+<ul>
+<li>弱档衰减速度 = 1 × 0.8 / (7 + 2.5 × 1) = 0.8 / 9.5 ≈ 0.0842元素/秒</li>
+<li>强档衰减速度 = 2 × 0.8 / (7 + 2.5 × 2) = 1.6 / 12 ≈ 0.1333元素/秒</li>
+<li>超档衰减速度 = 4 × 0.8 / (7 + 2.5 × 4) = 3.2 / 17 ≈ 0.1882元素/秒</li>
+</ul>
+<h3 id="213-衰减速度的实际意义">2.1.3 衰减速度的实际意义</h3>
+<p><strong>影响：</strong></p>
+<ol>
+<li>决定了元素在目标身上能持续多久</li>
+<li>影响元素反应时剩余的元素量</li>
+<li>影响多次反应的可能性</li>
+</ol>
+<hr />
+<h2 id="22-同元素附着叠加规则">2.2 同元素附着叠加规则</h2>
+<h3 id="221-什么是同元素叠加">2.2.1 什么是同元素叠加？</h3>
+<p>当用相同元素给已经被施加了相同元素的对象施加元素附着时，会发生同元素叠加。</p>
+<h3 id="222-叠加规则">2.2.2 叠加规则</h3>
+<p><strong>基本规则：</strong></p>
+<ul>
+<li>同样存在20%的附着损耗</li>
+<li>存在【衰减速度继承，元素量取两者最高】的情况</li>
+</ul>
+<p><strong>详细说明：</strong></p>
+<ol>
+<li>
+<p><strong>衰减速度继承：</strong></p>
+<ul>
+<li>新叠加的元素不会重置衰减速度</li>
+<li>衰减速度由初始附着的元素强度决定</li>
+</ul>
+</li>
+<li>
+<p><strong>元素量取最高：</strong></p>
+<ul>
+<li>如果新施加的元素量大于当前剩余元素量，则更新为新的元素量</li>
+<li>如果新施加的元素量小于等于当前剩余元素量，则保持当前元素量</li>
+</ul>
+</li>
+</ol>
+<p><strong>示例：</strong></p>
+<ul>
+<li>目标身上有弱水元素，剩余0.5元素量</li>
+<li>再次施加弱水元素（1.0元素量，实际0.8）</li>
+<li>结果：元素量更新为0.8，但衰减速度仍为弱档（0.0842元素/秒）</li>
+</ul>
+<h3 id="223-叠加的意义">2.2.3 叠加的意义</h3>
+<ul>
+<li>可以延长元素附着时间</li>
+<li>可以补充衰减掉的元素量</li>
+<li>为后续反应提供更多元素量</li>
+</ul>
+<hr />
+<h2 id="part-03-元素反应机制">Part 03 元素反应机制</h2>
+<h2 id="31-元素反应基本特征">3.1 元素反应基本特征</h2>
+<h3 id="311-三大基本特征">3.1.1 三大基本特征</h3>
+<p><strong>① 元素衰减全程存在</strong></p>
+<ul>
+<li>元素衰减存在于元素附着和元素反应的全程</li>
+<li>触发元素无损耗，100%参与元素反应</li>
+<li>附着元素已损耗20%，实际参与反应的只有80%</li>
+</ul>
+<p><strong>② 元素消耗比例与残留规则</strong></p>
+<ul>
+<li>元素之间按照一定比例消耗进行元素反应</li>
+<li>附着元素（先手元素）较多时，会残留附着元素</li>
+<li>触发元素（后手元素）不会残留（感电反应除外）</li>
+</ul>
+<p><strong>③ 元素反应CD机制</strong></p>
+<ul>
+<li>元素反应CD取决于元素附着冷却</li>
+<li>施加后手元素同样视为一次元素附着</li>
+<li>部分反应造成的伤害数值在单位时间内存在次数限制（详见3.7节）</li>
+</ul>
+<h3 id="312-反应流程示意">3.1.2 反应流程示意</h3>
+<pre><code>施加附着元素 → 元素衰减 → 施加触发元素 → 元素反应 → 元素消耗/残留
+</code></pre>
+<hr />
+<h2 id="32-元素反应关系图">3.2 元素反应关系图</h2>
+<p><img src="media/ca21895908c87f956907.webp" width="1760" height="1267" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>图解说明：</strong></p>
+<ul>
+<li>图中展示了所有可反应的元素组合</li>
+<li>箭头方向表示反应方向</li>
+<li>不同颜色代表不同类型的反应</li>
+</ul>
+<hr />
+<h2 id="33-元素克制关系与元素量消耗比例">3.3 元素克制关系与元素量消耗比例</h2>
+<h3 id="331-元素克制链">3.3.1 元素克制链</h3>
+<p>原神中存在明确的元素克制关系：</p>
+<p><strong>克制链：</strong></p>
+<pre><code>草 → 水 → 火 → 冰
+</code></pre>
+<p><strong>克制关系：</strong></p>
+<ul>
+<li><strong>草克制水：</strong> 草 : 水 = 1 : 2</li>
+<li><strong>水克制火：</strong> 水 : 火 = 1 : 2</li>
+<li><strong>火克制冰：</strong> 火 : 冰 = 1 : 2</li>
+</ul>
+<h3 id="332-对风岩的克制">3.3.2 对风/岩的克制</h3>
+<p><strong>规则：</strong></p>
+<ul>
+<li>水/雷/冰/火 共同克制 风/岩</li>
+<li>消耗比例：水/雷/冰/火 : 风/岩 = 1 : 2</li>
+</ul>
+<p><strong>说明：</strong></p>
+<ul>
+<li>风和岩元素被其他元素克制</li>
+<li>这就是为什么风和岩不能作为附着元素的原因</li>
+</ul>
+<h3 id="333-无克制关系">3.3.3 无克制关系</h3>
+<p><strong>规则：</strong></p>
+<ul>
+<li>其余可反应元素非以上情况</li>
+<li>元素量消耗比例为 1 : 1</li>
+<li>火草反应除外（详见燃烧反应）</li>
+</ul>
+<h3 id="334-克制关系的实际意义">3.3.4 克制关系的实际意义</h3>
+<p><strong>克制优势：</strong></p>
+<ul>
+<li>克制方消耗1单位元素，可以消耗被克制方2单位元素</li>
+<li>这意味着克制方可以更高效地消耗被克制方的元素</li>
+</ul>
+<p><strong>战术应用：</strong></p>
+<ul>
+<li>破盾时使用克制元素更高效</li>
+<li>元素反应时克制方更容易残留</li>
+</ul>
+<hr />
+<h2 id="34-元素反应类型分类">3.4 元素反应类型分类</h2>
+<h3 id="341-分类概述">3.4.1 分类概述</h3>
+<p>根据反应伤害结算机制，元素反应可分为三大类：</p>
+<ol>
+<li><strong>增幅反应：</strong> 提高单次伤害</li>
+<li><strong>剧变反应：</strong> 造成额外伤害并附带额外效果</li>
+<li><strong>特殊反应：</strong> 无伤害仅存在机制效果</li>
+<li><strong>激化反应：</strong> 提高本次攻击单次伤害</li>
+</ol>
+<h3 id="342-增幅反应">3.4.2 增幅反应</h3>
+<p><strong>定义：</strong> 提高单次伤害，以一定反应基础倍率加入单次攻击的增幅区伤害计算</p>
+<p><strong>伤害计算公式：</strong></p>
+<pre><code>增幅反应总倍率 = 反应基础倍率 × (1 + 精通提升 + 反应系数提高)
+</code></pre>
+<p><strong>反应类型：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>反应名称</th>
+<th>触发方式</th>
+<th>反应基础倍率</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>融化</strong></td>
+<td>火触发冰</td>
+<td>2.0</td>
+<td>强力融化</td>
+</tr>
+<tr>
+<td><strong>融化</strong></td>
+<td>冰触发火</td>
+<td>1.5</td>
+<td>普通融化</td>
+</tr>
+<tr>
+<td><strong>蒸发</strong></td>
+<td>水触发火</td>
+<td>2.0</td>
+<td>强力蒸发</td>
+</tr>
+<tr>
+<td><strong>蒸发</strong></td>
+<td>火触发水</td>
+<td>1.5</td>
+<td>普通蒸发</td>
+</tr>
+</tbody>
+</table></div><p><strong>关键点：</strong></p>
+<ul>
+<li>后手元素决定是否获得高倍率</li>
+<li>克制方触发获得2.0倍率</li>
+<li>被克制方触发获得1.5倍率</li>
+</ul>
+<h3 id="343-剧变反应">3.4.3 剧变反应</h3>
+<p><strong>定义：</strong> 造成额外伤害并附带额外效果，剧变反应伤害单独结算</p>
+<p><strong>伤害计算公式：</strong></p>
+<pre><code>剧变伤害 = 等级系数 × 抗性承伤 × 反应基础倍率 × (1 + 精通提升 + 反应伤害提升)
+</code></pre>
+<p><strong>反应类型：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>反应名称</th>
+<th>元素组合</th>
+<th>反应基础倍率</th>
+<th>额外效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>超载</strong></td>
+<td>雷 + 火</td>
+<td>2.0</td>
+<td>爆炸击飞周围怪物</td>
+</tr>
+<tr>
+<td><strong>超导</strong></td>
+<td>雷 + 冰</td>
+<td>0.5</td>
+<td>降低敌人40%物理抗性</td>
+</tr>
+<tr>
+<td><strong>扩散</strong></td>
+<td>风 + (水/火/冰/雷)</td>
+<td>0.6</td>
+<td>传播元素到周围目标</td>
+</tr>
+<tr>
+<td><strong>感电</strong></td>
+<td>雷 + 水</td>
+<td>1.2</td>
+<td>持续雷元素伤害，元素传导</td>
+</tr>
+<tr>
+<td><strong>绽放</strong></td>
+<td>草 + 水</td>
+<td>-</td>
+<td>产生草原核</td>
+</tr>
+<tr>
+<td><strong>超绽放</strong></td>
+<td>雷 + 草原核</td>
+<td>-</td>
+<td>草原核转化为追踪攻击</td>
+</tr>
+<tr>
+<td><strong>烈绽放</strong></td>
+<td>火 + 草原核</td>
+<td>-</td>
+<td>草原核爆炸</td>
+</tr>
+<tr>
+<td><strong>燃烧</strong></td>
+<td>草 + 火</td>
+<td>-</td>
+<td>持续火元素伤害</td>
+</tr>
+</tbody>
+</table></div><p><strong>关键点：</strong></p>
+<ul>
+<li>剧变反应伤害与角色等级、元素精通相关</li>
+<li>与攻击力、暴击率、暴击伤害无关</li>
+<li>适合低攻击力高精通的角色</li>
+</ul>
+<h3 id="344-特殊反应">3.4.4 特殊反应</h3>
+<p><strong>定义：</strong> 无伤害仅存在机制效果</p>
+<p><strong>反应类型：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>反应名称</th>
+<th>元素组合</th>
+<th>效果描述</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>结晶</strong></td>
+<td>岩 + (水/火/冰/雷)</td>
+<td>产生对应元素的结晶，拾取获得元素护盾</td>
+</tr>
+<tr>
+<td><strong>冻结</strong></td>
+<td>冰 + 水</td>
+<td>生成冻结状态，目标无法行动</td>
+</tr>
+</tbody>
+</table></div><p><strong>结晶护盾值计算：</strong></p>
+<pre><code>结晶盾盾值 = 结晶等级系数 × (1 + (4.44 × 元素精通) / (元素精通 + 1400))
+</code></pre>
+<p><strong>冻结机制：</strong></p>
+<ul>
+<li>给角色或敌人生成冻结状态</li>
+<li>带上一定量的冻元素</li>
+<li>冻结目标受到特殊攻击会产生碎冰效果</li>
+<li>碎冰造成一次物理伤害</li>
+<li>冻结时间根据当前附着冻元素量决定</li>
+</ul>
+<h3 id="345-激化反应">3.4.5 激化反应</h3>
+<p><strong>定义：</strong> 提高本次攻击单次伤害</p>
+<p><strong>反应类型：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>反应名称</th>
+<th>元素组合</th>
+<th>效果描述</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>原激化</strong></td>
+<td>草 + 雷</td>
+<td>产生激化状态</td>
+</tr>
+<tr>
+<td><strong>蔓激化</strong></td>
+<td>草 + 激化状态</td>
+<td>提高草元素伤害</td>
+</tr>
+<tr>
+<td><strong>超激化</strong></td>
+<td>雷 + 激化状态</td>
+<td>提高雷元素伤害</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h2 id="35-伤害结算乘区">3.5 伤害结算乘区</h2>
+<p><strong>伤害计算流程：</strong></p>
+<p><img src="media/7148b2b64193df98efae.webp" width="931" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>乘区说明：</strong></p>
+<ol>
+<li><strong>基础伤害区：</strong> 攻击力 × 技能倍率</li>
+<li><strong>增幅区：</strong> 增幅反应倍率、伤害加成等</li>
+<li><strong>暴击区：</strong> 暴击率、暴击伤害</li>
+<li><strong>抗性区：</strong> 敌人抗性、减抗效果</li>
+<li><strong>防御区：</strong> 敌人防御力、减防效果</li>
+</ol>
+<p><strong>关键点：</strong></p>
+<ul>
+<li>增幅反应在增幅区结算</li>
+<li>剧变反应单独结算，不走常规伤害乘区</li>
+</ul>
+<hr />
+<h2 id="36-具体反应案例解析">3.6 具体反应案例解析</h2>
+<h3 id="361-融化反应案例">3.6.1 融化反应案例</h3>
+<p><strong>场景：</strong> 强水2.0附着后自然衰减，与触发元素弱火1.0反应</p>
+<p><strong>反应过程：</strong></p>
+<ol>
+<li>强水2.0附着后为强水1.6（损耗20%）</li>
+<li>自然衰减至强水1.4</li>
+<li>与触发元素弱火1.0反应</li>
+<li>火克制水，以1:2比例进行反应</li>
+<li>消耗：火1.0，水0.5</li>
+<li>剩余：强水0.9</li>
+</ol>
+<p><strong>反应后火元素附着持续时间计算：</strong></p>
+<pre><code>强档元素衰减速度 = 0.1333元素/秒
+剩余元素量 = 0.9
+持续时间 = 0.9 / 0.1333 ≈ 6.75秒
+</code></pre>
+<p><strong>结论：</strong></p>
+<ul>
+<li>克制方触发（火触发水）获得2.0倍率</li>
+<li>附着元素（水）有残留</li>
+<li>残留水元素持续约6.75秒</li>
+</ul>
+<h3 id="362-蒸发反应案例原文熔融反应修正">3.6.2 蒸发反应案例（原文&quot;熔融反应&quot;修正）</h3>
+<p><strong>场景：</strong> 强冰2.0附着后自然衰减，与触发元素弱火1.0反应</p>
+<p><strong>反应过程：</strong></p>
+<ol>
+<li>强冰2.0附着后为强冰1.6（损耗20%）</li>
+<li>自然衰减至强冰1.4</li>
+<li>与触发元素弱火1.0反应</li>
+<li>水火互不克制，以1:1比例反应</li>
+<li>消耗：火1.0，冰1.0</li>
+<li>剩余：强冰0.4</li>
+</ol>
+<p><strong>反应后冰元素附着持续时间计算：</strong></p>
+<pre><code>强档元素衰减速度 = 0.1333元素/秒
+剩余元素量 = 0.4
+持续时间 = 0.4 / 0.1333 ≈ 3.0秒
+</code></pre>
+<p><strong>结论：</strong></p>
+<ul>
+<li>非克制关系，1:1消耗</li>
+<li>附着元素（冰）有残留</li>
+<li>残留冰元素持续约3.0秒</li>
+</ul>
+<h3 id="363-结晶反应案例">3.6.3 结晶反应案例</h3>
+<p><strong>场景：</strong> 弱冰1.0附着后自然衰减，与触发元素弱岩1.0反应</p>
+<p><strong>反应过程：</strong></p>
+<ol>
+<li>弱冰1.0附着后为弱冰0.8（损耗20%）</li>
+<li>自然衰减至弱冰0.7</li>
+<li>与触发元素弱岩1.0反应</li>
+<li>冰克制岩，以1:2比例反应</li>
+<li>消耗：岩1.0，冰0.5</li>
+<li>剩余：弱冰0.2</li>
+</ol>
+<p><strong>反应后冰元素附着持续时间计算：</strong></p>
+<pre><code>弱档元素衰减速度 = 0.0842元素/秒
+剩余元素量 = 0.2
+持续时间 = 0.2 / 0.0842 ≈ 2.375秒
+</code></pre>
+<p><strong>结论：</strong></p>
+<ul>
+<li>冰克制岩，消耗比例1:2</li>
+<li>结晶产生冰元素护盾</li>
+<li>附着元素（冰）有残留</li>
+</ul>
+<h3 id="364-感电反应详解">3.6.4 感电反应详解</h3>
+<p><strong>特殊机制：</strong></p>
+<ul>
+<li>感电反应中<strong>触发元素也会进行元素附着</strong></li>
+<li>双元素互不克制但共同附着</li>
+</ul>
+<p><strong>反应过程：</strong></p>
+<ol>
+<li>水元素附着</li>
+<li>雷元素触发（或相反）</li>
+<li>双元素共同附着</li>
+<li>在双元素附着衰减过程中，每间隔1秒触发一次感电反应</li>
+<li>每次感电反应消耗0.4单位&quot;各元素量&quot;</li>
+<li>直至一方或双方元素量为0</li>
+</ol>
+<p><strong>特殊规则：</strong></p>
+<ul>
+<li>即使某一方元素量小于0.4，仍能触发最后一次感电反应</li>
+<li>之后该元素消失</li>
+<li>两元素的元素衰减始终存在</li>
+</ul>
+<p><strong>示例：</strong></p>
+<ul>
+<li>水元素1.0，雷元素1.0同时附着</li>
+<li>第1秒：消耗水0.4，雷0.4，剩余水0.6，雷0.6</li>
+<li>第2秒：消耗水0.4，雷0.4，剩余水0.2，雷0.2</li>
+<li>第3秒：消耗水0.2（不足0.4但仍触发），雷0.2</li>
+<li>反应结束</li>
+</ul>
+<hr />
+<h2 id="37-冰元素与冻元素的关联反应">3.7 冰元素与冻元素的关联反应</h2>
+<h3 id="371-基本概念">3.7.1 基本概念</h3>
+<p><strong>冰元素：</strong></p>
+<ul>
+<li>一般出现于角色/敌人的攻击</li>
+<li>可与其他元素正常反应</li>
+</ul>
+<p><strong>冻元素：</strong></p>
+<ul>
+<li>一般出现于冻结状态或敌人的&quot;冰盾&quot;（简称<strong>冻盾</strong>）</li>
+<li>性质与冰元素基本相同，但存在差异</li>
+</ul>
+<h3 id="372-冻元素与冰元素的差异">3.7.2 冻元素与冰元素的差异</h3>
+<p><strong>① 图标差异：</strong></p>
+<ul>
+<li>冻元素图标相比冰元素，在周围多了淡蓝色光晕</li>
+<li>可以通过图标区分冰元素和冻元素</li>
+</ul>
+<p><strong>② 与水的反应性质差异：</strong></p>
+<ul>
+<li>冰元素与水元素能反应（冻结）</li>
+<li>冻元素与水/冰元素都不反应</li>
+<li>因此会出现&quot;冰冻共存&quot;或&quot;水冻共存&quot;的类感电状态</li>
+</ul>
+<p><strong>③ 藏元素概念：</strong></p>
+<ul>
+<li>当敌人存在共存状态时</li>
+<li>仅显示冻元素图标</li>
+<li>冰/水元素图标会被隐藏</li>
+<li>此时对应的冰/水元素被称作&quot;藏元素&quot;</li>
+</ul>
+<h3 id="373-冻结状态与反应规律">3.7.3 冻结状态与反应规律</h3>
+<p><strong>冻结状态的元素量公式：</strong></p>
+<pre><code>冻结状态元素量 = 2 × 元素反应量
+</code></pre>
+<p><strong>元素反应量计算：</strong></p>
+<ul>
+<li>取<strong>触发元素</strong>和<strong>附着元素</strong>中元素量的较小值</li>
+<li>示例：水1.0 + 冰1.5 → 冻结元素量 = 2 × 1.0 = 2.0</li>
+</ul>
+<p><strong>近似计算公式（论坛测试结论）：</strong></p>
+<pre><code>冻结时间 ≈ 2 × (12 - 4)(5 × 冻结元素量 + 4)
+</code></pre>
+<h3 id="374-碎冰影响">3.7.4 碎冰影响</h3>
+<p><strong>碎冰效果：</strong></p>
+<ul>
+<li>碎冰元素会减少冻结状态的&quot;状态量&quot;</li>
+<li>触发一次碎冰减少8点冻结元素量</li>
+</ul>
+<p><strong>碎冰递减：</strong></p>
+<ul>
+<li>若某次冻结未完成/刚结束</li>
+<li>下一次冻结时间会减少约30%</li>
+<li>效果在解冻后2秒内逐渐消失</li>
+</ul>
+<h3 id="375-叠加规律">3.7.5 叠加规律</h3>
+<p><strong>冻元素叠加：</strong></p>
+<ul>
+<li>冻元素的叠加遵循上述规则</li>
+<li>当冻元素被风元素扩散时</li>
+<li>表现为<strong>冰元素的扩散附着</strong></li>
+<li>不存在&quot;冻元素的扩散附着&quot;</li>
+</ul>
+<h3 id="376-版本特性">3.7.6 版本特性</h3>
+<p><strong>当前版本碎冰反应特性：</strong></p>
+<ul>
+<li>存在最低阈值</li>
+<li>冻元素量 ≤ 0.5~0.6时无法触发碎冰</li>
+<li>仅扣元素量无动画/伤害</li>
+</ul>
+<p><strong>冻结反应中的触发规律：</strong></p>
+<ul>
+<li>冻元素、散元素与第三元素的触发规律</li>
+<li>详见【复杂条件元素反应】章节</li>
+</ul>
+<hr />
+<h2 id="38-扩散反应详解">3.8 扩散反应详解</h2>
+<h3 id="381-扩散反应的基本概念">3.8.1 扩散反应的基本概念</h3>
+<p><strong>定义：</strong></p>
+<ul>
+<li>与风元素反应的元素称为<strong>附着元素</strong>（也叫被扩散元素）</li>
+<li>由反应目标向外传播的元素称为<strong>扩散元素</strong></li>
+</ul>
+<p><strong>消耗比例：</strong></p>
+<ul>
+<li>因风元素被雷、火、水、冰克制</li>
+<li>风元素与这些元素反应时，<strong>消耗元素量比例为 2:1</strong></li>
+<li>即风元素消耗量 : 被扩散元素消耗量 = 2 : 1</li>
+</ul>
+<h3 id="382-扩散元素量计算">3.8.2 扩散元素量计算</h3>
+<p><strong>情况一：被扩散元素量 &gt; 0.5倍风元素量</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>风元素强度</th>
+<th>触发扩散元素量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>弱风1.0</td>
+<td>2.2</td>
+</tr>
+<tr>
+<td>强风2.0</td>
+<td>约3.45</td>
+</tr>
+</tbody>
+</table></div><p><strong>情况二：被扩散元素量 &lt; 0.5倍风元素量</strong></p>
+<pre><code>扩散元素量 = 1.25 × 被扩散元素量 + 0.95
+</code></pre>
+<p><strong>特点：</strong> 此时扩散元素量与风元素的强弱无关</p>
+<h3 id="383-扩散反应案例">3.8.3 扩散反应案例</h3>
+<p><strong>场景：</strong> 弱水1.0附着，自然衰减至弱水0.6，与弱风1.0反应</p>
+<p><strong>反应过程：</strong></p>
+<ol>
+<li>弱水1.0附着后为弱水0.8（损耗20%）</li>
+<li>自然衰减至弱水0.6</li>
+<li>与弱风1.0反应</li>
+<li>消耗比 水:风 = 1:2（风被克制）</li>
+<li>消耗：水0.5，风1.0</li>
+<li>剩余：弱水0.1</li>
+<li>产生扩散元素【2.2】水2.2</li>
+</ol>
+<p><strong>说明：</strong></p>
+<ul>
+<li>因扩散元素衰减速度不匹配弱风/超三档前缀</li>
+<li>故描述为【2.2】水2.2</li>
+<li>同理，弱冰1.0触发则为【1.0】冰1.0</li>
+</ul>
+<h3 id="384-扩散反应的重要规则">3.8.4 扩散反应的重要规则</h3>
+<p><strong>注1：伤害机制</strong></p>
+<ul>
+<li>扩散元素仅对被扩散目标造成元素扩散伤害</li>
+<li>对扩散传播目标仅造成元素附着（无伤害）</li>
+</ul>
+<p><strong>注2：伤害次数限制</strong></p>
+<ul>
+<li>不同技能触发的扩散反应</li>
+<li>0.5秒内最多造成2次伤害</li>
+</ul>
+<p><strong>注3：增幅反应触发</strong></p>
+<ul>
+<li>扩散反应伤害可触发增幅反应（蒸发/融化）</li>
+<li>例如：扩散火元素可以触发蒸发</li>
+</ul>
+<p><strong>注4：多扩散元素共存</strong></p>
+<ul>
+<li>若同一目标同时被两种扩散元素附着</li>
+<li>不触发感电反应</li>
+<li>但触发增幅反应的基础伤害、超载/超导的正常伤害仍生效</li>
+</ul>
+<hr />
+<h2 id="39-复杂条件元素反应">3.9 复杂条件元素反应</h2>
+<h3 id="391-感电状态下的三元素反应">3.9.1 感电状态下的三元素反应</h3>
+<p><strong>感电共存状态：</strong></p>
+<ul>
+<li>水元素与雷元素共存</li>
+<li>水元素与其他元素进行反应时，会优先消耗雷元素</li>
+</ul>
+<p><strong>反应规则：</strong></p>
+<p><strong>① 风元素与感电状态</strong></p>
+<ul>
+<li>若雷元素不足量，风元素与雷元素反应触发扩散后</li>
+<li>可以继续与水元素反应触发第二次扩散</li>
+<li>一次为雷元素扩散伤害，一次为水元素扩散伤害</li>
+</ul>
+<p><strong>② 火元素与感电状态</strong></p>
+<ul>
+<li>火元素可以同时触发超载与蒸发</li>
+<li>雷元素消耗触发超载</li>
+<li>水元素消耗触发蒸发</li>
+</ul>
+<p><strong>③ 冰元素与感电状态</strong></p>
+<ul>
+<li>冰元素触发超导与冻结时</li>
+<li>不会造成超导伤害</li>
+<li>但是可以正常冻结</li>
+</ul>
+<p><strong>④ 岩元素与感电状态</strong></p>
+<ul>
+<li>使用岩元素与感电共存状态目标进行反应时</li>
+<li>无论雷元素是否足量</li>
+<li>都只产生感电元素（即雷元素结晶）</li>
+</ul>
+<h3 id="392-感电状态反应实例">3.9.2 感电状态反应实例</h3>
+<p><strong>例1：火元素触发</strong></p>
+<p><strong>初始状态：</strong> 满精雷斧后，满精1命丽莎</p>
+<p><strong>反应过程：</strong></p>
+<ul>
+<li>雷元素与火元素不共存时以1:1反应</li>
+<li>只会触发超载</li>
+<li>反应后元素量同为0.2</li>
+</ul>
+<p><strong>例2：冰元素触发</strong></p>
+<p><strong>初始状态：</strong> 满精雷斧后，满精1命丽莎</p>
+<p><strong>反应过程：</strong></p>
+<ol>
+<li>雷与冰不共存时以1:1反应</li>
+<li>触发超导后剩余水0.2</li>
+<li>水继续与冰1.0反应</li>
+<li>水克制冰，反应倍率为1:2</li>
+<li>反应后剩余水0.9</li>
+<li>本次反应同时触发超导与冻结</li>
+<li>目前身上元素残留为水0.9</li>
+</ol>
+<p><strong>例3：强冰触发</strong></p>
+<p><strong>初始状态：</strong> 满精雷斧后，满精1命丽莎</p>
+<p><strong>反应过程：</strong></p>
+<ol>
+<li>雷与冰不共存时以1:1反应</li>
+<li>触发超导后剩余水1.2</li>
+<li>水与冰不共存时以1:1反应</li>
+<li>触发冻结后元素残留为冰2.0 × 2</li>
+</ol>
+<h3 id="393-冻结状态下的单元素反应">3.9.3 冻结状态下的单元素反应</h3>
+<p><strong>藏元素概念：</strong></p>
+<ul>
+<li>冻结状态下单位仍可被视为带有水/冰元素</li>
+<li>这种元素称为<strong>藏元素</strong></li>
+<li>同时冻结元素为<strong>冻元素</strong></li>
+</ul>
+<p><strong>反应规律：</strong></p>
+<p><strong>① 碎冰反应优先</strong></p>
+<ul>
+<li>碎冰反应优先于其他反应</li>
+</ul>
+<p><strong>② 风元素反应顺序</strong></p>
+<ul>
+<li>风先于雷反应藏元素</li>
+</ul>
+<p><strong>③ 火和雷反应顺序</strong></p>
+<ul>
+<li>火和雷优先反应藏元素</li>
+<li>其次是冻元素</li>
+</ul>
+<p><strong>④ 消耗补充规则</strong></p>
+<ul>
+<li>先反应藏元素的情况，不足的量会由冻元素补充反应</li>
+<li>先反应冻元素的情况，不足的量会由藏元素补充反应</li>
+</ul>
+<p><strong>⑤ 特殊情况</strong></p>
+<ul>
+<li>先消耗雷元素可以进行两次反应</li>
+<li>但先消耗冻元素只能进行一次反应</li>
+<li>若元素会优先碎冰后结晶元素，水冰可补充冻结</li>
+</ul>
+<h3 id="394-同时触发的扩散反应规律">3.9.4 同时触发的扩散反应规律</h3>
+<p><strong>定义：</strong></p>
+<ul>
+<li>对单个目标的元素共存/多个元素附着的目标</li>
+<li>使用风元素触发扩散反应</li>
+<li>将元素传播给另一处不被元素附着的新目标</li>
+</ul>
+<p><strong>反应机制：</strong></p>
+<ul>
+<li>当扩散反应遇到其他附着元素时</li>
+<li>会进行<strong>元素量叠加（同元素时）</strong></li>
+<li>或<strong>进一步触发元素反应（异元素时）</strong></li>
+</ul>
+<h3 id="395-元素转化">3.9.5 元素转化</h3>
+<p><strong>定义：</strong></p>
+<ul>
+<li>某些风元素技能可对&quot;污染其他元素&quot;进行元素转化</li>
+<li>当同时存在多种可转化元素时</li>
+</ul>
+<p><strong>转化优先级：</strong></p>
+<pre><code>火 &gt;&gt; 雷 &gt;&gt; 冰 &gt;&gt; 水
+</code></pre>
+<p><strong>说明：</strong></p>
+<ul>
+<li>火元素优先级最高</li>
+<li>水元素优先级最低</li>
+<li>技能会优先转化火元素</li>
+</ul>
+<hr />
+<h2 id="310-扩散反应补充说明">3.10 扩散反应补充说明</h2>
+<h3 id="3101-扩散反应小常识">3.10.1 扩散反应小常识</h3>
+<p><strong>① 扩散伤害机制</strong></p>
+<ul>
+<li>扩散水元素仅对被扩散目标造成水元素扩散伤害</li>
+<li>对扩散源目标只造成水元素附着（无伤害）</li>
+</ul>
+<p><strong>② 多目标限制</strong></p>
+<ul>
+<li>同种技能型蒸发/融化的反应</li>
+<li>0.5秒内最多触发两次伤害</li>
+<li>因此&quot;双目标蒸发&quot;成立</li>
+<li>三目标蒸发也仅吃两次扩散伤害</li>
+</ul>
+<p><strong>③ 增幅反应触发</strong></p>
+<ul>
+<li>扩散反应伤害可触发增益反应（如蒸发/融化）</li>
+<li>且该伤害吃元素精通</li>
+<li>扩散反应的增幅机制相对固定</li>
+</ul>
+<p><strong>④ 多扩散元素共存</strong></p>
+<ul>
+<li>同一目标同时附着两种不同扩散元素时</li>
+<li><strong>不触发感电反应</strong></li>
+<li>触发的增幅反应无增益加成，但保留基础伤害</li>
+<li>注：超载、超导可正常触发并造成伤害</li>
+</ul>
+<p><strong>⑤ 同反应伤害叠加</strong></p>
+<ul>
+<li>不同扩散源的同种超载反应</li>
+<li>视为&quot;同一角色触发的同一反应&quot;</li>
+<li>同时扩散火和雷时，会触发两次超载</li>
+<li>但仅承受一次超载伤害</li>
+</ul>
+<h3 id="3102-扩散结算顺序猜测">3.10.2 扩散结算顺序猜测</h3>
+<p><strong>论坛对&quot;两元素同时被扩散附着到「已挂某元素」的单位&quot;这一情况的结算顺序做如下猜测：</strong></p>
+<p><strong>结算优先级：</strong></p>
+<pre><code>被扩散元素优先与【克制元素】结算
+→ 其次与【被克制元素】结算
+→ 最后与【无克制关系元素】结算
+</code></pre>
+<p><strong>无克制元素间的反应顺序：</strong></p>
+<ul>
+<li>大概率与「转化优先级」挂钩</li>
+<li>即 <code>火 &gt;&gt; 雷 &gt;&gt; 冰</code></li>
+</ul>
+<hr />
+<h2 id="part-04-元素破盾机制">Part 04 元素破盾机制</h2>
+<h2 id="41-前言">4.1 前言</h2>
+<h3 id="411-破盾方式">4.1.1 破盾方式</h3>
+<p>原神中怪物护盾的削减方式包括：</p>
+<ol>
+<li><strong>元素反应消耗：</strong> 通过元素反应消耗护盾元素量</li>
+<li><strong>伤害转化：</strong> 护盾吸收伤害转化为破盾效果</li>
+<li><strong>削韧转化：</strong> 特殊攻击（碎冰/破岩等）转化为破盾效果</li>
+</ol>
+<p><strong>说明：</strong></p>
+<ul>
+<li>伤害转化包括非增幅部分伤害转化与剧变反应伤害转化</li>
+<li>元素消耗、元素克制与元素反应略有不同</li>
+<li>且因敌人类型的变化而变化</li>
+</ul>
+<hr />
+<h2 id="42-护盾类型分类">4.2 护盾类型分类</h2>
+<p><img src="media/5ee3eafd627708433946.webp" width="1069" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/d41ccb744e3183ffdbed.webp" width="1009" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><img src="media/7dc2b651cb135d9744ad.webp" width="697" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<h3 id="421-三大护盾类型">4.2.1 三大护盾类型</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>护盾类型</th>
+<th>特点</th>
+<th>破盾方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>无敌盾</strong></td>
+<td>存在时怪物本体不会受到伤害</td>
+<td>必须破盾才能造成伤害</td>
+</tr>
+<tr>
+<td><strong>元素护甲</strong></td>
+<td>存在时会为怪物提供强化效果，怪物本体仍会受到伤害</td>
+<td>破甲可削弱怪物</td>
+</tr>
+<tr>
+<td><strong>特殊</strong></td>
+<td>包含特殊结算规则或特殊机制</td>
+<td>需特殊方法破盾</td>
+</tr>
+</tbody>
+</table></div><p><strong>无敌盾详解：</strong></p>
+<ul>
+<li>分为元素免疫与盾牌物理格挡</li>
+<li>元素免疫：对特定元素伤害免疫</li>
+<li>盾牌物理格挡：从特定方向免疫伤害</li>
+</ul>
+<p><strong>元素护甲详解：</strong></p>
+<ul>
+<li>存在时怪物本体仍会受到伤害</li>
+<li>通常为怪物提供强化效果（如攻击力提升、抗性提升等）</li>
+<li>破甲后怪物恢复正常状态</li>
+</ul>
+<hr />
+<h2 id="43-元素克制关系与元素量消耗比例">4.3 元素克制关系与元素量消耗比例</h2>
+<h3 id="431-克制链及消耗比">4.3.1 克制链及消耗比</h3>
+<p><strong>标准克制关系：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>克制关系</th>
+<th>消耗比例</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>草克制水</td>
+<td>草 : 水 = 1 : 2</td>
+<td>高效破水盾</td>
+</tr>
+<tr>
+<td>水克制火</td>
+<td>水 : 火 = 1 : 2</td>
+<td>高效破火盾</td>
+</tr>
+<tr>
+<td>火克制冰</td>
+<td>火 : 冰 = 1 : 2</td>
+<td>高效破冰盾</td>
+</tr>
+<tr>
+<td>水/雷/冰/火 克制 风/岩</td>
+<td>四类 : 风/岩 = 1 : 2</td>
+<td>风/岩盾被克制</td>
+</tr>
+<tr>
+<td>无克制关系</td>
+<td>1 : 1</td>
+<td>正常消耗</td>
+</tr>
+</tbody>
+</table></div><h3 id="432-愚人众先遣队特殊规则">4.3.2 愚人众先遣队特殊规则</h3>
+<p><strong>特殊机制：</strong></p>
+<ul>
+<li>愚人众先遣队的护甲有&quot;最适配元素&quot;机制</li>
+</ul>
+<p><strong>消耗比例：</strong></p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>元素类型</th>
+<th>消耗比例</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>唯一最适配元素</td>
+<td>适配元素 : 护甲消耗 = 1 : 2</td>
+<td>高效破甲</td>
+</tr>
+<tr>
+<td>其余非适配元素</td>
+<td>非适配元素 : 护甲消耗 = 10 : 1</td>
+<td>效率极低</td>
+</tr>
+</tbody>
+</table></div><p><strong>示例：</strong></p>
+<ul>
+<li>冰属性先遣队护甲</li>
+<li>用火元素破甲：火 : 护甲 = 1 : 2（高效）</li>
+<li>用雷元素破甲：雷 : 护甲 = 10 : 1（低效）</li>
+</ul>
+<hr />
+<h2 id="44-盾值概念">4.4 盾值概念</h2>
+<h3 id="441-盾值的定义">4.4.1 盾值的定义</h3>
+<p><strong>标准定义：</strong></p>
+<ul>
+<li>与该盾不具有克制关系的可反应元素</li>
+<li>破除此盾所需的&quot;纯元素消耗量&quot;</li>
+<li>即为该盾的盾值</li>
+</ul>
+<p><strong>示例：</strong></p>
+<ul>
+<li>水盾，盾值为12</li>
+<li>用冰元素破盾（无克制关系）</li>
+<li>需要消耗12冰元素量</li>
+</ul>
+<h3 id="442-盾值的实际意义">4.4.2 盾值的实际意义</h3>
+<ul>
+<li>盾值反映了护盾的&quot;厚度&quot;</li>
+<li>盾值越高，护盾越难破</li>
+<li>使用克制元素可大幅降低所需元素量</li>
+</ul>
+<hr />
+<h2 id="45-破盾公式">4.5 破盾公式</h2>
+<h3 id="451-基本公式">4.5.1 基本公式</h3>
+<p><strong>破盾值计算公式：</strong></p>
+<pre><code>破盾值 = 破盾系数 × 元素消耗 + 伤害转化 + 破冰/破岩
+</code></pre>
+<p><strong>参数说明：</strong></p>
+<p><strong>破盾系数：</strong></p>
+<ul>
+<li>为机制设计的单独系数</li>
+<li>常见逻辑：
+<ul>
+<li>元素克制时取2</li>
+<li>被克制时取0.5</li>
+<li>无克制关系时取1</li>
+</ul>
+</li>
+</ul>
+<p><strong>元素消耗：</strong></p>
+<ul>
+<li>实际消耗的元素量</li>
+</ul>
+<p><strong>伤害转化：</strong></p>
+<ul>
+<li>伤害对护盾的破坏效果（详见4.6节）</li>
+</ul>
+<p><strong>破冰/破岩：</strong></p>
+<ul>
+<li>特殊攻击的破盾效果（详见4.8节）</li>
+</ul>
+<h3 id="452-破盾系数示例">4.5.2 破盾系数示例</h3>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>情况</th>
+<th>破盾系数</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>火破冰盾</td>
+<td>2</td>
+<td>克制关系，高效</td>
+</tr>
+<tr>
+<td>冰破火盾</td>
+<td>0.5</td>
+<td>被克制关系，低效</td>
+</tr>
+<tr>
+<td>水破水盾</td>
+<td>1</td>
+<td>无克制关系，正常</td>
+</tr>
+</tbody>
+</table></div><hr />
+<h2 id="46-联机盾值增加">4.6 联机盾值增加</h2>
+<h3 id="461-联机难度调整">4.6.1 联机难度调整</h3>
+<p>联机场景下，<strong>部分护盾的盾值会随人数提升</strong>：</p>
+<div class="table-scroll" tabindex="0"><table><thead>
+<tr>
+<th>联机人数</th>
+<th>盾值倍率</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1人（单人）</td>
+<td>1.0倍</td>
+<td>标准盾值</td>
+</tr>
+<tr>
+<td>2人联机</td>
+<td>1.5倍</td>
+<td>盾值增加50%</td>
+</tr>
+<tr>
+<td>3人联机</td>
+<td>1.7倍</td>
+<td>盾值增加70%</td>
+</tr>
+<tr>
+<td>4人联机</td>
+<td>2.0倍</td>
+<td>盾值翻倍</td>
+</tr>
+</tbody>
+</table></div><h3 id="462-怪物盾值表">4.6.2 怪物盾值表</h3>
+<p><img src="media/0541957972279d569e61.webp" width="835" height="1500" loading="lazy" decoding="async" alt="文章配图"></p>
+<p><strong>说明：</strong></p>
+<ul>
+<li>表中列出各类怪物的标准盾值</li>
+<li>联机时需按倍率调整</li>
+</ul>
+<hr />
+<h2 id="47-伤害转化机制">4.7 伤害转化机制</h2>
+<h3 id="471-什么是伤害转化">4.7.1 什么是伤害转化？</h3>
+<p><strong>定义：</strong></p>
+<ul>
+<li>部分护盾存在伤害转化</li>
+<li>对护盾造成的伤害也会造成破盾效果</li>
+</ul>
+<p><strong>本质理解：</strong></p>
+<ul>
+<li>这类盾也存在一个&quot;血条&quot;</li>
+<li>这个最大血量通常为该怪物本体血量的五倍</li>
+<li>所造成伤害于盾血量的百分比会转化为百分比的破盾效果</li>
+</ul>
+<h3 id="472-伤害转化计算示例">4.7.2 伤害转化计算示例</h3>
+<p><strong>场景：</strong> 深渊法师本体有10万血，等效盾有50万血，盾值为12</p>
+<p><strong>计算：</strong></p>
+<ul>
+<li>累计对该深渊法师造成：
+<ul>
+<li>6点岩元素反应消耗</li>
+<li>25万伤害</li>
+</ul>
+</li>
+</ul>
+<p><strong>破盾值计算：</strong></p>
+<pre><code>累计破盾值 = 元素消耗 + 伤害转化
+          = 6 + (25万 / 50万) × 12
+          = 6 + 0.5 × 12
+          = 6 + 6
+          = 12
+</code></pre>
+<p><strong>结论：</strong> 刚好破完盾</p>
+<h3 id="473-重要说明">4.7.3 重要说明</h3>
+<p><strong>注意：</strong></p>
+<ul>
+<li>一般说的盾值是<strong>仅考虑该盾纯元素量</strong></li>
+<li>而不考虑等效血量</li>
+</ul>
+<p><strong>本质：</strong></p>
+<ul>
+<li>角色的元素护盾对相同属性有250%伤害吸收</li>
+<li>对其他属性100%吸收</li>
+<li>具有伤害转化的怪物盾也有类似属性</li>
+</ul>
+<h3 id="474-无敌盾的特殊属性">4.7.4 无敌盾的特殊属性</h3>
+<p><strong>此类盾为&quot;无敌盾&quot;：</strong></p>
+<ul>
+<li>必须打破盾或者过载才能造成伤害</li>
+<li>例如深渊法师、大小丘丘人、大史莱姆、木土盾</li>
+</ul>
+<p><strong>伤害吸收方式：</strong></p>
+<ul>
+<li>较角色高级</li>
+<li>对同属性免疫（岩盾也对岩伤害免疫）</li>
+<li>对非同属性有500%吸收</li>
+</ul>
+<p><strong>盾的厚度：</strong></p>
+<ul>
+<li>此类盾的厚度和怪物本身血量一致</li>
+<li>并且继承怪物防御抗性</li>
+<li>此类盾一般相当于五倍本体血量</li>
+</ul>
+<h3 id="475-伤害转化的详细规则">4.7.5 伤害转化的详细规则</h3>
+<p><strong>补充说明：</strong></p>
+<p><strong>① 增伤效果</strong></p>
+<ul>
+<li>吃双爆以及其他词条增伤</li>
+<li>不吃增幅反应增伤</li>
+<li>例如：用火打水盾，伤害也是无反应伤害</li>
+</ul>
+<p><strong>② 剧变反应</strong></p>
+<ul>
+<li>吃剧变反应伤害</li>
+<li>本体盾实时继承本体属性</li>
+<li>非本体盾快照继承</li>
+</ul>
+<p><strong>③ 破盾策略</strong></p>
+<ul>
+<li>小丘丘人盾相当于过载人血量</li>
+<li>深渊法师或史莱姆的盾厚度相当于第二阶段公子</li>
+<li>丘丘暴徒盾甚至超过两万冰树</li>
+<li>因此想要用伤害硬打并非不可</li>
+<li>但除了甘雨之外都不明显</li>
+<li><strong>破盾应以元素消耗为主</strong></li>
+</ul>
+<hr />
+<h2 id="48-增幅反应与剧变反应">4.8 增幅反应与剧变反应</h2>
+<h3 id="481-反应伤害对破盾的影响">4.8.1 反应伤害对破盾的影响</h3>
+<p><strong>增幅反应：</strong></p>
+<ul>
+<li>存在伤害转化的盾不会受到增幅反应提升伤害的影响</li>
+<li>仅会计算增幅提升前的伤害数值</li>
+<li>暴击伤害会被计入伤害破盾</li>
+</ul>
+<p><strong>剧变反应：</strong></p>
+<ul>
+<li>剧变反应的伤害则可以对存在伤害转化的盾造成破盾效果</li>
+<li>例如：超载、超导、感电等反应伤害</li>
+</ul>
+<h3 id="482-实战应用">4.8.2 实战应用</h3>
+<p><strong>策略：</strong></p>
+<ul>
+<li>对有伤害转化的盾</li>
+<li>使用剧变反应可以额外造成破盾效果</li>
+<li>增幅反应的伤害提升不会增加破盾效果</li>
+<li>但暴击会</li>
+</ul>
+<hr />
+<h2 id="49-破冰与破岩机制">4.9 破冰与破岩机制</h2>
+<h3 id="491-基本概念">4.9.1 基本概念</h3>
+<p><strong>破岩：</strong></p>
+<ul>
+<li>岩盾仅能通过<strong>削韧效果</strong>来进行破岩</li>
+<li>无法直接通过元素反应消耗</li>
+</ul>
+<p><strong>破冰：</strong></p>
+<ul>
+<li>大部分冰盾也存在&quot;破冰额外破盾效果&quot;</li>
+<li>与碎冰反应不同</li>
+</ul>
+<p><strong>本质：</strong></p>
+<ul>
+<li>破冰/破岩本质上是<strong>这次攻击的削韧数值按一定比例转化为破盾效果</strong></li>
+</ul>
+<h3 id="492-削韧机制">4.9.2 削韧机制</h3>
+<p><strong>什么是削韧？</strong></p>
+<ul>
+<li>人物的大部分攻击具有&quot;削韧性&quot;</li>
+<li>这与&quot;破冰/破岩&quot;直接相关</li>
+</ul>
+<h3 id="493-攻击类型和打击类型">4.9.3 攻击类型和打击类型</h3>
+<p><strong>人物攻击主要属性包含两种：</strong></p>
+<p><strong>① 攻击类型：</strong></p>
+<ul>
+<li>近战</li>
+<li>远程</li>
+</ul>
+<p><strong>② 打击类型：</strong></p>
+<ul>
+<li>钝击</li>
+<li>切割</li>
+<li>穿刺</li>
+<li>枪击</li>
+</ul>
+<h3 id="494-钝击定义">4.9.4 钝击定义</h3>
+<p><strong>钝击包含：</strong></p>
+<ul>
+<li>双手剑普通攻击/重击</li>
+<li>挥舞双手剑的技能</li>
+<li>双手剑比抢半手剑下落攻击</li>
+<li>大部分爆炸</li>
+<li>大部分岩击</li>
+</ul>
+<p><strong>例外：</strong></p>
+<ul>
+<li>班尼特二蓄爆炸 <strong>不属于钝击</strong></li>
+<li>凝光下落攻击岩 <strong>不属于钝击</strong></li>
+</ul>
+<h3 id="495-破盾系数">4.9.5 破盾系数</h3>
+<p><strong>破岩：</strong></p>
+<ul>
+<li>近战/钝击可破岩</li>
+<li>近战破岩相关系数：0.05</li>
+<li>钝击破岩相关系数：0.35</li>
+<li>同时具有两种属性的攻击，取较大的系数（如雷泽平A，系数取0.35）</li>
+</ul>
+<p><strong>破冰：</strong></p>
+<ul>
+<li>钝击破冰相关系数：0.15</li>
+<li><strong>仅有此类攻击可以破冰</strong></li>
+</ul>
+<h3 id="496-碎冰与破冰的区别">4.9.6 碎冰与破冰的区别</h3>
+<p><strong>重要区别：</strong></p>
+<ul>
+<li>水冰反应生成的&quot;冻结&quot;</li>
+<li>受到钝击或岩击时</li>
+<li>此时碎冰消耗冻冰被固定为8</li>
+<li>与削韧无关</li>
+</ul>
+<p><strong>注意：</strong></p>
+<ul>
+<li><strong>碎冰和破冰并不是一个东西！</strong></li>
+<li>破冰时只破冰，不发生碎冰反应</li>
+</ul>
+<h3 id="497-破冰破岩数值计算">4.9.7 破冰/破岩数值计算</h3>
+<p><strong>计算公式：</strong></p>
+<pre><code>破冰/破岩数值 = 削韧值 × 破盾系数
+</code></pre>
+<p><strong>示例：</strong></p>
+<p><strong>雷泽长E削韧值300</strong></p>
+<p><strong>破冰计算：</strong></p>
+<pre><code>破冰 = 300 × 0.35 = 105
+</code></pre>
+<p><strong>破冰（另一计算逻辑）：</strong></p>
+<pre><code>破冰 = 300 × 0.15 = 45
+</code></pre>
+<p><strong>说明：</strong></p>
+<ul>
+<li>85是指单位元素量与实际元素量的单位转化</li>
+<li>具体计算可能有多种逻辑</li>
+</ul>
+<hr />
+<h2 id="part-05-总结">Part 05 总结</h2>
+<h2 id="51-元素反应系统的核心要点">5.1 元素反应系统的核心要点</h2>
+<h3 id="511-元素量系统">5.1.1 元素量系统</h3>
+<ol>
+<li>元素量分为弱（1）、强（2）、超强（4）三档</li>
+<li>元素附着存在20%损耗</li>
+<li>元素持续时间 = 7s + 2.5s × 元素量</li>
+</ol>
+<h3 id="512-元素克制关系">5.1.2 元素克制关系</h3>
+<ol>
+<li>克制链：草 → 水 → 火 → 冰</li>
+<li>克制比例：1 : 2</li>
+<li>风/岩被其他元素克制</li>
+</ol>
+<h3 id="513-元素反应类型">5.1.3 元素反应类型</h3>
+<ol>
+<li><strong>增幅反应：</strong> 融化、蒸发（提高单次伤害）</li>
+<li><strong>剧变反应：</strong> 超载、超导、扩散、感电、绽放等（造成额外伤害）</li>
+<li><strong>特殊反应：</strong> 结晶、冻结（无伤害，有机制效果）</li>
+<li><strong>激化反应：</strong> 原激化、蔓激化、超激化（提高单次伤害）</li>
+</ol>
+<h3 id="514-破盾机制">5.1.4 破盾机制</h3>
+<ol>
+<li>破盾方式：元素消耗 + 伤害转化 + 削韧转化</li>
+<li>克制元素破盾效率高</li>
+<li>剧变反应伤害可破盾</li>
+<li>破冰/破岩依赖削韧和攻击类型</li>
+</ol>
+<h2 id="52-实战应用建议">5.2 实战应用建议</h2>
+<h3 id="521-元素反应应用">5.2.1 元素反应应用</h3>
+<ol>
+<li><strong>融化/蒸发：</strong> 注意触发顺序，克制方触发获得2.0倍率</li>
+<li><strong>感电：</strong> 可多次触发，适合持续输出</li>
+<li><strong>扩散：</strong> 可传播元素，增加元素附着范围</li>
+<li><strong>冻结：</strong> 控制效果，适合控制流打法</li>
+</ol>
+<h3 id="522-破盾应用">5.2.2 破盾应用</h3>
+<ol>
+<li><strong>优先使用克制元素：</strong> 效率最高</li>
+<li><strong>剧变反应辅助破盾：</strong> 额外造成破盾效果</li>
+<li><strong>物理破盾：</strong> 钝击可破岩盾和冰盾</li>
+<li><strong>联机注意：</strong> 盾值会增加，需更多输出</li>
+</ol>
+<h2 id="53-系统设计评价">5.3 系统设计评价</h2>
+<h3 id="531-优点">5.3.1 优点</h3>
+<ol>
+<li><strong>深度与易用性平衡：</strong> 基础反应简单易懂，高级机制有深度</li>
+<li><strong>克制关系明确：</strong> 便于玩家理解和应用</li>
+<li><strong>多样性：</strong> 多种反应类型满足不同战斗风格</li>
+<li><strong>数值设计合理：</strong> 克制关系避免单一元素过强</li>
+</ol>
+<h3 id="532-复杂性">5.3.2 复杂性</h3>
+<ol>
+<li><strong>元素量计算：</strong> 需要理解衰减、消耗比例等概念</li>
+<li><strong>ICD机制：</strong> 对新手不够友好</li>
+<li><strong>特殊反应：</strong> 感电、冻结等机制复杂</li>
+<li><strong>破盾机制：</strong> 不同怪物规则不同</li>
+</ol>
+<hr />
+<p><strong>文档说明：</strong></p>
+<ul>
+<li>本文档基于原神元素反应系统进行系统性解析</li>
+<li>所有公式和数据均来自游戏实测和社区研究</li>
+<li>如有错误或遗漏，欢迎指正补充</li>
+<li>图片位置与原文档保持一致</li>
+</ul>
+<p><strong>参考资料：</strong></p>
+<ul>
+<li>原神官方资料</li>
+<li>NGA论坛研究成果</li>
+<li>米游社攻略贴</li>
+</ul>
+<p><strong>致谢：</strong></p>
+<ul>
+<li>本拆解文档由AdrianXia和clipli(***)共同合作完成</li>
+</ul>
+<hr />
+<p><em>最后更新：2025年11月</em></p>
+</article>
+        <details class="toc" open><summary data-i18n="contents">本文目录</summary><ol><li><a href="#原神元素反应系统详解">《原神》元素反应系统详解</a></li>
+<li><a href="#前言">前言</a></li>
+<li><a href="#part-01-元素量与元素附着">Part 01 元素量与元素附着</a></li>
+<li><a href="#11-基本概念定义">1.1 基本概念定义</a></li>
+<li><a href="#12-元素量系统">1.2 元素量系统</a></li>
+<li><a href="#13-元素附着持续时间">1.3 元素附着持续时间</a></li>
+<li><a href="#14-元素附着冷却机制icd">1.4 元素附着冷却机制（ICD）</a></li>
+<li><a href="#part-02-同元素附着叠加">Part 02 同元素附着叠加</a></li>
+<li><a href="#21-元素衰减速度">2.1 元素衰减速度</a></li>
+<li><a href="#22-同元素附着叠加规则">2.2 同元素附着叠加规则</a></li>
+<li><a href="#part-03-元素反应机制">Part 03 元素反应机制</a></li>
+<li><a href="#31-元素反应基本特征">3.1 元素反应基本特征</a></li>
+<li><a href="#32-元素反应关系图">3.2 元素反应关系图</a></li>
+<li><a href="#33-元素克制关系与元素量消耗比例">3.3 元素克制关系与元素量消耗比例</a></li>
+<li><a href="#34-元素反应类型分类">3.4 元素反应类型分类</a></li>
+<li><a href="#35-伤害结算乘区">3.5 伤害结算乘区</a></li>
+<li><a href="#36-具体反应案例解析">3.6 具体反应案例解析</a></li>
+<li><a href="#37-冰元素与冻元素的关联反应">3.7 冰元素与冻元素的关联反应</a></li>
+<li><a href="#38-扩散反应详解">3.8 扩散反应详解</a></li>
+<li><a href="#39-复杂条件元素反应">3.9 复杂条件元素反应</a></li>
+<li><a href="#310-扩散反应补充说明">3.10 扩散反应补充说明</a></li>
+<li><a href="#part-04-元素破盾机制">Part 04 元素破盾机制</a></li>
+<li><a href="#41-前言">4.1 前言</a></li>
+<li><a href="#42-护盾类型分类">4.2 护盾类型分类</a></li>
+<li><a href="#43-元素克制关系与元素量消耗比例">4.3 元素克制关系与元素量消耗比例</a></li>
+<li><a href="#44-盾值概念">4.4 盾值概念</a></li>
+<li><a href="#45-破盾公式">4.5 破盾公式</a></li>
+<li><a href="#46-联机盾值增加">4.6 联机盾值增加</a></li>
+<li><a href="#47-伤害转化机制">4.7 伤害转化机制</a></li>
+<li><a href="#48-增幅反应与剧变反应">4.8 增幅反应与剧变反应</a></li>
+<li><a href="#49-破冰与破岩机制">4.9 破冰与破岩机制</a></li>
+<li><a href="#part-05-总结">Part 05 总结</a></li>
+<li><a href="#51-元素反应系统的核心要点">5.1 元素反应系统的核心要点</a></li>
+<li><a href="#52-实战应用建议">5.2 实战应用建议</a></li>
+<li><a href="#53-系统设计评价">5.3 系统设计评价</a></li></ol></details>
+      </div>
+    </main>
+</body>
+</html>
