@@ -5514,7 +5514,7 @@ const players = Array.from(dialog.querySelectorAll('.video'), video => ({
   button: dialog.querySelector(`[aria-controls="${video.id}"]`)
 }));
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const defaultLocale = 'zh-CN';
+const defaultLocale = 'en';
 const storageKey = 'adrianxia-portfolio-language';
 const choices = Array.from(language.querySelectorAll('[data-locale]'));
 const libraryLinks = Array.from(document.querySelectorAll('[data-library]'), link => ({
