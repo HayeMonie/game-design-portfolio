@@ -866,6 +866,7 @@ details[open] > :not(summary) { animation: case-in 205ms ease-out both; }
   .project-cover img { aspect-ratio: 16 / 9; }
   .project-intro { margin-top: 9px; }
   .project-actions { margin-top: 13px; }
+  .project-actions:has(.bilibili) .button { flex-grow: 1; padding-inline: 9px; }
   .metric { padding: 9px 8px; }
 }
 @media (max-width: 365px) {
@@ -929,8 +930,8 @@ details[open] > :not(summary) { animation: case-in 205ms ease-out both; }
         <canvas tabindex="0" aria-label="3D 项目沙盘。方向键旋转，加减键缩放，Home 键重置视角。" data-i18n="sceneLabel" data-i18n-attr="aria-label"></canvas>
         <div class="piece-labels">
         <button type="button" class="piece-label" data-piece="coin-legion"><span data-i18n="coinName">推币军团</span></button>
-        <button type="button" class="piece-label" data-piece="crown-sprint">Crown Sprint Workshop</button>
-        <button type="button" class="piece-label" data-piece="warducks">Warducks</button>
+        <button type="button" class="piece-label" data-piece="crown-sprint"><span data-i18n="crownName">弹珠竞赛工坊</span></button>
+        <button type="button" class="piece-label" data-piece="warducks"><span data-i18n="warducksName">战鸭</span></button>
         <button type="button" class="piece-label" data-piece="ai"><span data-i18n="aiLabel">AI 玩法原型</span></button>
         <button type="button" class="piece-label" data-piece="crunch">Crunch</button>
         <button type="button" class="piece-label" data-piece="warrior">Warrior</button>
@@ -950,15 +951,15 @@ details[open] > :not(summary) { animation: case-in 205ms ease-out both; }
         </div>
       </div>
     </section>
-    <noscript><p>启用 JavaScript 可操作 3D 沙盘。<br><a href="https://github.com/HayeMonie/didactic-computing-machine">Crown Sprint Workshop</a> · <a href="https://github.com/HayeMonie/AI-2.5D-Game-Test">Warducks</a> · <a href="https://github.com/HayeMonie/Crunch">Crunch</a> · <a href="https://github.com/HayeMonie/Warrior_UE5_GAS">Warrior</a></p></noscript>
+    <noscript><p>启用 JavaScript 可操作 3D 沙盘。<br><a href="https://github.com/HayeMonie/didactic-computing-machine">弹珠竞赛工坊</a> · <a href="https://github.com/HayeMonie/AI-2.5D-Game-Test">战鸭</a> · <a href="https://github.com/HayeMonie/Crunch">Crunch</a> · <a href="https://github.com/HayeMonie/Warrior_UE5_GAS">Warrior</a></p></noscript>
   </main>
 
   <dialog class="project-dialog">
     <div class="dialog-top">
       <div class="dialog-nav" role="group" aria-label="切换项目" data-i18n="caseNavigation" data-i18n-attr="aria-label">
           <button type="button" data-project="coin-legion" aria-pressed="false"><span data-i18n="coinName">推币军团</span></button>
-          <button type="button" data-project="crown-sprint" aria-pressed="false">Crown Sprint Workshop</button>
-          <button type="button" data-project="warducks" aria-pressed="false">Warducks</button>
+          <button type="button" data-project="crown-sprint" aria-pressed="false"><span data-i18n="crownName">弹珠竞赛工坊</span></button>
+          <button type="button" data-project="warducks" aria-pressed="false"><span data-i18n="warducksName">战鸭</span></button>
           <button type="button" data-project="ai" aria-pressed="false"><span data-i18n="aiLabel">AI 玩法原型</span></button>
           <button type="button" data-project="crunch" aria-pressed="false">Crunch</button>
           <button type="button" data-project="warrior" aria-pressed="false">Warrior</button>
@@ -1010,12 +1011,12 @@ details[open] > :not(summary) { animation: case-in 205ms ease-out both; }
 
       <article class="project project--recording" data-case="crown-sprint" hidden>
         <div class="project-header project-header--text">
-          <h2 class="project-title" tabindex="-1" id="crown-sprint-title">Crown Sprint Workshop</h2>
+          <h2 class="project-title" tabindex="-1" id="crown-sprint-title" data-i18n="crownName">弹珠竞赛工坊</h2>
           <p class="project-name" data-i18n="crownSubtitle">3D 弹珠竞速与赛道编辑 · Unreal Engine 5.9</p>
           <p class="project-intro" data-i18n="crownIntro">制作了支持 15 颗弹珠同场竞速的 3D 原型，以及用于搭建、测试和分享赛道的编辑器。</p>
           <div class="project-actions">
             <button type="button" class="button button-primary" data-show-demo aria-controls="crown-sprint-film"><span id="crown-sprint-play" data-i18n="playFull">播放全流程</span><span class="play-duration">3:08</span></button>
-            <a class="button" href="https://github.com/HayeMonie/didactic-computing-machine" aria-label="在 GitHub 查看 Crown Sprint Workshop 源码" data-i18n="crownSourceLabel" data-i18n-attr="aria-label"><span data-i18n="sourceCTA">查看源码</span><span class="arrow" aria-hidden="true">↗</span></a>
+            <a class="button" href="https://github.com/HayeMonie/didactic-computing-machine" aria-label="在 GitHub 查看弹珠竞赛工坊源码" data-i18n="crownSourceLabel" data-i18n-attr="aria-label"><span data-i18n="sourceCTA">查看源码</span><span class="arrow" aria-hidden="true">↗</span></a>
           </div>
         </div>
         <figure class="playthrough">
@@ -1052,12 +1053,12 @@ details[open] > :not(summary) { animation: case-in 205ms ease-out both; }
 
       <article class="project project--recording" data-case="warducks" hidden>
         <div class="project-header project-header--text">
-          <h2 class="project-title" tabindex="-1" id="warducks-title">Warducks</h2>
+          <h2 class="project-title" tabindex="-1" id="warducks-title" data-i18n="warducksName">战鸭</h2>
           <p class="project-name" data-i18n="warducksSubtitle">2.5D 多人动作原型 · Godot 4.7</p>
           <p class="project-intro" data-i18n="warducksIntro">制作了一款俯视角团队突袭原型，将物资搜集、载具运输和核心争夺串成一局。</p>
           <div class="project-actions">
             <button type="button" class="button button-primary" data-show-demo aria-controls="warducks-film"><span id="warducks-play" data-i18n="playFull">播放全流程</span><span class="play-duration">3:38</span></button>
-            <a class="button" href="https://github.com/HayeMonie/AI-2.5D-Game-Test" aria-label="在 GitHub 查看 Warducks 源码" data-i18n="warducksSourceLabel" data-i18n-attr="aria-label"><span data-i18n="sourceCTA">查看源码</span><span class="arrow" aria-hidden="true">↗</span></a>
+            <a class="button" href="https://github.com/HayeMonie/AI-2.5D-Game-Test" aria-label="在 GitHub 查看战鸭源码" data-i18n="warducksSourceLabel" data-i18n-attr="aria-label"><span data-i18n="sourceCTA">查看源码</span><span class="arrow" aria-hidden="true">↗</span></a>
           </div>
         </div>
         <figure class="playthrough">
@@ -1126,6 +1127,7 @@ details[open] > :not(summary) { animation: case-in 205ms ease-out both; }
       <article class="project" data-case="crunch" hidden>
         <div class="project-header">
           <div class="project-copy"><p class="project-meta" data-i18n="crunchRole">UE C++ · 多人对战 Demo</p><h2 class="project-title" tabindex="-1" id="crunch-title"><span class="latin">Crunch</span><span class="project-name" data-i18n="crunchType">多人 MOBA 对战</span></h2><p class="project-intro" data-i18n="crunchIntro">实现技能、成长、资源、商店与背包，并将队伍、阵亡和复活规则接入多人对局。</p><ul class="system-map" aria-label="核心系统" data-i18n="crunchSystems" data-i18n-attr="aria-label"><li data-i18n="crunchAbilities">角色技能</li><li data-i18n="crunchProgression">属性成长</li><li data-i18n="crunchShop">资源与商店</li><li data-i18n="crunchTeams">队伍与复活</li></ul><div class="project-actions"><button type="button" class="button button-primary" data-show-demo aria-controls="crunch-demo" aria-expanded="false"><span data-i18n="playDemo">播放演示</span></button>
+              <a class="button bilibili" href="https://www.bilibili.com/video/BV1cGSKBVEvN/" target="_blank" rel="noopener noreferrer"><span data-i18n="openBilibili">B 站观看</span><span class="arrow" aria-hidden="true">↗</span></a>
               <a class="button" href="https://github.com/HayeMonie/Crunch" aria-label="在 GitHub 查看 Crunch 源码" data-i18n="crunchSourceLabel" data-i18n-attr="aria-label"><span data-i18n="sourceCTA">查看源码</span><span class="arrow" aria-hidden="true">↗</span></a>
             </div></div>
           <figure class="project-cover">
@@ -1155,6 +1157,7 @@ details[open] > :not(summary) { animation: case-in 205ms ease-out both; }
         <div class="project-header">
           <div class="project-copy"><p class="project-meta" data-i18n="warriorRole">UE C++ · 本科毕业设计</p><h2 class="project-title" tabindex="-1" id="warrior-title"><span class="latin">Warrior</span><span class="project-name" data-i18n="warriorType">动作角色扮演 Demo</span></h2><p class="project-intro" data-i18n="warriorIntro">独立设计并实现战斗系统，把数据驱动输入、技能、分层动画与敌人 AI 接入同一个可玩 Demo。</p><ul class="system-map combat" aria-label="核心系统" data-i18n="warriorSystems" data-i18n-attr="aria-label"><li data-i18n="warriorInput">数据驱动输入</li><li>GAS</li><li data-i18n="warriorAnimation">动画分层</li><li data-i18n="warriorAI">敌人 AI</li></ul><div class="project-actions">
               <button type="button" class="button button-primary" data-show-demo aria-controls="warrior-demo" aria-expanded="false"><span data-i18n="playDemo">播放演示</span></button>
+              <a class="button bilibili" href="https://www.bilibili.com/video/BV1gqSJBYECr/" target="_blank" rel="noopener noreferrer"><span data-i18n="openBilibili">B 站观看</span><span class="arrow" aria-hidden="true">↗</span></a>
               <a class="button" href="https://github.com/HayeMonie/Warrior_UE5_GAS" aria-label="在 GitHub 查看 Warrior 源码" data-i18n="warriorSourceLabel" data-i18n-attr="aria-label"><span data-i18n="sourceCTA">查看源码</span><span class="arrow" aria-hidden="true">↗</span></a>
             </div></div>
           <figure class="project-cover">
@@ -5054,6 +5057,8 @@ const {
 const messages = {
   "en": {
     "coinName": "Coin Legion",
+    "crownName": "Crown Sprint Workshop",
+    "warducksName": "Warducks",
     "coinSubtitle": "Coin pusher & army defense · Godot 4.8",
     "coinIntro": "An arcade coin pusher funds an eight-wave defense. Every iron coin presents a choice: recruit a soldier now, or put it back into the machine and try to push more coins over the edge?",
     "coinDesign": "From the machine to the battlefield",
@@ -5184,6 +5189,7 @@ const messages = {
     "warriorCoverAlt": "Warrior demo cover showing a forest combat scene",
     "warriorCoverCaption": "Warrior · Demo cover",
     "playDemo": "Play demo",
+    "openBilibili": "Bilibili",
     "demoSection": "Demo video",
     "aiImplementation": "Workflow and my role",
     "crunchImplementation": "Systems implementation",
@@ -5192,6 +5198,8 @@ const messages = {
   },
   "ja": {
     "coinName": "コイン軍団",
+    "crownName": "Crown Sprint Workshop",
+    "warducksName": "Warducks",
     "coinSubtitle": "コインプッシャーと防衛戦 · Godot 4.8",
     "coinIntro": "アーケードのコインプッシャーと全8ウェーブの防衛戦を組み合わせました。鉄貨をすぐに兵士の募集に使うか、もう一度投入して多くのコインを落とすかが判断のポイントです。",
     "coinDesign": "台と戦場のつながり",
@@ -5322,6 +5330,7 @@ const messages = {
     "warriorCoverAlt": "森での戦闘シーンを使用したWarriorのデモ動画のサムネイル",
     "warriorCoverCaption": "Warrior · デモ動画のサムネイル",
     "playDemo": "デモを再生",
+    "openBilibili": "Bilibili",
     "demoSection": "デモ動画",
     "aiImplementation": "試作の進め方と担当範囲",
     "crunchImplementation": "システムの実装",
