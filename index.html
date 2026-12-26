@@ -711,7 +711,6 @@ details[open] > :not(summary) { animation: case-in 205ms ease-out both; }
 .archive:hover { text-decoration: underline; }
 .archive small { margin-left: 8px; color: var(--muted); }
 .video iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; background: #211833; }
-.video-link { margin-top: 8px; }
 @media (max-width: 640px) {
   .project-dialog {
     --dialog-travel: 30px;
@@ -915,10 +914,10 @@ details[open] > :not(summary) { animation: case-in 205ms ease-out both; }
         <details class="video" id="crunch-demo">
           <summary><span data-i18n="demoSection">演示视频</span></summary>
           <div class="video-body">
-            <iframe data-src="https://player.bilibili.com/player.html?bvid=BV1cGSKBVEvN&amp;cid=34385561760&amp;autoplay=0&amp;danmaku=0"
+            <iframe data-src="https://player.bilibili.com/player.html?bvid=BV1cGSKBVEvN&amp;cid=34385561760&amp;autoplay=1&amp;danmaku=0"
               title="Crunch 联机 MOBA 开发视频 · 开篇" data-i18n="crunchPlayerTitle" data-i18n-attr="title" allowfullscreen
+              sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen"
               referrerpolicy="strict-origin-when-cross-origin"></iframe>
-            <p class="video-link"><a href="https://www.bilibili.com/video/BV1cGSKBVEvN/"><span data-i18n="openBilibili">在哔哩哔哩打开</span></a></p>
           </div>
         </details>
         </div>
@@ -944,10 +943,10 @@ details[open] > :not(summary) { animation: case-in 205ms ease-out both; }
         <details class="video" id="warrior-demo">
           <summary><span data-i18n="demoSection">演示视频</span></summary>
           <div class="video-body">
-            <iframe data-src="https://player.bilibili.com/player.html?bvid=BV1gqSJBYECr&amp;cid=34344994795&amp;autoplay=0&amp;danmaku=0"
+            <iframe data-src="https://player.bilibili.com/player.html?bvid=BV1gqSJBYECr&amp;cid=34344994795&amp;autoplay=1&amp;danmaku=0"
               title="Warrior 演示视频" data-i18n="warriorPlayerTitle" data-i18n-attr="title" allowfullscreen
+              sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; fullscreen"
               referrerpolicy="strict-origin-when-cross-origin"></iframe>
-            <p class="video-link"><a href="https://www.bilibili.com/video/BV1gqSJBYECr/"><span data-i18n="openBilibili">在哔哩哔哩打开</span></a></p>
           </div>
         </details>
         <details class="entry">
@@ -4923,8 +4922,7 @@ const messages = {
     "aiImplementation": "Workflow and my role",
     "crunchImplementation": "Systems implementation",
     "warriorImplementation": "Combat implementation",
-    "warriorPlayerTitle": "Warrior demo video",
-    "openBilibili": "Open on Bilibili"
+    "warriorPlayerTitle": "Warrior demo video"
   },
   "ja": {
     "crownSubtitle": "3Dビー玉レースとコース制作 · Unreal Engine 5.9",
@@ -5024,8 +5022,7 @@ const messages = {
     "aiImplementation": "試作の進め方と担当範囲",
     "crunchImplementation": "システムの実装",
     "warriorImplementation": "バトルの実装",
-    "warriorPlayerTitle": "Warriorのデモ動画",
-    "openBilibili": "Bilibiliで開く"
+    "warriorPlayerTitle": "Warriorのデモ動画"
   }
 };
 
