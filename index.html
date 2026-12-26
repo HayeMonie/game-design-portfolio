@@ -5396,8 +5396,8 @@ function mountBoard(stage, onPick, onFailure) {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     gazePointer.set(
-      (event.clientX - rect.left) / rect.width * 2 - 1,
-      1 - (event.clientY - rect.top) / rect.height * 2
+      clamp((event.clientX - rect.left) / rect.width * 2 - 1, -1, 1),
+      clamp(1 - (event.clientY - rect.top) / rect.height * 2, -1, 1)
     );
     followingPointer = true;
     scheduleDraw();
@@ -5587,10 +5587,8 @@ function mountBoard(stage, onPick, onFailure) {
     onFailure();
   });
   window.addEventListener('pointermove', followPointer, { passive: true });
-  document.addEventListener('pointerout', event => {
-    if (event.relatedTarget || event.pointerType !== 'mouse') return;
-    followingPointer = false;
-    scheduleDraw();
+  document.documentElement.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') followPointer(event);
   });
   canvas.addEventListener('pointerup', event => {
     if (event.pointerType === 'touch') followPointer(event);
