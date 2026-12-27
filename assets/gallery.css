@@ -306,7 +306,7 @@ html[data-light="night"] .dust { opacity:.09;mix-blend-mode:screen; }
 .current-work { gap:20px;text-align:left;justify-content:space-between;flex:1;min-width:0;min-height:62px; }
 .feature-body { gap:clamp(19px,2.2vw,38px);min-width:0;flex:1; }
 .feature-name { font-weight:705;font-size:clamp(1.31rem,1.85vw,2.1rem);letter-spacing:-.02em;line-height:1.15; }
-.question { color:var(--secondary);font-size:clamp(.85rem,1.04vw,1.15rem);line-height:1.45;text-wrap:pretty; }
+.question { color:var(--secondary);font-size:clamp(.85rem,1.04vw,1.15rem);line-height:1.45; }
 .view-case { gap:9px;color:var(--text);font-size:clamp(.83rem,1vw,1.04rem);font-weight:670;flex:none; }
 /* Never let a sticky hover recolor the text of the inverted case button. */
 @media(hover:hover) and (pointer:fine) {
@@ -724,6 +724,7 @@ html.pointer-mode .viewport canvas:focus { outline:none; }
   color:var(--active); font-weight:600; margin-top:4px;
 }
 .works small { margin-top:4px; }
+.question,.works small { text-wrap:balance; }
 .works button { padding-block:12px; }
 .works button > span { min-width:0; }
 .list-title {
@@ -770,7 +771,7 @@ html.pointer-mode .viewport canvas:focus { outline:none; }
   .signature .orbit-tip { font-size:.65rem; }
 }
 @media(max-height:600px) and (orientation:landscape) and (max-width:510px) {
-  .feature .counter,.feature .question { display:none; }
+  .feature .counter { display:none; }
   .feature .current-work { gap:5px; }
   .feature .feature-name { font-size:.78rem; }
   .board .signature { text-align:left; }

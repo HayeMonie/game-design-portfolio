@@ -14,7 +14,7 @@
       document.head.append(face);
     }
   </script>
-  <link rel="stylesheet" href="assets/gallery.css?v=aac41a94f60f">
+  <link rel="stylesheet" href="assets/gallery.css?v=bc7b0461b920">
   <link rel="stylesheet" href="assets/projects.css?v=92e17f79ce35">
   <link rel="stylesheet" href="assets/panels.css?v=20de0d79938b">
   <script>
@@ -23,7 +23,7 @@
       if (localStorage.getItem('ax-stage') === 'night') document.documentElement.dataset.light = 'night';
     } catch {}
   </script>
-  <script defer src="assets/portfolio.js?v=ab0b3b425b1c"></script>
+  <script defer src="assets/portfolio.js?v=5ef552de8837"></script>
   <script defer src="assets/three.r179.js?v=542964a8aaa4"></script>
   <script defer src="assets/board.js?v=b11df86a3f1a"></script>
 </head>
@@ -236,7 +236,7 @@
             <h2 class="project-title" tabindex="-1" id="coin-legion-title" data-i18n="coinName">推币军团</h2>
             <p class="project-name" data-i18n="coinSubtitle">物理推币与军团防守 · Godot 4.8</p>
             <p class="workline"><strong data-i18n="myPart">我的工作</strong><span data-i18n="coinPart">推币经济、自动补员与八波攻防</span></p>
-            <p class="project-intro" data-i18n="coinIntro">机台和战场共用一笔军费。现在投币，有机会推倒台边那摞金币，但前排的补员也得等下一笔收入。</p>
+            <p class="project-intro" data-i18n="coinIntro">推币和招兵共用一笔军费，玩家可以投币争取更多回报，也可以把钱留给前线补兵。</p>
             <div class="project-actions">
               <button type="button" class="button button-primary" data-show-demo aria-controls="coin-legion-film"><span id="coin-legion-play" data-i18n="playFull">播放全流程</span><span class="play-duration">10:55</span></button>
               <button type="button" class="button" data-to-timing><span data-i18n="coinChange">查看调参记录</span> <span aria-hidden="true">↓</span></button>
@@ -301,7 +301,7 @@
         <aside class="design-note">
           <h3><i aria-hidden="true"></i><span data-i18n="opNote">设计手记</span></h3>
           <div class="coin-choice">
-            <p id="iron-question" data-i18n="noteCoinlegion">第 4 波，账本上还剩 1 枚铁币。招一名盾卫要 3 枚，每击杀一名敌人得 1 枚。你会怎么花？</p>
+            <p id="iron-question" data-i18n="noteCoinlegion">第 4 波还剩 1 枚铁币，每击杀一名敌人可得 1 枚，招募一名盾卫需要 3 枚。</p>
             <div class="options" role="group" aria-labelledby="iron-question">
               <button type="button" data-iron="1" aria-pressed="true" data-i18n="ironHold">留给盾卫</button>
               <button type="button" data-iron="0" aria-pressed="false" data-i18n="ironDrop">再投 1 枚</button>
@@ -313,7 +313,7 @@
             </div>
             <p class="iron-method" data-i18n="ironScope">上方数字按无回币、无其他收支推算。玩家在低余额时是否犹豫，还需试玩验证。</p>
             <details class="drop-proof">
-              <summary><span data-i18n="spotTitle">6 秒机台近景：为什么还想再投？</span></summary>
+              <summary><span data-i18n="spotTitle">6 秒近景：铁币落下与连落计数</span></summary>
               <div class="drop-grid">
                 <div class="drop-video">
                   <video id="drop-clip" data-i18n="spotLabel" data-i18n-attr="aria-label" aria-label="机台正面落币变化，实录原速裁切，无声" aria-describedby="drop-read" playsinline muted controls preload="none" data-src="assets/evidence/front-474.mp4" width="296" height="532"></video>
@@ -336,7 +336,7 @@
               </div>
             </details>
             <details class="balance-audit">
-              <summary><span data-i18n="auditTitle">看实录：铁币余额为什么一减一增？</span></summary>
+              <summary><span data-i18n="auditTitle">实录对比：投币和回币时的余额变化</span></summary>
               <p class="audit-guide"><span data-i18n="auditGuide">点时间查看原帧。每次对比相隔 0.25 秒，放大的是铁币、剩余敌人数和机台提示。</span></p>
               <div class="audit-reader">
                 <div>
@@ -381,7 +381,7 @@
         <section id="battle-timing" class="evidence" tabindex="-1" aria-labelledby="battle-change">
           <h3 data-i18n="recordHeader">调参记录</h3>
           <div>
-            <h4 id="battle-change" data-i18n="coinProblem">八波守完，为什么只过了五分半？</h4>
+            <h4 id="battle-change" data-i18n="coinProblem">调整出兵间隔，将八波战斗从约 5 分半延长到约 10 分钟</h4>
             <p data-i18n="coinRevision">目标是一局约 10 分钟。旧版出兵太密，我保留每波第一排立即入场，把后续各排分散到该波的目标时间，波间仍留 6 秒整备。</p>
             <div class="pace">
               <div><span data-i18n="oldTiming">调整前</span><i aria-hidden="true" style="--duration:54.65%"></i><time datetime="PT335.4S">05:35.4</time></div>
@@ -408,7 +408,7 @@
             <h2 class="project-title" tabindex="-1" id="crown-sprint-title" data-i18n="crownName">弹珠竞赛工坊</h2>
             <p class="project-name" data-i18n="crownSubtitle">3D 弹珠竞速与赛道编辑 · Unreal Engine 5.9</p>
             <p class="workline"><strong data-i18n="myPart">我的工作</strong><span data-i18n="crownPart">竞速规则、命运卡验收、平衡与赛道编辑器</span></p>
-            <p class="project-intro" data-i18n="crownIntro">15 颗弹珠跑过七段赛道。追击型在首批 30 场里赢了 14 场。我用同一组起跑条件重跑，看看其他跑法能否追上来。</p>
+            <p class="project-intro" data-i18n="crownIntro">我用相同的 30 组起跑条件测试三版竞速规则，对比不同跑法的夺冠次数和每场的首尾差距。</p>
             <div class="project-actions">
               <button type="button" class="button button-primary" data-show-demo aria-controls="crown-sprint-film"><span id="crown-sprint-play" data-i18n="playFull">播放全流程</span><span class="play-duration">3:08</span></button>
               <button type="button" class="button" data-to-balance aria-controls="race-balance"><span data-i18n="jumpBalance">平衡记录</span> <span aria-hidden="true">↓</span></button>
@@ -470,7 +470,7 @@
               <p class="method" data-i18n="raceNextTest">下一轮设想：用同一批新种子配对重跑交付版和实验版。实验版只改反击优先权。如果追击型夺冠率低于 50%，平均首尾差不高于对照，再请玩家测试反击压力。</p>
             </div>
             <div id="race-blocks" hidden>
-              <h4><span data-i18n="guardProblem">如果近九成格挡都是精准格挡呢？</span></h4>
+              <h4><span data-i18n="guardProblem">精准格挡占比从 89.4% 降至 70.7%</span></h4>
               <p><span data-i18n="guardFix">格挡很容易触发连续反击。我把精准判定缩到 0.15 秒，并规定只有精准格挡才有优先反击机会。</span></p>
               <figure class="precision">
                 <figcaption><span data-i18n="guardShare">精准格挡占成功格挡的比例</span></figcaption>
@@ -487,7 +487,7 @@
           <h3 id="fate-title"><span data-i18n="jumpFate">AI 协作验收</span></h3>
           <div class="fate-notes">
             <div class="rule-context"><span data-i18n="ruleEvent">15 球竞速 · 命运卡</span><button type="button" data-overview aria-controls="crown-sprint-title"><span data-i18n="backToRace">项目概览</span> <span aria-hidden="true">↑</span></button></div>
-            <h4 data-i18n="fateHeadline">F09 窃速水蛭：撞上了，就能偷速吗？</h4>
+            <h4 data-i18n="fateHeadline">F09 窃速水蛭：碰撞时的速度转移与保护规则</h4>
             <p data-i18n="fateScope">我定义触发条件和合法目标，AI 辅助接入卡牌效果。验收时，我会看两颗球的速度怎么变，也会查不该触发的碰撞。</p>
             <div class="fate-compare">
               <figure>
@@ -549,7 +549,7 @@
         <section class="evidence">
           <h3 data-i18n="editorHeader">赛道编辑器</h3>
           <div>
-            <h4 data-i18n="editorTitle">改一块挡板，怎么知道它有没有用？</h4>
+            <h4 data-i18n="editorTitle">对比挡板调整前后的弹珠轨迹</h4>
             <p data-i18n="editorBody">正式比赛看名次，编辑时更想知道弹珠会不会卡住。工坊用固定时间步长试跑，让我能改动一处再比较路径，最后导出 .bogcourse 文件。</p>
             <details class="editor-shot">
               <summary><span data-i18n="editorShow">展开编辑器实机截图与测试范围</span></summary>
@@ -576,7 +576,7 @@
             <h2 class="project-title" tabindex="-1" id="warducks-title" data-i18n="warducksName">战鸭</h2>
             <p class="project-name" data-i18n="warducksSubtitle">2.5D 多人动作原型 · Godot 4.7</p>
             <p class="workline"><strong data-i18n="myPart">我的工作</strong><span data-i18n="duckPart">搜集、载具运输与夺核撤离流程</span></p>
-            <p class="project-intro" data-i18n="warducksIntro">核心到手，直升机反而变慢。这段 World 地图的单机实录，从起飞到带着核心飞回安全区，全程零击杀。</p>
+            <p class="project-intro" data-i18n="warducksIntro">这段 World 地图的单机实录展示了从直升机起飞、徒步夺核到零击杀撤离的全过程。</p>
             <div class="project-actions">
               <button type="button" class="button button-primary" data-show-demo aria-controls="warducks-film"><span id="warducks-play" data-i18n="playFull">播放全流程</span><span class="play-duration">3:38</span></button>
               <a class="button" data-repo="1" hidden aria-label="在 GitHub 查看战鸭源码" data-i18n="warducksSourceLabel" data-i18n-attr="aria-label"><span data-i18n="sourceCTA">查看源码</span><span class="arrow" aria-hidden="true">↗</span></a>
@@ -608,7 +608,7 @@
         </figure>
         <aside class="design-note">
           <h3><i aria-hidden="true"></i><span data-i18n="opNote">设计手记</span></h3>
-          <p data-i18n="noteWarducks">实录里，带上核心后慢了约 7 公里／小时。返程飞过集装箱区，我没有再停下来搜刮。负重会不会给追击者足够的机会？这要靠联机试玩验证。</p>
+          <p data-i18n="noteWarducks">载上核心后，直升机的时速下降了约 7 公里，我放弃沿途搜刮直接返航；减速对追击的影响还需联机验证。</p>
         </aside>
         <section class="evidence">
           <h3 data-i18n="compareRoute">实录对照</h3>
@@ -642,7 +642,7 @@
               <span class="project-name" data-i18n="vergilType">《鬼泣 5》动作复现 Demo</span>
             </h2>
             <p class="workline"><strong data-i18n="myPart">我的工作</strong><span data-i18n="vergilPart">蓝图连招、受击反馈与特效接入</span></p>
-            <p class="project-intro" data-i18n="vergilIntro">三种武器各有一套连招。我用 UE5 蓝图配置攻击动画和受击反应，让人能从敌人的动作判断是否命中。</p>
+            <p class="project-intro" data-i18n="vergilIntro">我用 UE5 蓝图为三种武器分别配置连招，并用敌人的受击动作提示攻击是否命中。</p>
             <div class="project-actions">
               <button type="button" class="button button-primary" data-show-demo aria-controls="vergil-demo" aria-expanded="false"><span data-i18n="playDemo">播放演示</span><span class="play-duration">4:14</span></button>
               <a class="button bilibili" href="https://www.bilibili.com/video/BV1gT7gzgEN2/" target="_blank" rel="noopener noreferrer"><span data-i18n="openBilibili">B 站观看</span><span class="arrow" aria-hidden="true">↗</span></a>
@@ -709,7 +709,7 @@
           </details>
         <aside class="design-note">
           <h3><i aria-hidden="true"></i><span data-i18n="opNote">设计手记</span></h3>
-          <p data-i18n="noteVergil">我用蓝图把刀光轨迹和双方的受击反应分开做。前者表示攻击范围，后者才表示命中。验收时可以遮住武器，只看敌人的姿态：下一击接上前，能分清击中和挥空吗？</p>
+          <p data-i18n="noteVergil">刀光标出攻击范围，受击动作提示命中；验证时可以遮住武器，只看下一击前敌人的姿态变化。</p>
         </aside>
         <section class="project-details">
           <h3 data-i18n="vergilFocus">战斗系统拆解</h3>
@@ -732,7 +732,7 @@
           <div class="project-copy">
             <div class="case-index"><img src="assets/pieces/crunch.webp" alt="" width="48" height="52" loading="lazy" decoding="async"><b aria-hidden="true"><span>04</span><i></i>06</b><small class="case-period" data-i18n="periodCrunch">2025.11 — 2026.02</small></div>
             <p class="project-meta" data-i18n="crunchRole">UE C++ · 多人对战 Demo</p><h2 class="project-title" tabindex="-1" id="crunch-title"><span class="latin">Crunch</span><span class="project-name" data-i18n="crunchType">多人 MOBA 对战</span></h2><p class="workline"><strong data-i18n="myPart">我的工作</strong><span data-i18n="crunchPart">技能、队伍、复活与背包系统</span></p>
-            <p class="project-intro" data-i18n="crunchIntro">团战结束，金币够了，背包却满了。如果商店直接拒绝购买，玩家就要先卖掉一件装备，才能把手里的材料合成。</p><ul class="system-map" aria-label="核心系统" data-i18n="crunchSystems" data-i18n-attr="aria-label"><li data-i18n="crunchAbilities">角色技能</li><li data-i18n="crunchProgression">属性成长</li><li data-i18n="crunchShop">资源与商店</li><li data-i18n="crunchTeams">队伍与复活</li></ul><div class="project-actions"><button type="button" class="button button-primary" data-show-demo aria-controls="crunch-demo" aria-expanded="false"><span data-i18n="playDemo">播放演示</span><span class="play-duration">1:48</span></button>
+            <p class="project-intro" data-i18n="crunchIntro">金币足够时，即使背包已满，玩家也能买下最后一件材料并当场合成装备。</p><ul class="system-map" aria-label="核心系统" data-i18n="crunchSystems" data-i18n-attr="aria-label"><li data-i18n="crunchAbilities">角色技能</li><li data-i18n="crunchProgression">属性成长</li><li data-i18n="crunchShop">资源与商店</li><li data-i18n="crunchTeams">队伍与复活</li></ul><div class="project-actions"><button type="button" class="button button-primary" data-show-demo aria-controls="crunch-demo" aria-expanded="false"><span data-i18n="playDemo">播放演示</span><span class="play-duration">1:48</span></button>
               <button type="button" class="button rule-link" data-to-rule><span data-i18n="proofShort">试试规则</span> <span aria-hidden="true">↓</span></button>
               <a class="button bilibili" href="https://www.bilibili.com/video/BV1cGSKBVEvN/" target="_blank" rel="noopener noreferrer"><span data-i18n="openBilibili">B 站观看</span><span class="arrow" aria-hidden="true">↗</span></a>
               <a class="button" data-repo="2" hidden aria-label="在 GitHub 查看 Crunch 源码" data-i18n="crunchSourceLabel" data-i18n-attr="aria-label"><span data-i18n="sourceCTA">查看源码</span><span class="arrow" aria-hidden="true">↗</span></a>
@@ -782,7 +782,7 @@
           <div class="project-copy">
             <div class="case-index"><img src="assets/pieces/warrior.webp" alt="" width="48" height="52" loading="lazy" decoding="async"><b aria-hidden="true"><span>05</span><i></i>06</b><small class="case-period" data-i18n="periodWarrior">2025.05 — 2025.11</small></div>
             <p class="project-meta" data-i18n="warriorRole">UE C++ · 动作战斗原型</p><h2 class="project-title" tabindex="-1" id="warrior-title"><span class="latin">Warrior</span><span class="project-name" data-i18n="warriorType">动作角色扮演 Demo</span></h2><p class="workline"><strong data-i18n="myPart">我的工作</strong><span data-i18n="warriorPart">独立实现战斗框架和敌人 AI</span></p>
-            <p class="project-intro" data-i18n="warriorIntro">我把一次攻击拆成三步：输入层识别意图，技能层检查能否出招，动画层表现动作。三者共用一套战斗框架。</p><ul class="system-map combat" aria-label="核心系统" data-i18n="warriorSystems" data-i18n-attr="aria-label"><li data-i18n="warriorInput">数据驱动输入</li><li>GAS</li><li data-i18n="warriorAnimation">动画分层</li><li data-i18n="warriorAI">敌人 AI</li></ul><div class="project-actions">
+            <p class="project-intro" data-i18n="warriorIntro">角色出招时，输入层识别攻击指令，技能层检查释放条件，动画层播放对应招式。</p><ul class="system-map combat" aria-label="核心系统" data-i18n="warriorSystems" data-i18n-attr="aria-label"><li data-i18n="warriorInput">数据驱动输入</li><li>GAS</li><li data-i18n="warriorAnimation">动画分层</li><li data-i18n="warriorAI">敌人 AI</li></ul><div class="project-actions">
               <button type="button" class="button button-primary" data-show-demo aria-controls="warrior-demo" aria-expanded="false"><span data-i18n="playDemo">播放演示</span><span class="play-duration">5:10</span></button>
               <button type="button" class="button rule-link" data-to-rule><span data-i18n="proofShort">试试规则</span> <span aria-hidden="true">↓</span></button>
               <a class="button bilibili" href="https://www.bilibili.com/video/BV1gqSJBYECr/" target="_blank" rel="noopener noreferrer"><span data-i18n="openBilibili">B 站观看</span><span class="arrow" aria-hidden="true">↗</span></a>
@@ -814,7 +814,7 @@
           <h3 data-i18n="ruleTitle">切换条件</h3>
           <div>
             <fieldset>
-              <legend data-i18n="toggleTest">再按一次切换型技能键，会发生什么？</legend>
+              <legend data-i18n="toggleTest">切换型技能的按键判定：跳过、尝试激活或取消</legend>
               <div class="options"><button type="button" data-example="skipInput" aria-pressed="true"><span data-i18n="notBound">标签不匹配</span></button><button type="button" data-example="activate" aria-pressed="false"><span data-i18n="idleAbility">尚未激活</span></button><button type="button" data-example="cancel" aria-pressed="false"><span data-i18n="activeAbility">已激活</span></button></div>
             </fieldset>
             <p class="outcome" role="status" aria-atomic="true"><span data-i18n="skipInput">跳过这个技能，继续查找匹配的输入标签。</span></p>
@@ -828,7 +828,7 @@
         <div class="project-extra">
 
         <details class="entry">
-            <summary><h3 data-i18n="combatNoteTitle">战斗 Demo 里，输入、技能和动画如何分工？</h3><span class="toggle-icon" aria-hidden="true"></span></summary>
+            <summary><h3 data-i18n="combatNoteTitle">按输入、技能、动画的顺序排查出招失败</h3><span class="toggle-icon" aria-hidden="true"></span></summary>
             <div class="entry-body">
               <p data-i18n="combatNoteBody">可以沿着一次攻击检查模块的职责。输入层识别玩家动作，技能层处理触发条件与战斗规则，动画层负责动作表现。当攻击没有按预期触发时，沿这三个环节排查，就能确定问题出在输入映射、技能条件还是动画衔接。</p>
             </div>
