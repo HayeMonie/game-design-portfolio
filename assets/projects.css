@@ -151,7 +151,33 @@ summary::after { content:""; width:9px;height:9px; flex:none; border:solid curre
 details[open] summary::after { transform:rotate(225deg); }
 .entry h3 { font:inherit; }
 .entry-body { color:var(--text-2); font-size:.96rem; padding-bottom:16px; }
-.video iframe { display:block;width:100%;aspect-ratio:16/9;border:none; background:#100e22; border-radius:12px;margin-bottom:16px; }
+/* Reserve the player before scrolling. Keep recoveries alongside the film,
+   including when the Bilibili document loads but cannot render its stream. */
+.video-body { width:100%; max-width:max(420px,calc((94dvh - 213px) * 1.77778)); margin-inline:auto; }
+.player-surface { position:relative; isolation:isolate; aspect-ratio:16/9; border-radius:12px; overflow:hidden; background:radial-gradient(ellipse at 42% 110%,rgb(var(--chroma) / .46),transparent 64%),#100e22; }
+.player-surface[aria-busy=true]::before {
+  content:""; position:absolute; inset:0; margin:auto; width:30px; height:30px;
+  border-radius:50%; border:3px solid #faf7ff40; border-top-color:#faf7ff; pointer-events:none;
+}
+@keyframes player-wait { to { transform:rotate(1turn); } }
+@media(prefers-reduced-motion:no-preference) {
+  .player-surface[aria-busy=true]::before { animation:player-wait 1s linear infinite; }
+}
+.player-surface iframe { position:absolute; inset:0; display:block; width:100%;height:100%; border:none; background:transparent; }
+.player-tools { display:flex; align-items:center; gap:clamp(10px,1.55vw,22px); min-height:52px; font-size:.88rem; line-height:1.35; }
+.player-status { flex:auto; min-width:0; color:var(--text-2); font-size:.82rem; overflow-wrap:anywhere; }
+.player-tools :is(button,a) { display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:none; min-height:44px; color:var(--accent); font-weight:640; }
+.player-tools :is(button,a):hover { text-decoration:underline; text-underline-offset:4px; }
+.player-retry svg { width:16px; height:16px; }
+@media(max-width:520px) {
+  .player-tools { font-size:.8rem; gap:12px; }
+  .player-tools :is(button,a) { gap:4px; }
+  .player-status { font-size:.75rem; }
+}
+@media(max-width:365px) {
+  .player-tools { gap:9px; }
+  .player-retry svg { display:none; }
+}
 .archive { min-height:44px; display:flex;align-items:center;justify-content:space-between; gap:5px 14px;text-decoration:none;font-weight:640; }
 
 

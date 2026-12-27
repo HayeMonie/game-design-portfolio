@@ -1035,8 +1035,8 @@ html:not(.pointer-mode) .board:has(canvas:focus-visible,#show-names[aria-pressed
    content out of this view; only the pieces and their names appear here. */
 .gallery-head .mark { gap:12px; }
 .gallery-head .mark svg { width:clamp(34px,3.5vw,52px); }
-.signature h1 { letter-spacing:-.049em; }
-.signature h1 em { margin-inline-start:.01em; letter-spacing:-.064em; }
+.signature h1 { letter-spacing:-.022em; }
+.signature h1 em { margin-inline-start:.06em; letter-spacing:-.05em; }
 .signature h1 svg { width:.235em; margin-left:.145em; }
 .signature .discipline { letter-spacing:.055em; }
 .signature .credo { max-width:21em; text-wrap:pretty; }
@@ -1114,4 +1114,25 @@ html:not(.pointer-mode) .board:has(canvas:focus-visible,#show-names[aria-pressed
 }
 @media(prefers-reduced-motion:reduce){
   #games-link, #games-link:hover,#games-link:active { transition:none; transform:none; }
+}
+
+/* Adrian Xia: keep the two-line signature on a wide board and put the
+   invitation between the name and profile links on a portrait screen. */
+@media(orientation:portrait) and (max-width:1280px) {
+  .board .signature { row-gap:clamp(5px,1.05dvh,13px); }
+  .board .signature .discipline { grid-row:1; }
+  .board .signature h1 { grid-row:2; font-size:min(14.85vw,8.8dvh); }
+  .board .signature .credo {
+    display:block; margin:0; grid-row:3; grid-column:1/-1; justify-self:center;
+    font-size:clamp(.78rem,3.45vw,1.05rem); max-width:min(86vw,33em);
+    line-height:1.35; text-wrap:balance;
+  }
+  .board .signature :is(#cv-link,#games-link) { grid-row:4; }
+}
+@media(orientation:portrait) and (max-height:739px) {
+  .board .signature { row-gap:clamp(3px,.66dvh,6px); }
+  .board .signature h1 { font-size:min(14.1vw,7.85dvh); }
+}
+@media(orientation:landscape) and (min-width:700px) and (min-height:370px) and (max-height:600px) {
+  .board .signature .credo { display:block; margin-top:10px; font-size:.76rem; line-height:1.35; text-wrap:balance; }
 }

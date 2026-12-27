@@ -59,7 +59,7 @@ const messages = {
     "warducksSessionTitle": "Session options",
     "warducksSessionBody": "The main menu supports solo play, hosting, and joining. Forkland is the default map.",
     "metaDescription": "Explore six game projects on a playable board, from Coin Legion and Crown Sprint Workshop to Warducks and three UE5 combat studies.",
-    "pageTitle": "Your Move · Game Design Portfolio",
+    "pageTitle": "Adrian Xia · Game Design Portfolio",
     "skip": "Skip to main content",
     "languageLabel": "Switch language",
     "vergilLabel": "Vergil Combat",
@@ -355,8 +355,13 @@ const messages = {
     "ordinal": "Project {n} of {all}.",
     "briefKeys": "Enter: pick",
     "briefTurn": "↔: turn",
-    "boardTag": "One board. Six games.",
-    "boardInvitation": "Pick a piece to see how one rule can change the way you play.",
+    "boardTag": "Life is like chess",
+    "boardInvitation": "Pick a piece to watch a clip of my work.",
+    "playerRetry": "Reload",
+    "playerReloading": "Retrying…",
+    "playerLoading": "Loading…",
+    "playerLabel": "Bilibili player",
+    "playerSlow": "Loading slowly",
     "gamesName": "Play log",
     "closeGames": "Close play log",
     "panelWait": "Opening…",
@@ -422,7 +427,7 @@ const messages = {
     "warducksSessionTitle": "プレイ方法",
     "warducksSessionBody": "メインメニューからソロプレイ、ホスト、セッションへの参加を選べます。標準マップはForklandです。",
     "metaDescription": "ボードの駒から、コイン軍団、Crown Sprint Workshop、Warducks、UE5 のアクションなど、6 つの作品を紹介します。",
-    "pageTitle": "最初の一手 · ゲームデザイン作品集",
+    "pageTitle": "Adrian Xia · ゲームデザイン作品集",
     "skip": "本文へ移動",
     "languageLabel": "表示言語を切り替える",
     "vergilLabel": "バージルの戦闘",
@@ -718,8 +723,13 @@ const messages = {
     "ordinal": "全 {all} 件のうち {n} 件目。",
     "briefKeys": "Enter 選択",
     "briefTurn": "矢印 回転",
-    "boardTag": "ひとつの盤に、6 つの作品",
-    "boardInvitation": "駒を選んで、ルールひとつで遊びがどう変わるか見てみよう。",
+    "boardTag": "人生はチェスのようなもの",
+    "boardInvitation": "駒を選んで、作品の映像をご覧ください。",
+    "playerRetry": "再読み込み",
+    "playerReloading": "再接続中…",
+    "playerLoading": "読み込み中…",
+    "playerLabel": "Bilibili プレイヤー",
+    "playerSlow": "読み込みが遅れています",
     "gamesName": "ゲーム遍歴",
     "closeGames": "ゲーム遍歴を閉じる",
     "panelWait": "読み込み中…",
@@ -962,10 +972,15 @@ const messages = {
     "ordinal": "第 {n} 项，共 {all} 项。",
     "briefKeys": "回车选棋",
     "briefTurn": "箭头旋转",
-    "pageTitle": "开局 · 游戏设计作品集",
+    "pageTitle": "Adrian Xia · 游戏设计作品集",
     "metaDescription": "在棋盘上探索六个游戏项目：推币军团、弹珠竞赛工坊、战鸭，以及 UE5 动作与多人对战演示。",
-    "boardTag": "一座棋盘，六款作品",
-    "boardInvitation": "选一枚棋子，看看一条规则怎样改变玩法。",
+    "boardTag": "人生如棋",
+    "boardInvitation": "选一枚棋子，看看我的片段",
+    "playerRetry": "重新加载",
+    "playerReloading": "正在重试…",
+    "playerLoading": "加载中…",
+    "playerLabel": "B 站播放器",
+    "playerSlow": "加载较慢",
     "resumeName": "个人简历",
     "gamesName": "游戏经历",
     "closeGames": "关闭游戏经历",
@@ -1010,6 +1025,9 @@ for(const project of projects){
   });
   project.querySelector('h2').after(jump);
 }
+// Add shared controls before collecting translations; iframes stay inert until requested.
+const biliControls = document.getElementById('bili-controls').content;
+for (const {video} of players) video.querySelector('.video-body').append(biliControls.cloneNode(true));
 const targets = [...document.querySelectorAll('[data-i18n]'), ...players.map(player => player.iframe)].map(element => {
   const attribute = element.dataset.i18nAttr;
   return { element, attribute, original: attribute ? element.getAttribute(attribute) : element.textContent };
@@ -2507,32 +2525,78 @@ function stopPlayers() {
   front.pause();
   clip.pause();
   for (const media of recordings) media.pause();
-  for (const { video, iframe, buttons } of players) {
-    video.open = false;
-    iframe.remove();
-    iframe.removeAttribute('src');
-    for (const button of buttons) button.setAttribute('aria-expanded', 'false');
-  }
+  for (const player of players) player.stop();
 }
 
-for (const { video, iframe, buttons } of players) {
+for (const player of players) {
+  const {video, iframe: source, buttons} = player;
   const summary = video.querySelector('summary');
-  video.addEventListener('toggle', () => {
-    for (const button of buttons) button.setAttribute('aria-expanded', String(video.open));
-    if (video.open && dialog.open && !video.closest('article').hidden) {
-      if (!iframe.isConnected) {
-        iframe.src = iframe.dataset.src;
-        video.querySelector('.video-body').append(iframe);
-      }
-    } else {
-      iframe.remove();
-      iframe.removeAttribute('src');
+  const surface = video.querySelector('.player-surface');
+  const status = video.querySelector('.player-status');
+  const retry = video.querySelector('.player-retry');
+  const original = video.closest('article').querySelector('a.bilibili');
+  video.querySelector('.player-link').href = original.href;
+  let frame = null, timer;
+
+  function dispose() {
+    clearTimeout(timer);
+    frame?.remove();
+    frame = null;
+    surface.removeAttribute('aria-busy');
+    status.textContent = '';
+  }
+  function setStatus(key) {
+    status.textContent = say(key);
+  }
+  function active() {
+    return video.open && dialog.open && !video.closest('article').hidden;
+  }
+  function mount(alternate = false) {
+    dispose();
+    if (!active()) return;
+    const next = source.cloneNode(false);
+    const url = new URL(source.dataset.src);
+    // The three demos are all part 1. Keep the pinned CID on first load;
+    // a fresh player can also resolve the part directly from the BV number.
+    if (alternate) {
+      url.searchParams.delete('cid');
+      url.searchParams.set('p', '1');
     }
-  });
+    frame = next;
+    surface.setAttribute('aria-busy','true');
+    setStatus(alternate ? 'playerReloading' : 'playerLoading');
+    // A cross-origin frame load is NOT proof of playback. Keep both controls
+    // available even if the third-party page has loaded but is blank.
+    next.addEventListener('load', () => {
+      if (frame !== next) return;
+      clearTimeout(timer);
+      surface.removeAttribute('aria-busy');
+      setStatus('playerLabel');
+    }, {once:true});
+    timer = setTimeout(() => {
+      if (frame !== next || !active()) return;
+      // Recover once from a stalled initial navigation. Never reset an
+      // already loaded frame or interrupt a viewer using its controls.
+      if (!alternate && !document.hidden && document.activeElement !== next) mount(true);
+      else setStatus('playerSlow');
+    }, 8000);
+    next.src = url.href;
+    surface.append(next);
+  }
+  function sync() {
+    for (const button of buttons) button.setAttribute('aria-expanded', String(video.open));
+    if (!active()) dispose();
+    else if (!frame) mount();
+  }
+  player.stop = () => { video.open = false; sync(); };
+  video.addEventListener('toggle', sync);
+  retry.addEventListener('click', () => mount(true));
   function openDemo() {
     video.open = true;
-    summary.focus({ preventScroll: true });
-    summary.scrollIntoView({ block: 'start', behavior: reduceMotion.matches ? 'instant' : 'smooth' });
+    // Reserve the video height and issue the request during the user's click.
+    sync();
+    summary.focus({preventScroll:true});
+    summary.scrollIntoView({block:'start',behavior:reduceMotion.matches?'instant':'smooth'});
   }
   for (const button of buttons) button.addEventListener('click', openDemo);
 }
